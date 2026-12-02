@@ -1,0 +1,26 @@
+# Hermes config.yaml for the Yield add-on (same format as cli-config.yaml.example).
+# Copy to $HERMES_HOME/config.yaml. Secrets never go here:
+#   OPENROUTER_API_KEY  - in the environment or in $HERMES_HOME/.env (the original provider key lookup)
+#   ORACLE_USER, ORACLE_PASSWORD, ORACLE_DSN, ORACLE_CALL_TIMEOUT_MS - in the environment,
+#   or in a file named by YIELD_ORACLE_ENV_FILE (only its ORACLE_* keys are read)
+
+model:
+  default: "z-ai/glm-5.3-flash"
+  provider: "openrouter"
+
+# User plugins are opt-in: $HERMES_HOME/plugins/yield (a symlink to yield_addons/plugins/yield)
+# loads only when it is listed here.
+plugins:
+  enabled:
+    - yield
+
+# The CLI, the TUI and the dashboard chat all resolve tools from platform_toolsets.cli.
+# "yield" is the toolset the plugin registers its tools under.
+platform_toolsets:
+  cli: [hermes-cli, yield]
+
+# Tool Search hides every plugin tool behind tool_search/tool_describe/tool_call. "off" sends the
+# yield tools to the model directly, as the old engine did (eager tools). Quoted: bare off is a YAML boolean.
+tools:
+  tool_search:
+    enabled: "off"

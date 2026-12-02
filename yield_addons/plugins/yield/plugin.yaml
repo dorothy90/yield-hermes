@@ -1,0 +1,13 @@
+name: yield
+version: 0.1.0
+description: "Yield analysis tools on the plant Oracle schema: table listing, safe table queries, LOT history, wafer maps, yield reports."
+author: "Yield team"
+kind: standalone
+provides_tools:
+  - query_db
+  - list_tables
+  - load_wafer_maps
+  - render_yield_table
+  - query_lot_history
+provides_hooks:
+  - pre_llm_call

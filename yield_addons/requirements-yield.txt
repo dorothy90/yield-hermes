@@ -1,0 +1,9 @@
+# Packages the Yield add-on needs on top of the Hermes lock (versions tested on macOS and Linux).
+# Hermes itself already provides pydantic, python-dotenv and aiohttp (extra "messaging"). See PORTING.md.
+PyYAML==6.0.3
+oracledb==3.4.2
+plotly==6.7.0
+numpy==2.3.4
+matplotlib==3.10.7
+langchain-core==1.2.9
+pytest==9.1.1
