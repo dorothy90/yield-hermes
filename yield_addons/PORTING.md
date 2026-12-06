@@ -97,22 +97,24 @@ cd ui-tui && npm run build # 결과: ui-tui/dist/entry.js   (tui_gateway/AGENTS.
 
 ### git 원격에서 받기
 
-원격 주소는 대환님이 정합니다. 아래 `<REMOTE_URL>`을 그 주소로 바꾸십시오.
+원격 저장소는 `https://github.com/dorothy90/yield-hermes.git`입니다. 이 저장소의 GitHub 기본 브랜치는
+`upstream-5894e750`(원본 그대로)이므로, `--branch yield/original-plus-tools`를 꼭 붙여야 Yield 코드가 받아집니다.
 
 ```sh
 mkdir -p /srv/yield && cd /srv/yield          # 예시 위치. Windows는 예: C:\yield
-git clone --branch yield/original-plus-tools <REMOTE_URL> yield-hermes
+git clone --branch yield/original-plus-tools https://github.com/dorothy90/yield-hermes.git yield-hermes
 cd yield-hermes
-git log --oneline -2                           # 맨 아래가 원본 커밋 5894e750
+git log --oneline 5894e750..HEAD               # 원본 위에 더한 Yield 커밋들만 나옵니다
 ```
 
-- 브랜치 `yield/original-plus-tools`는 원본 `NousResearch/hermes-agent`의 커밋 `5894e750` 위에 커밋 하나를 더한
-  것입니다.
+- 브랜치 `yield/original-plus-tools`는 원본 `NousResearch/hermes-agent`의 커밋 `5894e750` 위에 Yield 커밋들을
+  더한 것입니다. 위 `git log`에 아무것도 나오지 않으면 `--branch`를 빠뜨린 것입니다.
 - 원본 저장소: `https://github.com/NousResearch/hermes-agent.git`
 
 ### 오프라인으로 옮기기 (git bundle)
 
-회사망에서 원격에 닿지 않으면 bundle 파일로 옮깁니다. 지금 PC에서 다음 중 하나를 만듭니다.
+회사망에서 원격에 닿지 않으면 bundle 파일로 옮깁니다. 전체 이력을 담은 저장소는 약 1GB이므로 (가)는 그만큼 큽니다.
+지금 PC에서 다음 중 하나를 만듭니다.
 
 ```sh
 # (가) 전체 이력 포함. 크지만 이것 하나로 끝납니다.
