@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Prepare a HERMES_HOME for the Yield add-on and start the original Hermes dashboard.
 #   HERMES_HOME=/path/to/home PORT=9119 PYTHON=/path/to/python yield_addons/start_dashboard.sh
+# The shared runtime (YIELD_TOOLS_DIR, YIELD_NODE, YIELD_TUI_DIR; see shared_runtime.py) must be prepared
+# first with `python yield_addons/prepare_runtime.py`; otherwise this refuses to start.
 set -euo pipefail
 
 ADDONS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,6 +11,11 @@ REPO="$(dirname "$ADDONS")"
 PORT="${PORT:-9119}"
 PYTHON="${PYTHON:-python}"
 LINK="$HERMES_HOME/plugins/yield"
+# Assignment keeps the exit status, so set -e stops here when the runtime is incomplete.
+RUNTIME_ENV="$("$PYTHON" "$ADDONS/shared_runtime.py")"
+eval "$RUNTIME_ENV"
+# YIELD_ORACLE_ENV_FILE stays: the plugin reads it inside this dashboard (the router reads it for its children).
+unset YIELD_TOOLS_DIR YIELD_NODE YIELD_TUI_DIR
 
 mkdir -p "$HERMES_HOME/plugins"
 if [ ! -f "$HERMES_HOME/config.yaml" ]; then

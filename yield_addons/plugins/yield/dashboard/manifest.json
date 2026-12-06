@@ -1,0 +1,10 @@
+{
+  "name": "yield",
+  "label": "Yield Chat",
+  "description": "Open the Yield chat interface",
+  "icon": "MessageSquare",
+  "version": "0.1.0",
+  "tab": { "path": "/chat", "override": "/chat" },
+  "entry": "index.js",
+  "api": "plugin_api.py"
+}

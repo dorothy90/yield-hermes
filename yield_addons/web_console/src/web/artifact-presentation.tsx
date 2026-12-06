@@ -1,0 +1,50 @@
+import { createContext, useContext, type PropsWithChildren, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { artifactUrl, employeeKey, relativeUrl, requestJson, validArtifactRef, YIELD_API, type ResultSummary } from './yield-api'
+
+const ArtifactFetch = createContext<typeof fetch | null>(null)
+export const useArtifactFetcher = () => useContext(ArtifactFetch)
+export function ArtifactPresentationProvider({fetcher,children}:PropsWithChildren<{fetcher:typeof fetch}>) {
+  return <ArtifactFetch.Provider value={fetcher}>{children}</ArtifactFetch.Provider>
+}
+export const summaryKey=(sid:string,rid:string) => [employeeKey(),sid,rid,'summary'] as const
+
+/** The session gallery owns map visuals and status; transcript refs only jump to their gallery card. */
+export function ArtifactPresentation({src,title,children}:{src:string;title:string;children:ReactNode}) {
+  const fetcher=useArtifactFetcher()
+  const url=artifactUrl(src)
+  return fetcher && url ? <OwnedArtifact src={relativeUrl(url)} title={title} fetcher={fetcher}>{children}</OwnedArtifact> : children
+}
+function OwnedArtifact({src,title,fetcher,children}:{src:string;title:string;fetcher:typeof fetch;children:ReactNode}) {
+  const url=artifactUrl(src)!
+  const sid=url.searchParams.get('session_id')!, aid=url.pathname.split('/').at(-1)!, rid=aid.split('.')[0]
+  const summary=useQuery({queryKey:summaryKey(sid,rid),staleTime:Infinity,retry:false,
+    queryFn:async ({signal}) => {
+      const result=await requestJson<ResultSummary>(fetcher,YIELD_API+'/results/'+encodeURIComponent(rid)+'?'+new URLSearchParams({session_id:sid}),'GET',undefined,signal)
+      if(result.result_id!==rid || result.session_id!==sid) throw Error('Invalid result owner')
+      return result
+    }})
+  const result=summary.data
+  const ref=result?.artifact_refs.find(ref => ref.artifact_id===aid && validArtifactRef(ref,result))
+  if(!result?.is_wafer_map || !ref || !['wafer-map','matrix'].includes(ref.kind)) return children
+  return <span className="web-inline-map-reference">
+    <button type="button" onClick={() => {
+      const card=document.getElementById('yield-result-'+rid)
+      card?.scrollIntoView({block:'start',behavior:'smooth'})
+      card?.focus({preventScroll:true})
+    }}>{title} · 갤러리에서 보기</button>
+  </span>
+}
+
+export function ResultStatus({result}:{result:ResultSummary}) {
+  return <span><span>{result.summary} · {result.status}</span>{' '}<MapCoverage result={result}/></span>
+}
+export function MapCoverage({result}:{result:ResultSummary}) {
+  const scope=result.scope ?? {}
+  const facts=(scope.map_aggregate ?? scope.wafer_maps ?? scope) as Record<string,unknown>
+  const labels:Record<string,string>={measurement_count:'측정',included_measurement_count:'포함된 측정',wafer_count:'웨이퍼',
+    included_wafer_count:'포함된 웨이퍼',missing_group_measurements:'그룹 누락',conflicting_group_measurements:'그룹 충돌',
+    missing_history_measurements:'공정 이력 누락',missing_value_measurements:'값 누락',matched_lot_count:'조회된 LOT'}
+  const counts=Object.entries(labels).filter(([key]) => typeof facts[key]==='number').map(([key,label]) => `${label} ${facts[key]}건`)
+  return counts.length ? <span aria-label="데이터 범위">{counts.join(' · ')}</span> : null
+}

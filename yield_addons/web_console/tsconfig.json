@@ -1,0 +1,58 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": [
+      "vite/client",
+      "node",
+      "vitest/globals"
+    ],
+    "paths": {
+      "@hermes/shared": [
+        "./src/protocol/pr9-full.ts"
+      ],
+      "@/*": [
+        "./src/hermes/*"
+      ],
+      "@hermes/shared/i18n": [
+        "./src/protocol/i18n.ts"
+      ],
+      "@hermes/shared/ansi": [
+        "./src/protocol/pr9-ansi.ts"
+      ],
+      "@hermes/shared/color": [
+        "./src/protocol/pr9-extra/color.ts"
+      ],
+      "@hermes/shared/skin": [
+        "./src/protocol/pr9-extra/skin.ts"
+      ],
+      "@hermes/shared/translucency": [
+        "./src/protocol/pr9-extra/translucency.ts"
+      ],
+      "@hermes/shared/billing": [
+        "./src/protocol/pr9-extra/billing-types.ts"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "src/hermes/components/assistant-ui/thread/message-parts-connectors.test.tsx"
+  ]
+}

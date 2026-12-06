@@ -11,6 +11,133 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router
+from shared_runtime import Runtime
+
+
+def _request(path, employee=None, upgrade=False):
+    from aiohttp.test_utils import make_mocked_request
+    headers = {"Cookie": f"lastuser={employee}"} if employee else {}
+    if upgrade:
+        headers["Upgrade"] = "websocket"
+    return make_mocked_request("GET", path, headers=headers)
+
+
+@pytest.fixture
+def ui_router(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text('<html><head></head><body>Yield chat</body></html>')
+    (dist / "assets").mkdir()
+    (dist / "assets" / "chat-abcd.js").write_text('export const chat = true;')
+    monkeypatch.setattr(router, "UI_DIST", dist, raising=False)
+    proxy = _router(tmp_path, "none")
+    proxy.backend = AsyncMock(side_effect=AssertionError("Static UI must not start a backend"))
+    return proxy
+
+
+def test_ui_requires_cookie_and_injects_employee_before_backend(ui_router):
+    import re
+    async def get(path, employee=None):
+        request = _request(path, employee)
+        request.app["router"] = ui_router
+        return await router.handle(request)
+    assert asyncio.run(get("/")).status == 401
+    first = asyncio.run(get("/", "A"))
+    second = asyncio.run(get("/index.html", "B"))
+    assert first.status == second.status == 200
+    assert "Yield chat" in first.text
+    marker = lambda response: re.search(r'name="yield-employee" content="([a-f0-9]{16})"', response.text)[1]
+    assert marker(first) != marker(second)
+    assert first.headers["Cache-Control"] == "no-store"
+    ui_router.backend.assert_not_called()
+
+
+@pytest.mark.parametrize("path,employee,status", [
+    ("/yield-ui/assets/chat-abcd.js", "A", 200),
+    ("/yield-ui/assets/chat-abcd.js", None, 401),
+    ("/yield-ui/../outside", "A", 404),
+    ("/yield-ui/%2e%2e/outside", "A", 404),
+    ("/yield-ui/missing.js", "A", 404),
+])
+def test_ui_assets_are_authenticated_and_confined(ui_router, path, employee, status):
+    from aiohttp import web
+    request = _request(path, employee)
+    request.app["router"] = ui_router
+    try:
+        response = asyncio.run(router.handle(request))
+    except web.HTTPException as exc:
+        response = exc
+    assert response.status == status
+    if status == 200:
+        assert "javascript" in response.content_type
+    ui_router.backend.assert_not_called()
+
+
+@pytest.mark.parametrize("upgrade", [False, True])
+def test_pty_is_blocked_before_backend(ui_router, upgrade):
+    request = _request("/api/pty", "A", upgrade)
+    request.app["router"] = ui_router
+    assert asyncio.run(router.handle(request)).status == 403
+    ui_router.backend.assert_not_called()
+
+
+@pytest.mark.parametrize("path,upgrade", [("/api/config", False), ("/api/console", False), ("/api/ws", True)])
+def test_other_dashboard_routes_still_proxy(ui_router, monkeypatch, path, upgrade):
+    from unittest.mock import AsyncMock
+    from aiohttp import web
+    backend = object()
+    ui_router.backend = AsyncMock(return_value=backend)
+    forward = AsyncMock(return_value=web.Response(text="upstream"))
+    monkeypatch.setattr(router, "_proxy_ws" if upgrade else "_proxy_http", forward)
+    request = _request(path, "A", upgrade)
+    request.app["router"] = ui_router
+    assert asyncio.run(router.handle(request)).text == "upstream"
+    forward.assert_awaited_once_with(request, backend)
+
+
+def test_chat_plugin_manifest():
+    import json
+    dashboard = Path(__file__).resolve().parents[1] / "plugins/yield/dashboard"
+    manifest = json.loads((dashboard / "manifest.json").read_text())
+    assert manifest["tab"]["override"] == "/chat"
+    assert (dashboard / manifest["entry"]).is_file()
+    bundle = (dashboard / manifest["entry"]).read_text()
+    assert "const SDK = window.__HERMES_PLUGIN_SDK__;" in bundle
+    assert "const React = SDK.React;" in bundle
+    assert "const plugins = window.__HERMES_PLUGINS__;" in bundle
+    assert "plugins.register('yield', YieldChat)" in bundle
+    assert "React.useEffect(" in bundle
+    assert "window.top.location.assign('/')" in bundle
+    assert "plugins.React" not in bundle
+
+
+def test_missing_ui_falls_back_to_dashboard(ui_router, monkeypatch, caplog):
+    from unittest.mock import AsyncMock
+    from aiohttp import web
+    (router.UI_DIST / "index.html").unlink()
+    backend = object()
+    ui_router.backend = AsyncMock(return_value=backend)
+    forward = AsyncMock(return_value=web.Response(text="original dashboard"))
+    monkeypatch.setattr(router, "_proxy_http", forward)
+    request = _request("/", "A")
+    request.app["router"] = ui_router
+    with caplog.at_level(logging.WARNING):
+        assert asyncio.run(router.handle(request)).text == "original dashboard"
+    assert "dist is missing" in caplog.text
+    forward.assert_awaited_once_with(request, backend)
+
+
+def test_ui_assets_cannot_follow_a_symlink_outside_dist(ui_router, tmp_path):
+    from aiohttp import web
+    outside = tmp_path / "private.txt"
+    outside.write_text("not a public asset")
+    (router.UI_DIST / "escape.txt").symlink_to(outside)
+    request = _request("/yield-ui/escape.txt", "A")
+    request.app["router"] = ui_router
+    with pytest.raises(web.HTTPNotFound):
+        asyncio.run(router.handle(request))
+    ui_router.backend.assert_not_called()
 
 macos = pytest.mark.skipif(sys.platform != "darwin", reason="Seatbelt is macOS only")
 linux_sandbox = pytest.mark.skipif(sys.platform != "linux" or not (shutil.which("bwrap") and shutil.which("pasta")),
@@ -88,6 +215,39 @@ def test_sandbox_confines_one_employee(two_employees, tmp_path):
     assert result.stdout.split() == ["yes", "yes", "no", "no", "yes", "no"], result.stderr
 
 
+# Read a file of the shared store, run its node, write into the store.
+SHARED_PROBE = (
+    "import subprocess, sys\n"
+    "def can(f):\n"
+    "    try: f(); return 'yes'\n"
+    "    except (OSError, subprocess.CalledProcessError): return 'no'\n"
+    "node, store = sys.argv[1:]\n"
+    "print(can(lambda: open(store + '/facts.json').read()),"
+    " can(lambda: subprocess.run([node, '--version'], check=True, capture_output=True)),"
+    " can(lambda: open(store + '/new.txt', 'w').write('x')))\n")
+
+
+def _shared_probe(sandbox, tmp_path, fake_runtime):
+    """Runs SHARED_PROBE in the real ``sandbox`` prefix the router builds for a shared runtime outside the repo."""
+    workspace = tmp_path / "SYLDAIX" / "T9000001"
+    workspace.mkdir(parents=True)
+    store, node = fake_runtime["tools_dir"], fake_runtime["node"]
+    command = router.dashboard_command(sandbox, python=sys.executable, port=_free_port(), workspace=workspace,
+                                       users_root=workspace.parent, tunnel_ports=[],
+                                       shared=[store, node, fake_runtime["tui_dir"]])
+    prefix = command[:len(command) - command[::-1].index("--")] if sandbox == "bwrap" else command[:3]
+    result = subprocess.run([*prefix, sys.executable, "-I", "-c", SHARED_PROBE, str(node), str(store)], cwd=workspace,
+                            capture_output=True, text=True, timeout=60, check=False)
+    return result.stdout.split(), result.stderr
+
+
+@macos
+def test_seatbelt_reads_and_runs_a_shared_runtime_outside_the_repo_but_cannot_write_it(tmp_path, fake_runtime):
+    seen, stderr = _shared_probe("seatbelt", tmp_path, fake_runtime)
+    assert seen == ["yes", "yes", "no"], stderr
+    assert not (fake_runtime["tools_dir"] / "new.txt").exists()
+
+
 @pytest.mark.parametrize("requested, platform, expected", [
     ("auto", "darwin", "seatbelt"), ("auto", "linux", "bwrap"),
     ("none", "win32", "none"), ("none", "linux", "none"), ("bwrap", "linux", "bwrap"),
@@ -115,8 +275,9 @@ def test_users_root_is_syldaix_next_to_the_repo_unless_overridden(repo, environ,
 
 
 def _router(tmp_path, sandbox):
+    runtime = Runtime(tools_dir=tmp_path / "tools", tui_dir=tmp_path / "tui", node=tmp_path / "tools" / "node")
     return router.Router(users_root=tmp_path / "SYLDAIX", ports=[9142, 9143], allowed_origins=frozenset(),
-                         sandbox=sandbox, oracle={"ORACLE_DSN": "db.corp:1521/svc"})
+                         sandbox=sandbox, runtime=runtime, oracle={"ORACLE_DSN": "db.corp:1521/svc"})
 
 
 def test_windows_employee_environment_points_every_home_at_the_workspace(tmp_path, monkeypatch):
@@ -165,9 +326,11 @@ def test_every_unsandboxed_launch_is_logged_loudly(tmp_path, monkeypatch, caplog
     assert (tmp_path / "SYLDAIX" / "T9000001" / ".hermes" / "plugins" / "yield" / "plugin.yaml").is_file()
 
 
-def test_router_startup_without_sandbox_says_so(monkeypatch, caplog):
+def test_router_startup_without_sandbox_says_so(monkeypatch, caplog, fake_runtime):
     started = []
-    monkeypatch.setattr(sys, "argv", ["router.py", "--sandbox", "none", "--backend-ports", "9151"])
+    monkeypatch.setattr(sys, "argv", ["router.py", "--sandbox", "none", "--backend-ports", "9151",
+                                      "--tools-dir", str(fake_runtime["tools_dir"]),
+                                      "--node", str(fake_runtime["node"]), "--tui-dir", str(fake_runtime["tui_dir"])])
     monkeypatch.setattr(router, "oracle_env", dict)
     monkeypatch.setattr(router.web, "run_app", lambda app, **kw: started.append(app["router"]))
     with caplog.at_level(logging.WARNING, logger="yield.router"):
@@ -235,3 +398,10 @@ def _free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+@linux_sandbox
+def test_bwrap_reads_and_runs_a_shared_runtime_outside_the_repo_but_cannot_write_it(tmp_path, fake_runtime):
+    seen, stderr = _shared_probe("bwrap", tmp_path, fake_runtime)
+    assert seen == ["yes", "yes", "no"], stderr
+    assert not (fake_runtime["tools_dir"] / "new.txt").exists()
