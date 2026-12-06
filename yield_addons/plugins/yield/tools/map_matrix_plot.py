@@ -63,7 +63,8 @@ def matrix_artifact(groups, cells, matrix, coverage, *, spool_dir=None):
                    bounds=bounds, packed=packed_path is not None)
     data = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
     template = Path(__file__).with_name('map_matrix.html').read_text(encoding='utf-8')
-    artifact = dict(title='웨이퍼 누적 맵', mime='text/html', data=template.replace('<!-- MATRIX_DATA -->', data))
+    artifact = dict(title='웨이퍼 누적 맵', mime='text/html', kind='matrix',
+                    data=template.replace('<!-- MATRIX_DATA -->', data))
     if packed_path:
         artifact['matrix_panels'] = packed_path
     return artifact

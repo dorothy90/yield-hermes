@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, StringConstraints, model_validator
 
-from .types import Contract, ResultTable, StreamedResultTable
+from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, StreamedResultTable, check_period_order
 from .query_db import _connection, _serialize
 from .registry import ToolResult, ToolSpec
 
@@ -51,8 +51,8 @@ class LotHistoryInput(Contract):
         description="Exact LOT IDs. Omit to discover all matching LOTs in a bounded event period.")
     categories: list[Category] = Field(default_factory=lambda: list(SOURCES), min_length=1,
         description="Only read the named event categories. Omit for full five-category LOT history or comparison.")
-    start_time: datetime | None = Field(default=None, description="Inclusive event time in the plant timezone.")
-    end_time: datetime | None = Field(default=None, description="Exclusive event time in the plant timezone.")
+    start_time: PlantTime | None = Field(default=None, description="Inclusive event time. " + PLANT_TIME_RULE)
+    end_time: PlantTime | None = Field(default=None, description="Exclusive event time. " + PLANT_TIME_RULE)
 
     include_future_events: bool = Field(default=False, description=(
         "For a period search, set true only if the user explicitly requests scheduled/future events "
@@ -65,11 +65,7 @@ class LotHistoryInput(Contract):
         if self.start_time is not None or self.end_time is not None:
             if "sample_split" in self.categories:
                 raise ValueError("sample_split has no event timestamp. Select timestamped categories or omit the period.")
-        if self.start_time is not None and self.end_time is not None:
-            if (self.start_time.utcoffset() is None) != (self.end_time.utcoffset() is None):
-                raise ValueError("Use the same timezone convention for both bounds.")
-            if self.start_time >= self.end_time:
-                raise ValueError("end_time must be later than start_time.")
+        check_period_order(self.start_time, self.end_time)
         return self
 
 
@@ -81,8 +77,6 @@ def _event_bounds(args, ctx):
     for key in ("start_time", "end_time"):
         value = getattr(args, key)
         if value is not None:
-            if value.utcoffset() is not None:
-                value = value.astimezone(zone).replace(tzinfo=None)
             requested[key] = value.isoformat(sep=" ")
     effective = requested.copy()
     if requested and not args.include_future_events:
@@ -157,7 +151,7 @@ def _read_history(args, bounds, streams, cancelled, active, lock):
     if not lots:
         # Discovery returns the LOT selection. Event-level questions can page the separate detail tables.
         scope["table_projections"] = {
-            table.table_id: {"group_by": [], "aggregations": {}, "units": {}, "preview_policy": "read_result"}
+            table.table_id: {"group_by": [], "aggregations": {}, "units": {}, "preview_policy": "csv_path"}
             for table in details
         }
     return ToolResult(tables=[summary, *details], status="success" if any(totals.values()) else "empty",

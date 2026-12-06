@@ -61,7 +61,7 @@ def test_list_tables(registered, workdir):
     out = call(registered, "list_tables")
     assert out["status"] == "success" and out["tool_name"] == "list_tables"
     names = {row["TABLE_NAME"] for row in out["tables"][0]["preview_rows"]}
-    assert {"PRODUCTS", "MAP", "DF_FDC_ALARM"} <= names
+    assert {"PRODUCTS", "DF_BIN_JSON", "DF_FDC_ALARM"} <= names
     columns = call(registered, "list_tables", table="products")["tables"][0]["preview_rows"]
     assert [row["COLUMN_NAME"] for row in columns] == ["LOT_CD", "NAME", "QTY"]
 
@@ -90,12 +90,13 @@ def test_lot_history_then_wafer_maps_by_result_id(registered, workdir):
     dies = next(t for t in maps["tables"] if t["table_id"] == "wafer_map_dies")
     assert dies["total_rows"] == 75  # 3 wafers x 25 dies
     pngs = [ref for ref in maps["artifact_refs"] if ref["mime"] == "image/png"]
-    assert len(pngs) == 1
-    png = Path(pngs[0]["path"])
+    assert len(pngs) == 1 and pngs[0]["artifact_id"] == f"{maps['result_id']}.01" and pngs[0]["kind"] == "wafer-map"
+    png = Path(maps["result_dir"]) / pngs[0]["filename"]
     assert png.is_relative_to(workdir) and png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    assert pngs[0]["markdown"] == f"![{pngs[0]['title']}]({png.as_uri()})"
+    assert pngs[0]["markdown"] == f"![{pngs[0]['title']}]({pngs[0]['href']})"
+    assert maps["is_wafer_map"] is True and maps["session_id"] == "s1"
     html = [ref for ref in maps["artifact_refs"] if ref["mime"] == "text/html"]
-    assert html and Path(html[0]["path"]).read_text(encoding="utf-8").lstrip().startswith("<html")
+    assert html and (Path(maps["result_dir"]) / html[0]["filename"]).read_text(encoding="utf-8").lstrip().startswith("<html")
 
 
 def test_result_ids_do_not_cross_sessions(registered, workdir):
@@ -133,7 +134,8 @@ def test_render_yield_table_html_and_scope_reuse(registered, workdir, monkeypatc
     monkeypatch.setattr(table_artifact, "fetch_period_report", lambda *_: _report_data())
     report = call(registered, "render_yield_table", lot_cd="4SS", period={"kind": "recent", "weeks": 2})
     assert report["status"] in {"success", "partial"}, report
-    html = Path(report["artifact_refs"][0]["path"])
+    assert report["artifact_refs"][0]["kind"] == "html" and report["is_wafer_map"] is False
+    html = Path(report["result_dir"]) / report["artifact_refs"][0]["filename"]
     assert html.is_relative_to(workdir) and "<table" in html.read_text(encoding="utf-8")
     scope_id = report["scope"]["report_scope_id"]
     assert scope_id.startswith("yield-report:")
@@ -201,4 +203,4 @@ def test_original_loader_enables_plugin_and_sends_tools_to_model(tmp_path):
     assert report["plugin"]["source"] == "user"
     assert set(report["yield_toolset_tools"]) == TOOLS
     assert set(report["yield_tools_sent_to_model"]) == TOOLS
-    assert report["system_prompt_sections"] == ["yield.behavior", "yield.files"]
+    assert report["system_prompt_sections"] == ["yield.background", "yield.behavior", "yield.files"]

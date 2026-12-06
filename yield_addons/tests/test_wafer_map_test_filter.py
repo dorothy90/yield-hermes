@@ -1,4 +1,4 @@
-"""A wafer measured by more than one MAP test never comes back as one mixed bin map."""
+"""A wafer measured by more than one DF_BIN_JSON test never comes back as one mixed bin map."""
 import csv
 import sqlite3
 
@@ -8,7 +8,7 @@ from test_yield_plugin import call, registered  # registered is a fixture
 
 def _add_second_test(tmp_path):
     with sqlite3.connect(tmp_path / "oracle.db") as db:
-        db.execute("INSERT INTO MAP VALUES (?, ?, ?, ?, ?, ?, ?)",
+        db.execute("INSERT INTO DF_BIN_JSON VALUES (?, ?, ?, ?, ?, ?, ?)",
                    ("LOTA", 1, "4SS", "PT1C TEST", "2026-11-01 00:00:00", "2026-11-01 01:00:00",
                     _map_json({(3, 3)})))
 

@@ -1,4 +1,4 @@
-"""Read wafer MAP payloads for a raw die table or an on-demand cumulative map."""
+"""Read wafer DF_BIN_JSON payloads for a raw die table or an on-demand cumulative map."""
 from __future__ import annotations
 
 from collections import Counter
@@ -11,16 +11,15 @@ import json
 from operator import itemgetter
 import re
 from typing import Annotated, Literal
-from zoneinfo import ZoneInfo
 import uuid
 
 from pydantic import Field, model_validator
 
 from ..domain.bin_mapping import PASS_BIN
 from .domain_process import run_blocking
-from .types import Contract, ResultTable
+from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
 from .map_aggregate import CummapAggregation
-from .map_page_result import finalize_map_pages, map_summary, run_map_query
+from .map_page_result import finalize_map_pages, map_period, map_selection, map_summary, run_map_query
 from .registry import ToolResult, ToolSpec
 
 
@@ -56,15 +55,56 @@ def map_measurements(sources, *, members=None):
     if members is not None and count != len(members):
         return {"selection_status": "unverified", "preview_rows": []}
     return {
-        "source_table": "wafer_map_dies", "grain": "MAP measurement with observed dies", "measurement_count": count,
+        "source_table": "wafer_map_dies", "grain": "DF_BIN_JSON measurement with observed dies", "measurement_count": count,
         "preview_rows": preview, "truncated": count > len(preview),
         "metric": {"name": "map_pass_fraction", "unit": "fraction",
                    "numerator": "pass_die_count", "denominator": "die_count"},
         "wafer_yield_lookup": {"source": "DF_WF_ALL_PRB_V2", "value_column": "VALUE",
             "identity_columns": ["LOT_CD", "LOT_ID", "WFID", "PROCESS", "PARAM_NM", "MEASURETIME_START"],
-            "time_reference": "For a corresponding test, MAP.END_TM equals MEASURETIME_START.",
+            "time_reference": "For a corresponding test, DF_BIN_JSON.END_TM equals MEASURETIME_START.",
             "status": "requires independent PRB query"},
     }
+
+
+SELECTION_COLUMNS = ["status", "lot_id", "wf_id", "candidate_lot_id"]
+
+
+def compare_wafer_selection(groups, map_pairs, test=None):
+    """Requested LOT/wafer pairs against the DF_BIN_JSON pairs of the same LOTs, test and period, by exact LOT_ID+WF_ID.
+
+    matched: requested and in DF_BIN_JSON. missing: requested, not in DF_BIN_JSON. added: in DF_BIN_JSON, not requested (never drawn).
+    alias_candidate: one row per (missing requested pair, DF_BIN_JSON pair of its alias LOT with the same wafer number),
+    many-to-many and whether or not that DF_BIN_JSON pair was itself requested. Candidates are evidence for the caller,
+    never a merge, and time never links wafers."""
+    requested = {}
+    for group in groups:
+        for wf in group.wf_ids:
+            requested.setdefault((group.lot_id, wf), set()).add(group.alias_lot_id)
+    added = map_pairs - requested.keys()
+    rows, relations = [], []
+    for (lot, wf), aliases in sorted(requested.items()):
+        found = (lot, wf) in map_pairs
+        rows.append(dict(status="matched" if found else "missing", lot_id=lot, wf_id=wf, candidate_lot_id=None))
+        if not found:
+            relations += [((lot, wf), (alias, wf)) for alias in sorted(a for a in aliases if a not in (None, lot))
+                          if (alias, wf) in map_pairs]
+    rows += [dict(status="added", lot_id=lot, wf_id=wf, candidate_lot_id=None) for lot, wf in sorted(added)]
+    rows += [dict(status="alias_candidate", lot_id=lot, wf_id=wf, candidate_lot_id=alias)
+             for (lot, wf), (alias, _) in relations]
+    count = Counter(row["status"] for row in rows)
+    requested_with_candidate = {pair for pair, _ in relations}
+    candidate_map = {pair for _, pair in relations}
+    facts = {
+        "basis": "exact LOT_ID+WF_ID within the same test and period; alias candidates are not merged",
+        "test": test,
+        "requested": len(requested), "map": len(map_pairs), "matched": count["matched"],
+        "missing": count["missing"], "added": count["added"], "alias_candidates": len(relations),
+        "requested_with_candidate": len(requested_with_candidate), "candidate_map_wafers": len(candidate_map),
+        "unmatched_requested": count["missing"] - len(requested_with_candidate),
+        "unmatched_map": len(added - candidate_map),
+        "alias_candidate_preview": [{"requested": list(req), "map": list(cand)} for req, cand in relations[:10]],
+    }
+    return facts, rows
 
 
 class RawMapPage(Contract):
@@ -77,25 +117,33 @@ class WaferGroup(Contract):
     label: str = Field(min_length=1, max_length=100)
     lot_id: str = Field(min_length=1, max_length=100)
     wf_ids: list[Annotated[int, Field(strict=True, ge=0)]] = Field(min_length=1, max_length=100)
+    alias_lot_id: str | None = Field(default=None, min_length=1, max_length=100, description=(
+        "The parent/alias LOT ID the selection source records for this lot_id (for example ALIAS_LOT_ID), "
+        "when it differs. It only reports DF_BIN_JSON wafers of that LOT with the same wafer number as candidates; "
+        "they are never drawn or merged automatically."))
 
 
 class LoadWaferMapsInput(Contract):
     lot_result_id: str | None = Field(default=None, min_length=1, description=(
         "Use the result_id of a LOT history lookup in this chat to select every LOT in its "
         "complete lot_summary table and show individual binmaps. Only LOT membership carries over; "
-        "MAP dates filter measurement times and should be set only when separately requested. "
-        "The authoritative membership key is lot_summary.lot_id = MAP.LOT_ID (exact); "
+        "DF_BIN_JSON dates filter measurement times and should be set only when separately requested. "
+        "The authoritative membership key is lot_summary.lot_id = DF_BIN_JSON.LOT_ID (exact); "
         "lot_map_coverage covers the full selection regardless of the raw map page size."
     ))
     wafer_groups: list[WaferGroup] = Field(default_factory=list, max_length=100, description=(
         "For individual maps of named or remembered groups, send each label and its exact LOT/wafer pairs. "
-        "Repeat the label for different lots in the same group."
+        "Repeat the label for different lots in the same group. Wafers chosen by an earlier lookup "
+        "(query_db or another tool) go here as exactly those LOT/wafer pairs, together with the test (oper) and "
+        "the measurement period used to choose them; do not widen them to lot_ids or drop the period. "
+        "The result's wafer_selection compares requested and DF_BIN_JSON wafers (matched, missing, added, alias candidates). "
+        "This contract overrides any skill or memory tip that says otherwise."
     ))
     aggregate: CummapAggregation | None = Field(default=None, description=(
         "For one grouping dimension use group_by. For two dimensions use matrix.rows and matrix.columns "
-        "to return one cumulative map per observed pair in a single call. MAP.WF_ID groups the same "
+        "to return one cumulative map per observed pair in a single call. DF_BIN_JSON.WF_ID groups the same "
         "wafer number across LOTs; group_by=wafer keeps LOT and wafer together. "
-        "list_tables can show the physical fields of MAP or DF_WF_LEGEND when a field is unknown."
+        "list_tables can show the physical fields of DF_BIN_JSON or DF_WF_LEGEND when a field is unknown."
     ))
     lot_ids: list[str] = Field(default_factory=list, max_length=1000, description=(
         "For raw binmaps supply lot_ids or wafer_groups. For cumulative maps, omit for the whole selected population; "
@@ -108,17 +156,19 @@ class LoadWaferMapsInput(Contract):
     lot_cd: str | None = Field(default=None, min_length=1, max_length=100)
     wf_ids: list[int] = Field(default_factory=list, max_length=100)
     oper: str | None = Field(default=None, min_length=1, max_length=100, description=(
-        "The measured test on the source wafer maps, exact MAP.OPER_DET_DESC for this lot_cd. "
+        "The measured test on the source wafer maps, exact DF_BIN_JSON.OPER_DET_DESC for this lot_cd. "
         "Applies to every selection (lot_ids, wafer_groups, lot_result_id); send it whenever a test is "
         "requested, because wafers measured by several tests are refused without it. "
         "Scope the manufacturing operation separately in group_oper or in each legend axis's operation."))
     recent_weeks: int | None = Field(default=None, strict=True, gt=0, description=(
-        "Count of calendar weeks ending at the latest MAP measurement for this product and test."))
+        "Count of calendar weeks ending at the latest DF_BIN_JSON measurement for this product and test."))
     all_time: bool = Field(default=False, strict=True, description="True only for an explicitly unbounded period.")
     time_column: Literal["start_tm", "end_tm"] = "end_tm"
-    start_time: datetime | None = Field(default=None, description="Inclusive start of the requested measurement period.")
-    end_time: datetime | None = Field(default=None, description=(
-        "Exclusive end of the measurement period. For an inclusive last calendar day use the following midnight."))
+    start_time: PlantTime | None = Field(default=None, description=(
+        "Inclusive start of the requested measurement period. " + PLANT_TIME_RULE))
+    end_time: PlantTime | None = Field(default=None, description=(
+        "Exclusive end of the measurement period. For an inclusive last calendar day use the following midnight. "
+        + PLANT_TIME_RULE))
     raw_page: RawMapPage | None = Field(default=None, description=(
         "Optional batch sizes for reading individual maps. Starting at offset zero reads the full selection. "
         "Use a positive measurement_offset only to request a single continuation page. Omit for aggregate."
@@ -158,11 +208,7 @@ class LoadWaferMapsInput(Contract):
                                  "(recent_weeks, start_time/end_time, or explicit all_time).")
         if self.aggregate is not None and self.raw_page is not None:
             raise ValueError("raw_page cannot be supplied for an aggregate")
-        if self.start_time and self.end_time:
-            if (self.start_time.utcoffset() is None) != (self.end_time.utcoffset() is None):
-                raise ValueError("Use the same timezone convention for both time bounds.")
-            if self.end_time <= self.start_time:
-                raise ValueError("end_time must be after start_time")
+        check_period_order(self.start_time, self.end_time)
         if len(set(self.lot_ids)) != len(self.lot_ids):
             raise ValueError("lot_ids must not contain duplicates")
         if len(set(self.wf_ids)) != len(self.wf_ids):
@@ -244,7 +290,7 @@ def normalize_map_rows(
     source_has_more: bool = False, seen_measurements: set[str] | None = None,
     allow_oversized_measurement: bool = False,
 ) -> NormalizedMaps:
-    """Pure conversion of MAP source rows into complete-measurement die rows."""
+    """Pure conversion of DF_BIN_JSON source rows into complete-measurement die rows."""
     compiled = {
         key: [(name, re.compile(pattern)) for name, pattern in patterns.items()]
         for key, patterns in (symbol_patterns or {}).items()
@@ -319,32 +365,36 @@ def normalize_map_rows(
     return NormalizedMaps(die_rows, included_measurements, facts)
 
 
+# Per Oracle round trip. The background runner (run_tool.py) raises it for its own process only.
+ORACLE_CALL_TIMEOUT_MS = 60_000
+
+
 def _connection():
     from ..oracle import get_oracle_connection
 
     connection = get_oracle_connection()
     if hasattr(connection, "call_timeout"):
-        connection.call_timeout = 60_000
+        connection.call_timeout = ORACLE_CALL_TIMEOUT_MS
     return connection
 
 
 def recent_map_window(lot_cd: str, oper: str, weeks: int) -> tuple[datetime, datetime]:
-    """Anchor the requested week count at this product and test's latest MAP measurement."""
+    """Anchor the requested week count at this product and test's latest DF_BIN_JSON measurement."""
     with _connection() as connection, connection.cursor() as cursor:
         cursor.execute(
-            "SELECT TRUNC(MAX(END_TM)) FROM MAP WHERE LOT_CD = :lot_cd AND OPER_DET_DESC = :oper",
+            "SELECT TRUNC(MAX(END_TM)) FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND OPER_DET_DESC = :oper",
             {"lot_cd": lot_cd, "oper": oper},
         )
         anchor, = cursor.fetchone()
         if anchor is None:
             cursor.execute(
-                "SELECT DISTINCT OPER_DET_DESC FROM MAP WHERE LOT_CD = :lot_cd AND END_TM IS NOT NULL "
+                "SELECT DISTINCT OPER_DET_DESC FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND END_TM IS NOT NULL "
                 "AND OPER_DET_DESC IS NOT NULL ORDER BY OPER_DET_DESC FETCH FIRST 12 ROWS ONLY",
                 {"lot_cd": lot_cd},
             )
             options = [name for (name,) in cursor.fetchall()]
-            raise ValueError(f"No MAP measurement date for product {lot_cd} and test {oper}. "
-                             f"Available MAP.OPER_DET_DESC for this product (up to 12): "
+            raise ValueError(f"No DF_BIN_JSON measurement date for product {lot_cd} and test {oper}. "
+                             f"Available DF_BIN_JSON.OPER_DET_DESC for this product (up to 12): "
                              f"{json.dumps(options, ensure_ascii=False)}")
     return anchor - timedelta(weeks=weeks - 1, days=anchor.weekday()), anchor + timedelta(days=1)
 
@@ -449,25 +499,46 @@ def _open_map_source(args):
     with closing(_connection()) as connection, closing(connection.cursor()) as cursor:
         _configure_cursor(cursor)
         cursor.execute("SET TRANSACTION READ ONLY")
-        cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC FROM MAP WHERE {where}", binds)
+        cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC FROM DF_BIN_JSON WHERE {where}", binds)
         coverage = cursor.fetchall()
         tests = sorted({str(row[3]) for row in coverage if row[3] is not None})
         if args.oper is None and len(tests) > 1:
-            raise ValueError(f"The selected wafers were measured by more than one MAP test: "
+            raise ValueError(f"The selected wafers were measured by more than one DF_BIN_JSON test: "
                              f"{json.dumps(tests, ensure_ascii=False)}. A bin map shows one test; pass oper "
-                             "with the exact MAP.OPER_DET_DESC of the requested test.")
+                             "with the exact DF_BIN_JSON.OPER_DET_DESC of the requested test.")
         if args.oper and not coverage:
             any_where, any_binds = _filters(args.model_copy(update={"oper": None}))
-            cursor.execute("SELECT DISTINCT OPER_DET_DESC FROM MAP WHERE OPER_DET_DESC IS NOT NULL AND "
+            cursor.execute("SELECT DISTINCT OPER_DET_DESC FROM DF_BIN_JSON WHERE OPER_DET_DESC IS NOT NULL AND "
                            f"{any_where} ORDER BY OPER_DET_DESC", any_binds)
             options = [str(name) for name, in cursor.fetchall()]
             if options:
-                raise ValueError(f"No {args.oper!r} maps for this selection. Its exact MAP.OPER_DET_DESC "
+                raise ValueError(f"No {args.oper!r} maps for this selection. Its exact DF_BIN_JSON.OPER_DET_DESC "
                                  f"values are {json.dumps(options, ensure_ascii=False)}.")
         found = {
             "lot_ids": sorted({str(row[0]) for row in coverage}),
             "wf_ids": sorted({int(row[1]) for row in coverage}),
         }
+        if args.wafer_groups:
+            # Same product, test and period over the whole requested and alias LOTs, so wafers outside the
+            # selection are reported (added, alias candidates) without being drawn.
+            groups = args.wafer_groups
+            lots = sorted({g.lot_id for g in groups} | {g.alias_lot_id for g in groups if g.alias_lot_id})
+            probe = args.model_copy(update={"wafer_groups": [], "lot_ids": lots,
+                                            "oper": args.oper or (tests[0] if len(tests) == 1 else None)})
+            probe_where, probe_binds = _filters(probe)
+            cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, OPER_DET_DESC FROM DF_BIN_JSON WHERE {probe_where}", probe_binds)
+            probed = cursor.fetchall()
+            # With no oper and no requested wafer in DF_BIN_JSON, the widened LOTs can hold several tests: one comparison
+            # must not count wafers of different tests together.
+            probe_tests = sorted({str(row[2]) for row in probed if row[2] is not None})
+            if len(probe_tests) > 1:
+                raise ValueError(f"No requested wafer has a DF_BIN_JSON row, and the requested/alias LOTs were measured by more "
+                                 f"than one DF_BIN_JSON test: {json.dumps(probe_tests, ensure_ascii=False)}. Pass oper with the "
+                                 "exact DF_BIN_JSON.OPER_DET_DESC of the test used to choose the wafers, keeping every other "
+                                 "argument unchanged.")
+            found["wafer_selection"] = compare_wafer_selection(
+                groups, {(str(lot), int(wf)) for lot, wf, _ in probed},
+                test=probe.oper or (probe_tests[0] if probe_tests else None))
         pairs = {(row[2], row[3]) for row in coverage}
         try:
             patterns = _load_symbol_patterns(cursor, [{"lot_cd": prod, "oper": oper} for prod, oper in pairs])
@@ -475,7 +546,7 @@ def _open_map_source(args):
             patterns = {}
         sql = (
             "SELECT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC AS OPER, START_TM, END_TM, MAP_VAL_JSON "
-            f"FROM MAP WHERE {where} ORDER BY LOT_ID, WF_ID, {args.time_column.upper()}, START_TM, ROWID"
+            f"FROM DF_BIN_JSON WHERE {where} ORDER BY LOT_ID, WF_ID, {args.time_column.upper()}, START_TM, ROWID"
         )
         if args.measurement_offset:
             sql += " OFFSET :offset ROWS"
@@ -523,10 +594,9 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
     filters = args.model_dump(mode="json")
     artifacts, evidence_tables = [], []
     wafer_groups = filters["wafer_groups"]
+    selection, selection_rows = found.get("wafer_selection") or (None, [])
     if args.wafer_groups:
-        selected = {(g["lot_id"], wf) for g in wafer_groups for wf in g["wf_ids"]}
-        observed = {(row["lot_id"], row["wf_id"]) for row in normalized.die_rows}
-        missing["lot_wafers"] = [list(pair) for pair in sorted(selected - observed)]
+        missing["lot_wafers"] = [[r["lot_id"], r["wf_id"]] for r in selection_rows if r["status"] == "missing"]
     elif args.lot_result_id or args.render_maps:
         by_lot = {}
         for die in normalized.die_rows:
@@ -538,8 +608,16 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
         artifact, evidence_tables = grouped_binmaps(normalized.die_rows, wafer_groups, source_id,
                                                    added_groups=added_groups)
         artifacts.append(artifact)
-    facts = {**normalized.facts, "lots_found": found["lot_ids"], "wafers_found": found["wf_ids"],
-             "missing_requests": missing}
+    if selection is not None:
+        evidence_tables.append(ResultTable(
+            table_id="wafer_selection_comparison", title="요청 wafer 대 DF_BIN_JSON wafer 비교",
+            columns=SELECTION_COLUMNS, rows=selection_rows, complete=True))
+    # Period, selection and gaps lead, so a cut-off long payload still carries what was and was not shown.
+    bins = normalized.facts["bin_value_counts"]
+    facts = {"period": map_period(args), "selection": map_selection(args), "missing_requests": missing,
+             **({"wafer_selection": selection} if selection is not None else {}),
+             **{key: value for key, value in normalized.facts.items() if key != "bin_value_counts"},
+             "lots_found": found["lot_ids"], "wafers_found": found["wf_ids"]}
     incomplete = facts["truncated"]
     missing_any = any(missing.values())
     status = "empty" if normalized.measurement_count == 0 and not incomplete else (
@@ -549,7 +627,7 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
     if args.lot_result_id:
         matched = set(found["lot_ids"])
         evidence_tables.append(ResultTable(
-            table_id="lot_map_coverage", title="LOT별 MAP 조회 결과", columns=["lot_id", "has_map"],
+            table_id="lot_map_coverage", title="LOT별 DF_BIN_JSON 조회 결과", columns=["lot_id", "has_map"],
             rows=[{"lot_id": lot, "has_map": lot in matched} for lot in args.lot_ids], complete=True,
         ))
         # The complete, query-wide membership is readable from the table, even on a paged die result.
@@ -569,29 +647,23 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
         artifacts=artifacts,
         summary=map_summary(args, facts),
         scope={"wafer_maps": facts, "filters": filters,
-               "map_measurements": map_measurements({None: normalized.die_rows})},
+               "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins},
         status=status,
     )
 
 
-def _load(args, source_id="oracle:MAP", *, added_groups=None, spool_dir=None):
+def _load(args, source_id="oracle:DF_BIN_JSON", *, added_groups=None, spool_dir=None):
     with closing(_map_pages(args, source_id, added_groups=added_groups)) as pages:
         if spool_dir is None or args.measurement_offset:
             return next(pages)
         return finalize_map_pages(pages, args, spool_dir=spool_dir)
 
 
-def _query_maps(args, source_id, timezone, *, spool_dir=None):
+def _query_maps(args, source_id, *, spool_dir=None):
+    # Explicit bounds are already KST wall time (PlantTime), the local time Oracle DATE columns hold.
     if args.recent_weeks is not None:
         start, end = recent_map_window(args.lot_cd, args.oper, args.recent_weeks)
         args = args.model_copy(update={"start_time": start, "end_time": end})
-    else:
-        # Oracle DATE uses local wall time; convert explicit offsets before binding.
-        local_bounds = {name: value.astimezone(ZoneInfo(timezone)).replace(tzinfo=None)
-                        for name in ("start_time", "end_time")
-                        if (value := getattr(args, name)) is not None and value.tzinfo is not None}
-        if local_bounds:
-            args = args.model_copy(update=local_bounds)
     if args.aggregate is not None:
         from .map_aggregate import aggregate_wafer_maps
 
@@ -599,18 +671,17 @@ def _query_maps(args, source_id, timezone, *, spool_dir=None):
     return _load(args, source_id, spool_dir=spool_dir)
 
 
-async def _run_maps(args, source_id, timezone):
+async def _run_maps(args, source_id):
     spool = args.aggregate.matrix is not None if args.aggregate else not args.measurement_offset
     if spool:
-        return await run_map_query(run_blocking, _query_maps, args, source_id, timezone)
-    return await run_blocking(_query_maps, args, source_id, timezone)
+        return await run_map_query(run_blocking, _query_maps, args, source_id)
+    return await run_blocking(_query_maps, args, source_id)
 
 
 async def load_wafer_maps(args, ctx):
-    source_id = "oracle:MAP"
+    source_id = "oracle:DF_BIN_JSON"
     if getattr(ctx, "invocation_id", None):
         source_id = str(uuid.uuid5(uuid.NAMESPACE_URL, ctx.run["run_id"] + ":" + ctx.invocation_id))
-    timezone = getattr(getattr(ctx, "settings", None), "timezone", None) or "Asia/Seoul"
     if args.lot_result_id:
         owner = (ctx.run["principal_id"], ctx.run["session_id"], args.lot_result_id)
         obs = await ctx.store.observation(*owner)
@@ -622,13 +693,18 @@ async def load_wafer_maps(args, ctx):
         if len(lots) != summary.total_rows or any(not isinstance(lot, str) or not lot for lot in lots):
             raise ValueError("LOT history result has an invalid LOT selection.")
         if not lots:
-            return ToolResult(status="empty", summary="The LOT history selection is empty; no MAP measurements requested.",
-                              source_result_ids=[args.lot_result_id], scope={"selected_lot_count": 0})
-        result = await _run_maps(args.model_copy(update={"lot_ids": lots}), source_id, timezone)
+            facts = {"period": map_period(args), "selection": map_selection(args),
+                     "skipped_reason": "선정 LOT 0개라 DF_BIN_JSON 조회를 생략함"}
+            return ToolResult(
+                status="empty", source_result_ids=[args.lot_result_id],
+                summary=(f"기간: {facts['period']}. 검사: {args.oper or '지정 안 함'}. 선택: {facts['selection']}. "
+                         f"{facts['skipped_reason']}."),
+                scope={"wafer_maps": facts, "filters": args.model_dump(mode="json"), "selected_lot_count": 0})
+        result = await _run_maps(args.model_copy(update={"lot_ids": lots}), source_id)
         result.source_result_ids = [args.lot_result_id]
         result.scope["selected_lot_count"] = len(lots)
         return result
-    return await _run_maps(args, source_id, timezone)
+    return await _run_maps(args, source_id)
 
 
 MAP_CALL_TIMEOUT = 90
@@ -642,17 +718,23 @@ def register(registry):
         "aggregate.group_by에 이력 열(recipe=RCP/RECIPE_ID, equipment=EQP_ID, chamber=EQP_CH, "
         "stepper_recipe=STEPPER_RECIPE_ID)을 선택하고 aggregate.group_oper에 DF_WF_LEGEND 공정명 또는 공정 ID를 넣는다. "
         "두 기준을 교차할 때는 aggregate.matrix의 rows와 columns에 각각 원본과 필드를 지정한다. "
-        "map은 MAP의 측정값, legend는 지정한 operation에서의 DF_WF_LEGEND 값이다. "
-        "oper는 원본 웨이퍼 맵을 측정한 검사(MAP.OPER_DET_DESC)다. 도구가 전체 원본을 "
+        "map은 DF_BIN_JSON의 측정값, legend는 지정한 operation에서의 DF_WF_LEGEND 값이다. "
+        "oper는 원본 웨이퍼 맵을 측정한 검사(DF_BIN_JSON.OPER_DET_DESC)다. 도구가 전체 원본을 "
         "조회해 좌표별 불량·관측 횟수와 완성된 맵을 반환하므로 lot 목록 사전 조회, 페이지 순회, Python 재집계가 필요 없다. "
-        "모집단 누적 맵에는 확정된 lot_cd, MAP의 정확한 OPER_DET_DESC(oper), 기간을 직접 전달한다. "
+        "모집단 누적 맵에는 확정된 lot_cd, DF_BIN_JSON의 정확한 OPER_DET_DESC(oper), 기간을 직접 전달한다. "
         "최근 N주는 recent_weeks=N, 명시한 범위는 start_time/end_time, 전체 기간은 all_time=true다. "
         "다른 LOT 이력 조회에서 찾은 LOT들의 개별 맵은 lot_result_id에 그 결과 ID를 넣는다. "
         "이력 발생 기간은 맵 측정 기간과 독립적이다. 기본 개별 맵 조회는 동일 조건의 마지막 측정까지 도구 안에서 읽는다. "
         "lot_ids/wf_ids는 특정 웨이퍼를 지정할 때의 선택 필터다. 개별 binmap은 aggregate를 생략하고 lot_ids로 "
-        "원본 die 표와 측정별 MAP 통과 비율을 읽는다. 명명한 개별 맵은 wafer_groups에 "
+        "원본 die 표와 측정별 DF_BIN_JSON 통과 비율을 읽는다. 명명한 개별 맵은 wafer_groups에 "
         "각 label, lot_id, wf_ids를 함께 전달하면 해당 조합의 완성된 맵을 반환한다. "
-        "독립적인 wafer 수율은 DF_WF_ALL_PRB_V2에서 조회한다.",
+        "다른 조회(query_db 등)로 고른 wafer의 맵은 wafer_groups에 고른 LOT/wafer 쌍을 그대로 넣고, 고를 때 쓴 "
+        "검사(oper)와 측정 기간(start_time/end_time)을 함께 넘긴다. lot_ids로 넓히거나 기간을 빼지 않는다. "
+        "이 선정 계약은 스킬·메모리에 적힌 다른 요령보다 우선한다. 결과의 wafer_selection은 요청 wafer 대비 "
+        "맵 wafer(일치·맵 없음·맵에만 있음·ALIAS lot 후보)를 보여 주며 후보는 자동으로 합치지 않는다. "
+        "시각에 오프셋이 없으면 KST(공장 현지 시각)다. "
+        "독립적인 wafer 수율은 DF_WF_ALL_PRB_V2에서 조회한다. "
+        "오래 걸릴 요청이나 시간 제한으로 실패한 요청은 '오래 걸리는 Yield 도구 호출' 지침대로 백그라운드로 실행한다.",
         LoadWaferMapsInput,
         load_wafer_maps,
         read_only=True,

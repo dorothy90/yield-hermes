@@ -80,9 +80,9 @@ def fake_db(tmp_path, monkeypatch):
         db.execute("CREATE TABLE USER_TAB_COLUMNS (table_name, column_name, data_type, column_id)")
         db.execute("CREATE TABLE PRODUCTS (LOT_CD, NAME, QTY)")
         db.executemany("INSERT INTO PRODUCTS VALUES (?, ?, ?)", [("4SS", "alpha", 3), ("5TT", "beta", 7)])
-        db.execute("CREATE TABLE MAP (lot_id, wf_id, lot_cd, oper_det_desc, start_tm, end_tm, map_val_json)")
+        db.execute("CREATE TABLE DF_BIN_JSON (lot_id, wf_id, lot_cd, oper_det_desc, start_tm, end_tm, map_val_json)")
         db.execute("CREATE TABLE DF_SYMBOL_BIN (lot_cd, process, param_nm, regex_pattern)")
-        db.executemany("INSERT INTO MAP VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        db.executemany("INSERT INTO DF_BIN_JSON VALUES (?, ?, ?, ?, ?, ?, ?)", [
             ("LOTA", 1, "4SS", "PT1H TEST", "2026-11-01 00:00:00", "2026-11-01 01:00:00", _map_json({(1, 1), (2, 3)})),
             ("LOTA", 2, "4SS", "PT1H TEST", "2026-11-01 00:00:00", "2026-11-01 01:00:00", _map_json({(5, 5)})),
             ("LOTB", 1, "4SS", "PT1H TEST", "2026-11-02 00:00:00", "2026-11-02 01:00:00", _map_json(set())),
@@ -93,7 +93,7 @@ def fake_db(tmp_path, monkeypatch):
                    "VALUES ('4SS', 'LOTA', '2026-11-01 03:00:00', 'OP1', 'EQ1', 'TEMP')")
         db.execute("INSERT INTO DF_TROUBLE_LOT (LOT_CD, LOT_ID, HOLD_TIME, STEP_DESC) "
                    "VALUES ('4SS', 'LOTB', '2026-11-02 05:00:00', 'ETCH')")
-        tables = ["PRODUCTS", "MAP", *HISTORY]
+        tables = ["PRODUCTS", "DF_BIN_JSON", *HISTORY]
         db.executemany("INSERT INTO USER_TABLES VALUES (?)", [(t,) for t in tables])
         for table in tables:
             columns = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
@@ -112,3 +112,18 @@ def workdir(tmp_path, monkeypatch):
     directory.mkdir()
     monkeypatch.setenv("TERMINAL_CWD", str(directory))
     return directory
+
+
+@pytest.fixture
+def fake_runtime(tmp_path):
+    """A prepared shared runtime outside the repository: store with facts.json and node, prebuilt TUI."""
+    release = tmp_path.resolve() / "release"
+    store, tui = release / "tools", release / "tui"
+    windows = sys.platform == "win32"
+    node = store / "node-x" / "bin" / ("node.cmd" if windows else "node")
+    for path in (node, store / "facts.json", tui / "dist" / "entry.js", tui / "package.json"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}")
+    node.write_text("@echo v0.0.0\r\n" if windows else "#!/bin/sh\necho v0.0.0\n")  # answers `node --version`
+    node.chmod(0o755)
+    return {"tools_dir": store, "node": node, "tui_dir": tui}

@@ -13,14 +13,16 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
-from .types import Contract, EMPTY_RESULT_SUMMARY, StreamedResultTable
+from .types import Contract, EMPTY_RESULT_SUMMARY, StreamedResultTable, plant_local
 from .registry import ToolResult, ToolSpec
 
 
 class Comparison(Contract):
     column: str = Field(min_length=1)
     op: Literal["eq", "ne", "lt", "le", "gt", "ge"] = "eq"
-    value: str | int | float | bool | None
+    value: str | int | float | bool | None = Field(description=(
+        "A time follows the column's type: DATE and TIMESTAMP take KST wall time without an offset; "
+        "TIMESTAMP WITH (LOCAL) TIME ZONE requires an offset (+09:00 for KST)."))
 
     @field_validator("value")
     @classmethod
@@ -121,9 +123,15 @@ def _temporal_bind(data_type: str, value, bind_name: str):
         raise ValueError(f"TIMESTAMP precision exceeds {precision} digits")
     timezone_bearing = "TIME ZONE" in upper_type
     if timezone_bearing and not offset:
-        raise ValueError("Timezone-bearing TIMESTAMP comparisons require an offset")
+        raise ValueError(f"Timezone-bearing TIMESTAMP comparisons require an offset: for a KST time write "
+                         f"'{value}+09:00'. Keep every other argument unchanged.")
     if not timezone_bearing and offset:
-        raise ValueError("TIMESTAMP without time zone does not accept an offset")
+        # Offsets are whole minutes, so only the seconds part shifts; the fraction string keeps its digits.
+        seconds = plant_local(datetime.fromisoformat(
+            match.group(1) + ("+00:00" if offset == "Z" else offset)))
+        wall = seconds.strftime("%Y-%m-%dT%H:%M:%S") + (f".{fraction}" if fraction else "")
+        raise ValueError(f"TIMESTAMP without time zone does not accept an offset: write the KST wall time "
+                         f"'{wall}'. Keep every other argument unchanged.")
     normalized = value[:-1] + "+00:00" if offset == "Z" else value
     try:
         datetime.fromisoformat(normalized)

@@ -670,7 +670,7 @@ def register(registry):
         "월·주·일 표와 산점도·BIN 비교맵은 analysis로 한 번에 조회한다. 제품 미지정이면 lot_cd를 생략한다. 반환된 DB 제품 목록에서 clarify로 선택을 받아 lot_cd와 함께 다시 호출한다. "
         "공식 수율표는 artifact_refs의 해당 HTML markdown을 최종 답변에 그대로 한 번 넣으면 표 전체가 표시되므로 본문에 표를 다시 작성하지 않는다. "
         "답변 수치와 Δ는 scope.report_summary의 counts와 displayed_rows에서 부호와 반올림을 그대로 인용한다. "
-        "analysis는 month/week/day별 report_summary를 반환한다. truncated이면 필요한 수치는 read_result로 해당 counts 또는 displayed_yield_table에서 확인한다. "
+        "analysis는 month/week/day별 report_summary를 반환한다. truncated이면 필요한 수치는 해당 표의 csv_path를 read_file 또는 execute_code(pd.read_csv)로 읽어 확인한다. "
         "period는 recent(weeks/months/days 중 하나의 count, 선택적 grains) 또는 명시적 weeks/months/days 목록이다. "
         "최근 기간은 PT1H TEST 최신 DB 측정일 기준이며 오늘 날짜를 계산하지 않는다. ISO 주차와 빈 버킷을 보존한다. "
         "결과 lot_population의 전체 lot_id, wafer_count, pt1h_mean, pt1h_value_count로 Python에서 그룹을 선택한다. "

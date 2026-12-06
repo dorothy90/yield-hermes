@@ -9,18 +9,41 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
+import shutil
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import quote, urlencode
 
 from .domain.bin_mapping import PASS_BIN
 from .tools.types import ResultTable, StreamedResultTable
 
 RESULTS_DIRNAME = "yield_results"
 MAX_PNG_PANELS = 24
+MANIFEST = "artifacts.json"
+MANIFEST_VERSION = 1
+API_PREFIX = "/api/plugins/yield"
+MAP_KINDS = {"wafer-map", "matrix"}
+LABEL_ESCAPED = set("\\`*_{}[]<>!&")
+
+
+def results_root(task_id: str | None = None, workdir: Path | None = None) -> Path:
+    """Where results are written and where the dashboard API reads them: the employee's Files root under
+    the dashboard, for chat and background (run_tool.py) calls alike, so neither an agent ``cd`` nor the
+    runner's cwd moves results out of the API's reach. Outside the dashboard: the runner's fixed
+    ``workdir``, else the CLI's session working directory."""
+    files_root = os.environ.get("HERMES_DASHBOARD_FILES_ROOT")
+    if files_root:
+        return Path(files_root) / RESULTS_DIRNAME
+    if workdir is not None:
+        return Path(workdir) / RESULTS_DIRNAME
+    from . import resolve_workdir
+
+    return resolve_workdir(task_id) / RESULTS_DIRNAME
 
 
 @dataclass
@@ -151,20 +174,44 @@ def _artifact_bytes(data) -> bytes:
         data.close()
 
 
-def write_artifacts(directory: Path, artifacts: list[dict]) -> list[dict]:
-    refs = []
+@dataclass
+class PublicFile:
+    """A file the result exposes through the API, before its artifact id is assigned."""
+    title: str
+    mime: str
+    kind: str
+    path: Path
+    table_id: str | None = None
+    matrix_panels: Any = None  # packed matrix coordinates: a Path or an open binary stream
+
+
+def write_artifacts(directory: Path, artifacts: list[dict], tool_name: str) -> list[PublicFile]:
+    files = []
     for index, artifact in enumerate(artifacts, 1):
         title = artifact.get("title") or f"artifact {index}"
         path = directory / f"{index:02d}_{_slug(title)}.html"
         path.write_bytes(_artifact_bytes(artifact["data"]))
-        refs.append(_ref(title, "text/html", path))
-    return refs
+        kind = artifact.get("kind") or ("wafer-map" if tool_name == "load_wafer_maps" else "html")
+        files.append(PublicFile(title, "text/html", kind, path, matrix_panels=artifact.get("matrix_panels")))
+    return files
 
 
-def _ref(title: str, mime: str, path: Path) -> dict:
-    uri = path.resolve().as_uri()
-    markdown = f"![{title}]({uri})" if mime == "image/png" else f"[{title}]({uri})"
-    return {"title": title, "mime": mime, "path": str(path.resolve()), "markdown": markdown}
+def artifact_href(artifact_id: str, session_id: str) -> str:
+    return f"{API_PREFIX}/artifacts/{quote(artifact_id, safe='')}?{urlencode({'session_id': session_id})}"
+
+
+def _label(title: str) -> str:
+    flat = title.replace("\r", " ").replace("\n", " ")
+    return "".join("\\" + char if char in LABEL_ESCAPED else char for char in flat)
+
+
+def artifact_ref(result_id: str, session_id: str, number: int, file: PublicFile) -> dict:
+    artifact_id = f"{result_id}.{number:02d}"
+    href = artifact_href(artifact_id, session_id)
+    image = "!" if file.mime == "image/png" else ""
+    return {"artifact_id": artifact_id, "result_id": result_id, "session_id": session_id, "title": file.title,
+            "filename": file.path.name, "mime": file.mime, "kind": file.kind, "href": href,
+            "markdown": f"{image}[{_label(file.title)}]({href})"}
 
 
 def _read_jsonl(path: Path):
@@ -173,7 +220,7 @@ def _read_jsonl(path: Path):
             yield json.loads(line)
 
 
-def render_wafer_pngs(directory: Path, obs: Observation) -> list[dict]:
+def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
     """Static PNG wafer maps for the die table (pass/fail per die) and the cummap cells (fail rate)."""
     tables = {t.table_id for t in obs.tables if t.total_rows}
     refs = []
@@ -197,7 +244,7 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[dict]:
     return refs
 
 
-def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]]) -> dict:
+def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]]) -> PublicFile:
     import math
 
     import numpy as np
@@ -223,22 +270,64 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
     figure.suptitle(title, fontsize=10)
     figure.tight_layout()
     figure.savefig(path, format="png")
-    return _ref(title, "image/png", path)
+    return PublicFile(title, "image/png", "wafer-map", path)
 
 
-def model_view(obs: Observation, csv_paths: dict[str, Path], artifact_refs: list[dict], directory: Path) -> dict:
-    """What the model sees: summary, scope, table previews with full-CSV paths, artifact markdown."""
+def _copy_panels(source, destination: Path) -> None:
+    if isinstance(source, (str, Path)):
+        shutil.copyfile(source, destination)
+        return
+    try:
+        with destination.open("wb") as out:
+            shutil.copyfileobj(source, out)
+    finally:
+        source.close()
+
+
+def write_manifest(directory: Path, obs: Observation, files: list[PublicFile]) -> list[dict]:
+    """Assign ``<result_id>.<NN>`` in ``files`` order, store matrix sidecars, then publish ``artifacts.json``
+    with one atomic replace as the last step: until then the API does not see the result at all."""
+    entries = []
+    for number, file in enumerate(files, 1):
+        ref = artifact_ref(obs.result_id, obs.session_id, number, file)
+        panels = None
+        if file.matrix_panels is not None:
+            panels = f"{number:02d}.matrix-panels.deflate"
+            _copy_panels(file.matrix_panels, directory / panels)
+        entries.append({"ref": ref, "relative_path": file.path.name, "matrix_panels_path": panels,
+                        "table_id": file.table_id})
+    temp = directory / f".{MANIFEST}.tmp"
+    temp.write_text(json.dumps({"version": MANIFEST_VERSION, "files": entries}, ensure_ascii=False),
+                    encoding="utf-8")
+    os.replace(temp, directory / MANIFEST)
+    return entries
+
+
+def is_wafer_map(tool_name: str, refs: list[dict]) -> bool:
+    return tool_name == "load_wafer_maps" and any(ref["kind"] in MAP_KINDS for ref in refs)
+
+
+def csv_artifact_ids(entries: list[dict]) -> dict[str, str]:
+    return {entry["table_id"]: entry["ref"]["artifact_id"] for entry in entries if entry.get("table_id")}
+
+
+def model_view(obs: Observation, csv_paths: dict[str, Path], entries: list[dict], directory: Path) -> dict:
+    """What the model sees: summary, scope, table previews with full-CSV paths (and CSV artifact ids),
+    the map/report artifact markdown. CSV downloads stay out of ``artifact_refs`` so the model pastes maps."""
     scope = dict(obs.scope)
     scope.pop("table_projections", None)
+    csv_ids = csv_artifact_ids(entries)
     tables = []
     for ref in obs.tables:
         limit = 25 if ref.total_rows <= 25 else 10
         preview = list(_head(_read_jsonl(directory / f"{_slug(ref.table_id)}.jsonl"), limit))
         tables.append({**ref.__dict__, "preview_rows": preview, "truncated": ref.total_rows > len(preview),
-                       "csv_path": str(csv_paths[ref.table_id].resolve())})
-    return {"result_id": obs.result_id, "tool_name": obs.tool_name, "status": obs.status,
-            "summary": obs.summary[:1200], "source_result_ids": obs.source_result_ids, "scope": scope,
-            "tables": tables, "artifact_refs": artifact_refs, "result_dir": str(directory.resolve())}
+                       "csv_path": str(csv_paths[ref.table_id].resolve()), "csv_artifact_id": csv_ids[ref.table_id]})
+    refs = [entry["ref"] for entry in entries if not entry.get("table_id")]
+    return {"result_id": obs.result_id, "session_id": obs.session_id, "tool_name": obs.tool_name,
+            "status": obs.status, "summary": obs.summary[:1200], "source_result_ids": obs.source_result_ids,
+            "scope": scope, "tables": tables, "artifact_refs": refs, "is_wafer_map": is_wafer_map(obs.tool_name, refs),
+            "result_dir": str(directory.resolve())}
 
 
 def _head(iterable, limit):
@@ -255,7 +344,9 @@ def publish(store: LocalResultStore, *, session_id: str, run_id: str, tool_name:
                                 source_result_ids=result.source_result_ids, tables=result.tables,
                                 result_id=result_id)
     directory = store.root / obs.result_id
-    refs = write_artifacts(directory, result.artifacts)
-    if tool_name == "load_wafer_maps":
-        refs = render_wafer_pngs(directory, obs) + refs
-    return model_view(obs, csv_paths, refs, directory)
+    html = write_artifacts(directory, result.artifacts, tool_name)
+    pngs = render_wafer_pngs(directory, obs) if tool_name == "load_wafer_maps" else []
+    csvs = [PublicFile(f"{ref.title} (CSV)", "text/csv", "file", csv_paths[ref.table_id], table_id=ref.table_id)
+            for ref in obs.tables]
+    entries = write_manifest(directory, obs, pngs + html + csvs)
+    return model_view(obs, csv_paths, entries, directory)

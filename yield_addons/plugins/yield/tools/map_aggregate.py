@@ -1,4 +1,4 @@
-"""Aggregate a filtered Oracle MAP cursor without writing intermediate die rows."""
+"""Aggregate a filtered Oracle DF_BIN_JSON cursor without writing intermediate die rows."""
 from collections import Counter, defaultdict
 from functools import lru_cache
 import json
@@ -25,7 +25,7 @@ class CummapAggregation(Contract):
                       'recipe', 'equipment', 'chamber', 'stepper_recipe'] | None = Field(default=None, description=(
         'One cumulative map per distinct value of this dimension. For process history select recipe '
         '(RCP, DF_WF_LEGEND.RECIPE_ID), equipment (EQP_ID), chamber (EQP_CH), or stepper_recipe '
-        '(STEPPER_RECIPE_ID) and supply group_oper. Other dimensions use MAP rows directly; '
+        '(STEPPER_RECIPE_ID) and supply group_oper. Other dimensions use DF_BIN_JSON rows directly; '
         'all produces one combined map.'))
     group_oper: str | None = Field(default=None, min_length=1, max_length=500,
         description=('Manufacturing operation for recipe, equipment, chamber or stepper_recipe grouping. '
@@ -34,7 +34,7 @@ class CummapAggregation(Contract):
                      'case-insensitively or OPER_ID exactly within the selected product. Only if it reports '
                      'no unique matching process, consult the product’s process list before retrying with a corrected value.'))
     matrix: MapMatrix | None = Field(default=None, description=(
-        'For a two-dimensional cumulative map, set the row and column axes using eligible MAP or '
+        'For a two-dimensional cumulative map, set the row and column axes using eligible DF_BIN_JSON or '
         'process-history fields. Each observed pair produces one cumulative map. Omit group_by and group_oper.'))
     selected_bins: list[str] = Field(default_factory=list,
         description='Optional exact combined MAP bin strings (left_bin + right_bin) to count. Empty counts all defined failures.')
@@ -57,7 +57,7 @@ def _group_query(cursor, args, matrix=None):
 
     spec = args.aggregate
     where, binds = _filters(args)
-    base = f'(SELECT * FROM MAP WHERE {where or "1=1"}) m'
+    base = f'(SELECT * FROM DF_BIN_JSON WHERE {where or "1=1"}) m'
     if matrix is not None:
         return matrix_sql(base, binds, matrix)
     joins = ''
@@ -158,7 +158,7 @@ def _summarize(rows, spec, patterns, source_result_id, *, lot_ids=(), wf_ids=(),
                            observation_count=observed, fail_count=failed, fail_rate=failed/observed if observed else None))
         manifest.append(dict(**evidence, map_type='cummap', group_id=group, member_count=measurement_counts[group],
             grouping_mode='selection_set' if spec.group_by == 'all' else 'explicit_groups',
-            measurement_policy='All distinct MAP measurements, including retests',
+            measurement_policy='All distinct DF_BIN_JSON measurements, including retests',
             numerator_mode='selected_bins' if selected else 'defined_fail_bins',
             numerator_bins_json=json.dumps(sorted(selected)), source_result_ids_json=json.dumps([source_result_id])))
 
@@ -183,9 +183,10 @@ def _summarize(rows, spec, patterns, source_result_id, *, lot_ids=(), wf_ids=(),
                       status=status)
 
 
-def aggregate_wafer_maps(args, source_result_id='oracle:MAP', *, spool_dir=None):
+def aggregate_wafer_maps(args, source_result_id='oracle:DF_BIN_JSON', *, spool_dir=None):
     from .load_wafer_maps import _connection, _configure_cursor, _filters, _load_symbol_patterns
     from .map_aggregate_plot import cummap_artifact
+    from .map_page_result import map_period, partial_reasons
 
     with _connection() as connection, connection.cursor() as cursor:
         _configure_cursor(cursor)
@@ -195,7 +196,7 @@ def aggregate_wafer_maps(args, source_result_id='oracle:MAP', *, spool_dir=None)
             dimensions = [(args.lot_cd, args.oper)]
         else:
             where, filters = _filters(args)
-            cursor.execute('SELECT DISTINCT LOT_CD, OPER_DET_DESC FROM MAP WHERE ' + (where or '1=1'), filters)
+            cursor.execute('SELECT DISTINCT LOT_CD, OPER_DET_DESC FROM DF_BIN_JSON WHERE ' + (where or '1=1'), filters)
             dimensions = cursor.fetchall()
         patterns = _load_symbol_patterns(cursor, [dict(lot_cd=p, oper=t) for p, t in dimensions])
         cursor.execute(sql, binds)
@@ -203,7 +204,12 @@ def aggregate_wafer_maps(args, source_result_id='oracle:MAP', *, spool_dir=None)
         result = _summarize((dict(zip(columns, values)) for values in cursor), args.aggregate, patterns,
                             source_result_id, lot_ids=args.lot_ids, wf_ids=args.wf_ids, matrix=matrix,
                             spool_dir=spool_dir, render_matrix=bool(matrix))
+    period = map_period(args)
+    result.scope['map_aggregate'] = {'period': period, **result.scope['map_aggregate']}
     result.scope['filters'] = args.model_dump(mode='json', exclude={'max_measurements', 'max_dies', 'measurement_offset'})
+    reasons = partial_reasons(result.scope['map_aggregate'])
+    result.summary = (f'기간: {period}. 검사: {args.oper or "지정 안 함"}. ' + result.summary
+                      + (' 부분 결과 이유: ' + '; '.join(reasons) + '.' if reasons else ''))
     tables = {t.table_id: t.rows for t in result.tables}
     if not matrix and tables['wafer_map_cells']:
         result.artifacts.append(cummap_artifact(tables['wafer_map_cells'], tables['wafer_map_groups']))

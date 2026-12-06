@@ -1,4 +1,4 @@
-"""Publish sequential MAP pages as one session-owned result."""
+"""Publish sequential DF_BIN_JSON pages as one session-owned result."""
 from collections import Counter, defaultdict
 from contextlib import ExitStack
 from functools import partial
@@ -14,26 +14,66 @@ from .types import ResultTable, StreamedResultTable
 from .registry import ToolResult
 
 
+def map_period(args):
+    """The measurement period every DF_BIN_JSON path applied, stated even when there is none."""
+    if args.start_time is not None or args.end_time is not None:
+        lo = args.start_time.isoformat() if args.start_time else "-∞"
+        hi = args.end_time.isoformat() if args.end_time else "+∞"
+        weeks = f"최근 {args.recent_weeks}주 " if args.recent_weeks else ""
+        return f"{weeks}DF_BIN_JSON.{args.time_column.upper()} [{lo}, {hi}) KST"
+    if args.all_time:
+        return "전체 기간(all_time 명시)"
+    return "기간 제한 없음(맵 측정 시각 필터 없음)"
+
+
+def map_selection(args):
+    if args.lot_result_id:
+        return f"LOT 이력 결과의 {len(args.lot_ids)} LOT (LOT 단위)"
+    if args.wafer_groups:
+        pairs = {(group.lot_id, wf) for group in args.wafer_groups for wf in group.wf_ids}
+        return f"요청 LOT/wafer {len(pairs)}개 (wafer 단위)"
+    if args.lot_ids:
+        wafers = f", wf_ids {len(args.wf_ids)}개" if args.wf_ids else ""
+        return f"lot_ids {len(args.lot_ids)} LOT{wafers} (LOT 단위: 맵 wafer 수는 선정 wafer 수가 아님)"
+    return "모집단(lot_cd·검사·기간)"
+
+
+def partial_reasons(facts):
+    reasons = []
+    if facts.get("scan_error"):
+        reasons.append(f"조회 중단, 다음 측정 위치 {facts['next_measurement_offset']}: {facts['scan_error']}")
+    elif facts.get("truncated"):
+        reasons.append(f"{facts['truncation_reason']} 상한에서 멈춤, 다음 측정 위치 {facts['next_measurement_offset']}")
+    labels = {"lot_ids": "맵 없는 LOT", "lot_count": "맵 없는 LOT", "wf_ids": "맵 없는 wafer 번호",
+              "lot_wafers": "맵 없는 LOT/wafer"}
+    for key, value in facts["missing_requests"].items():
+        count = value if isinstance(value, int) else len(value)
+        if count:
+            reasons.append(f"{labels[key]} {count}")
+    return reasons
+
+
 def map_summary(args, facts, *, complete_scan=False, pages=1):
-    parts = []
+    parts = [f"기간: {facts['period']}. 검사: {args.oper or '지정 안 함'}. 선택: {facts['selection']}."]
     if args.lot_result_id:
         matched = facts["matched_lot_count"]
-        dates = "전체 맵 측정 기간"
-        if args.start_time is not None or args.end_time is not None:
-            lo = args.start_time.isoformat() if args.start_time else "-∞"
-            hi = args.end_time.isoformat() if args.end_time else "+∞"
-            dates = f"MAP.{args.time_column.upper()} [{lo}, {hi})"
-        parts.append(f"Oracle MAP 대조 완료. 확정 연결 키 lot_summary.lot_id = MAP.LOT_ID, "
-                     f"검사 {args.oper or '전체 검사'}, {dates}. 전체 대상 {len(args.lot_ids)} LOT 중 "
+        parts.append(f"확정 연결 키 lot_summary.lot_id = DF_BIN_JSON.LOT_ID. 전체 대상 {len(args.lot_ids)} LOT 중 "
                      f"일치 {matched}, 맵 없음 {len(args.lot_ids) - matched}.")
+    if selection := facts.get("wafer_selection"):
+        parts.append(f"wafer 비교(정확한 LOT_ID+WF_ID, 검사 {selection['test'] or '확인 안 됨'}): "
+                     f"요청 {selection['requested']} 중 맵 일치 {selection['matched']}, "
+                     f"맵 없음 {selection['missing']}(그중 alias LOT에 같은 wafer 번호 후보가 있는 요청 "
+                     f"{selection['requested_with_candidate']}, 후보 관계 {selection['alias_candidates']}, "
+                     f"후보 맵 wafer {selection['candidate_map_wafers']}, 자동으로 합치지 않음). "
+                     f"같은 LOT·검사·기간에서 맵에만 있는 wafer {selection['added']}(그리지 않음).")
     if complete_scan:
         parts.append(f"동일 조건 {pages}페이지 조회. LOT별 표시 수량은 lot_map_counts에 저장됨.")
     elif facts["measurement_offset"]:
         parts.append(f"측정 위치 {facts['measurement_offset']}부터 읽은 한 페이지의 수량.")
     parts.append(f"measurements={facts['measurement_count']}, wafers={facts['wafer_count']}, "
-                 f"dies={facts['die_count']}, truncated={facts['truncated']}")
-    if facts.get("scan_error"):
-        parts.append(f"조회 중단. 다음 측정 위치 {facts['next_measurement_offset']}. {facts['scan_error']}")
+                 f"dies={facts['die_count']}, truncated={facts['truncated']}.")
+    if reasons := partial_reasons(facts):
+        parts.append("부분 결과 이유: " + "; ".join(reasons) + ".")
     return " ".join(parts)
 
 
@@ -71,7 +111,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
             count += facts["measurement_count"]
             duplicates += facts["duplicate_measurement_count"]
             total_dies += facts["die_count"]
-            bins.update(facts["bin_value_counts"])
+            bins.update(page.scope["bin_value_counts"])
             row_range = _union_range(row_range, facts["row_range"])
             col_range = _union_range(col_range, facts["col_range"])
             measurement_preview.extend(page.scope["map_measurements"]["preview_rows"][:10-len(measurement_preview)])
@@ -105,22 +145,20 @@ def finalize_map_pages(pages, args, *, spool_dir):
             last = page
 
     if last is None:
-        raise ValueError("MAP reader returned no page or empty result")
+        raise ValueError("DF_BIN_JSON reader returned no page or empty result")
     facts = last.scope["wafer_maps"].copy()
     incomplete = facts["truncated"] or scan_error is not None
-    missing = facts["missing_requests"].copy()
-    if args.wafer_groups:
-        wanted = {(g.lot_id, w) for g in args.wafer_groups for w in g.wf_ids}
-        missing["lot_wafers"] = [[lot, wf] for lot, wf in sorted(wanted) if wf not in wafers_by_lot[lot]]
+    # Query-wide coverage (every page carries the same one): a wafer cut off by a page limit is not "missing".
+    missing = facts["missing_requests"]
     facts.update(wafer_count=sum(map(len, wafers_by_lot.values())), measurement_count=count, die_count=total_dies,
-                 duplicate_measurement_count=duplicates, bin_value_counts=dict(bins), row_range=row_range,
-                 col_range=col_range, missing_requests=missing, measurement_offset=args.measurement_offset,
+                 duplicate_measurement_count=duplicates, row_range=row_range,
+                 col_range=col_range, measurement_offset=args.measurement_offset,
                  next_measurement_offset=args.measurement_offset + count + duplicates if incomplete else None,
                  page_count=page_count, truncated=incomplete)
     if scan_error is not None:
         facts.update(scan_error=scan_error, truncation_reason="scan_error")
 
-    scope = dict(last.scope, wafer_maps=facts)
+    scope = dict(last.scope, wafer_maps=facts, bin_value_counts=dict(sorted(bins.items())))
     observed = sum(measurements_by_lot.values())
     scope["map_measurements"] = dict(scope["map_measurements"], measurement_count=observed,
                                      preview_rows=measurement_preview, truncated=observed > len(measurement_preview))
@@ -133,7 +171,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
         tables.extend([ResultTable(table_id=name, title=name, rows=rows, complete=not incomplete,
                                    missing_reason=facts["truncation_reason"] if incomplete else None)
                        for name, rows in [("wafer_map_members", members), ("wafer_map_manifest", list(manifests.values()))]])
-    tables.extend(t for t in last.tables if t.table_id == "lot_map_coverage")
+    tables.extend(t for t in last.tables if t.table_id in {"lot_map_coverage", "wafer_selection_comparison"})
     lots = dict.fromkeys([*args.lot_ids, *[g.lot_id for g in args.wafer_groups], *wafers_by_lot])
     tables.append(ResultTable(table_id="lot_map_counts", title="LOT별 표시된 웨이퍼와 측정 수",
                               columns=["lot_id", "wafer_count", "measurement_count"],
@@ -160,7 +198,7 @@ async def run_map_query(run_blocking, function, *args):
 
         def open_source(path):
             if path.parent != directory:
-                raise ValueError("Unexpected MAP spool location")
+                raise ValueError("Unexpected DF_BIN_JSON spool location")
             if os.name == "nt":
                 # Windows refuses to unlink an open file when the workspace closes.
                 stream = tempfile.TemporaryFile()

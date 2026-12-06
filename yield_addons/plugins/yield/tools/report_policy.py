@@ -17,7 +17,7 @@ LOT_POPULATION_PROJECTION = {
     'group_by': ['lot_id'],
     'aggregations': {'pt1h_mean': 'mean'},
     'units': {'pt1h_mean': 'fraction'},
-    'preview_policy': 'read_result',
+    'preview_policy': 'csv_path',
 }
 
 

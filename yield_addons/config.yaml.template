@@ -24,3 +24,11 @@ platform_toolsets:
 tools:
   tool_search:
     enabled: "off"
+
+# No automatic learning: the post-turn review fork wrote a wrong lesson into a user skill once.
+# Hermes' own switches; /refine and an asked-for skill_manage save still work.
+auxiliary:
+  background_review:
+    enabled: false
+curator:
+  enabled: false
