@@ -11,12 +11,14 @@ toolset:
 | `list_tables` | Table names in the Oracle schema, or the columns of one table |
 | `query_db` | Safe query of one table: filters, grouping, aggregates. No raw SQL |
 | `query_lot_history` | FDC alarm, Q-time, trouble/hold, future action and sample split events per LOT |
-| `load_wafer_maps` | Individual bin maps or cumulative maps from `MAP` |
+| `load_wafer_maps` | Individual bin maps or cumulative maps from `DF_BIN_JSON` |
 | `render_yield_table` | The standard yield report table (period, group, analysis) |
 
-Each call saves its results under the session working directory in `yield_results/<result_id>/`:
-the full tables as CSV (plus JSONL), the HTML maps and reports, and a PNG for wafer maps. The tool
-response holds previews, the file paths and a markdown line for each map or report.
+Each call saves its results in `yield_results/<result_id>/` (`results.results_root`: the employee's
+Files root under the dashboard, else the session working directory): the full tables as CSV (plus
+JSONL), the HTML maps and reports, a PNG for wafer maps, and `artifacts.json` (written last). The tool
+response holds previews, the file paths, `artifact_refs` (each with a markdown line pointing at the
+dashboard API, see "YFD-34 M2+M3"), `session_id`, `is_wafer_map` and a `csv_artifact_id` per table.
 
 ## Secrets
 
@@ -43,9 +45,84 @@ python -m hermes_cli.main plugins list                            # yield should
 HERMES_HOME=/path/to/home PORT=9119 PYTHON=/path/to/python yield_addons/start_dashboard.sh
 ```
 
-The script creates `config.yaml` from the template if it is missing, links the plugin, and runs
+The script refuses to start without the prepared shared runtime (next section), exports it, creates
+`config.yaml` from the template if it is missing, links the plugin, and runs
 `python -m hermes_cli.main dashboard --host 127.0.0.1 --port $PORT --no-open --skip-build` from the
 repository root. Build `web/` beforehand, because `--skip-build` does not build it.
+
+## Shared runtime: prepare, verify, start
+
+Original Hermes downloads node, npm, python and uv (~340MB) into every `HERMES_HOME` and then tries to
+rebuild the TUI, which the read-only sandbox refuses: a new employee's first chat tab took ~26s. Instead,
+every dashboard shares one PM tools store, its node and the prebuilt TUI, read-only:
+
+```sh
+python yield_addons/prepare_runtime.py   # 1. once, outside the sandbox, with the router's Python
+python yield_addons/shared_runtime.py    # 2. verify: prints the env, or names what is missing
+python yield_addons/router.py ...        # 3. start (start_dashboard.sh runs the same check)
+```
+
+| Flag (router, prepare, check) | Env | Default | Child gets |
+| --- | --- | --- | --- |
+| `--tools-dir` | `YIELD_TOOLS_DIR` | `<repo>/.build/yield-tools` | `HERMES_RUNTIME_DIR` |
+| `--node` | `YIELD_NODE` | the node PM installed in the store (asked through PM) | `HERMES_NODE` |
+| `--tui-dir` | `YIELD_TUI_DIR` | `<repo>/ui-tui` | `HERMES_TUI_DIR` |
+| | | | `HERMES_DISABLE_LAZY_INSTALLS=1` |
+
+- `prepare_runtime.py` installs node with PM (`--home`, default `<repo>/.build/yield-prepare-home`, is the
+  operator's own HERMES_HOME), checks the TUI with the original `scripts/build/freshness.mjs` and rebuilds a
+  stale one with `scripts/build/tui.mjs` (needs the repo's `node_modules`; npm itself is not installed). It
+  only checks `hermes_cli/web_dist/index.html`. A second run downloads nothing.
+- Prepare on the target OS/arch: the TUI receipt records platform, arch and node, so a dist built on macOS is
+  stale on Linux and is rebuilt there. That needs this platform's ui-tui deps first (PM's npm on PATH, then
+  `node scripts/build/node-deps.mjs --source <repo> --workspace ui-tui`) and a writable checkout while
+  preparing. Debian/Ubuntu arm64 needs `libatomic1` for PM's node.
+- The router and `start_dashboard.sh` refuse to start when node is missing or `node --version` fails, or when
+  `<store>/facts.json`, `<tui>/dist/entry.js`, `<tui>/package.json` or the web bundle is missing. The router
+  passes no `YIELD_*` to a dashboard; `start_dashboard.sh` drops the runtime ones but keeps
+  `YIELD_ORACLE_ENV_FILE`, which the plugin reads inside that dashboard.
+- **Rerun prepare after every Hermes update**: with `HERMES_TUI_DIR` set, Hermes runs the prebuilt TUI without
+  checking it against the source.
+- Shared (read-only): node and the store, the TUI and web bundles, the Python environment. Per employee:
+  `HERMES_HOME` with PM's `pm-runtime`, `cache/partials`, `lsp/bin`, sessions and logs.
+- Explicit installs (messaging adapter dependencies, the chromium setup) still try to write the shared store
+  and fail inside the sandbox (EPERM): those features are unavailable to employees in this setup.
+- Production: prepare into a new versioned directory each time (`--tools-dir /srv/yield/runtime/<date>/tools
+  --tui-dir /srv/yield/runtime/<date>/tui`), never modify it afterwards, then point `YIELD_TOOLS_DIR`,
+  `YIELD_TUI_DIR` (and `YIELD_NODE`) at it and restart the router. A store or TUI outside the repository is
+  added to the sandbox's read-only list (Seatbelt and bwrap); on Linux it must exist before the router starts.
+  Windows (`--sandbox none`) needs no sandbox paths.
+
+## Long map jobs in the background (`plugins/yield/run_tool.py`)
+
+A slow `load_wafer_maps` call does not have to block the chat. The `yield.background` system-prompt section
+tells the model to write the same JSON arguments to a file in the session working directory and start
+
+```sh
+<dashboard python> <plugin dir>/run_tool.py load_wafer_maps --args-file yield_args_maps.json
+```
+
+with the original `terminal(background=true, notify=true)`. When the process exits, original Hermes posts
+the completion notice into the same chat session and starts a new turn; the model then pastes the map
+markdown from the report. The section carries the absolute python (`sys.executable`) and script paths,
+`shlex`-quoted for bash (the terminal tool's shell, Git Bash on Windows), so spaces and `$` survive.
+
+- Flags: `--args-file PATH | --args-json - (stdin) | --args JSON`, `--workdir` (default: cwd, which is the
+  session working directory inside the terminal tool), `--session-id` (default: `HERMES_SESSION_ID`, the
+  same id the chat tool call gets, so `lot_result_id` from the chat resolves),
+  `--oracle-call-timeout-ms` (default 30 min; the chat call keeps 60 s).
+- It runs `YieldPlugin.invoke`, so results land in `<workdir>/yield_results/<result_id>/` like a chat call.
+  It prints a short report (status, summary, map markdown lines, tables, `result_dir` last), also saved as
+  `background_report.txt` there, because the notice carries only the last 2,000 characters of output.
+  Failures print one line and exit non-zero. Run as a script, stdout/stderr are UTF-8 (`errors=replace`)
+  whatever the console code page, because Hermes decodes the pipe as UTF-8.
+- A chat call that hits the Oracle call timeout (`DPY-4024`/`DPI-1067`) returns an error that names this
+  command; when a later page times out, the `partial` result keeps the pages read so far and carries
+  the same text in `background_hint`. `MAP_CALL_TIMEOUT = 90` is not enforced by Hermes; the real bounds are the Oracle call timeout
+  per round trip and Hermes' generic tool deadline (`timeouts.tools.sequential_call`, default 420 s).
+- `display.background_process_notifications: off` keeps the status row but starts no turn, so the model
+  does not answer by itself. Closing the chat tab: see PORTING.md §7; if the notice never arrives, read
+  `yield_results/<id>/background_report.txt`.
 
 ## Multi-user: one dashboard per employee (`router.py`)
 
@@ -107,6 +184,7 @@ unmodified `hermes dashboard` process, and the OS keeps the processes apart.
 | Session list / transcript | `GET /api/sessions`, `GET /api/sessions/{id}`, `GET /api/sessions/{id}/messages` |
 | Files (own workspace only) | `GET /api/files?path=`, `GET /api/files/read?path=`, `/api/files/download`, `/api/files/stream`, `POST /api/files/upload`, `POST /api/files/mkdir`, `DELETE /api/files` |
 | Liveness | `GET /api/health` |
+| Yield results, artifacts, products | `/api/plugins/yield/...` (see "YFD-34 M2+M3"); five `/harness/...` aliases forward there |
 
 No ticket step is needed: the browser sends `lastuser`, the router supplies the dashboard token.
 `check_multiuser.py` drives exactly this from a script (`http`, `chat`, `rpc`, `ws-refused`).
@@ -128,3 +206,106 @@ python -m pytest yield_addons/tests -q -p no:cacheprovider
 
 The plugin tests replace Oracle with sqlite and need no database or secrets. `test_router.py` runs the real
 Seatbelt policy on macOS and the real pasta + bwrap sandbox on Linux.
+
+## Stop cancels the Oracle call
+
+Hermes' /stop (web stop button, TUI Ctrl+C) only raises an interrupt bit on the tool worker thread
+(`agent/tool_executor.py:580` → `tools/interrupt.py:37` `set_interrupt`); it neither cancels the tool's coroutine nor
+kills the thread. The plugin's registered handler captures that worker thread id, and `YieldPlugin.invoke` polls
+`tools/interrupt.py:61` `is_thread_interrupted` (plus `acting_for_tid`) every 0.2 s while the tool runs. On an interrupt
+it calls `cancel()` on every Oracle connection the call still holds (tracked by `oracle.get_oracle_connection` through a
+ContextVar; new connections are refused and cursors of the held ones refuse further execute/fetch), waits up to 5 s for
+the tools' own finally blocks to close those connections, then cancels the tool task and returns `status: cancelled`
+without writing a result. The same happens when Hermes cancels the handler coroutine itself, and a result that finishes
+while the bit is set is not published either. Background `run_tool.py` processes are separate processes and are
+not killed by /stop.
+
+## YFD-34 M0+M1: legacy chat UI
+
+The router serves the vendored chat at `/` and `/index.html`, with hashed assets under
+`/yield-ui/`. All require the existing `lastuser` cookie. HTML is `no-store`; it includes only a
+16-character SHA-256 employee marker, never the dashboard token. Before importing the app,
+the entry point clears localStorage and sessionStorage if either employee marker differs.
+No IndexedDB stores are used by this app.
+
+Rebuild and ship the generated `dist/` with the add-on:
+
+```sh
+cd yield_addons/web_console && npm ci && npm run build
+```
+
+Serving this prebuilt UI requires no Node or npm on company servers. The existing Hermes backend
+and its shared runtime requirements are unchanged. `node_modules/` is ignored; `dist/` is intentionally
+not ignored. `PROVENANCE.json` records every original file hash from commit `aab7c6eb`, plus modified,
+deleted and added files. Its source is the read-only snapshot, not the source repository's working tree.
+
+The UI uses same-origin legacy `/api/ws` and dashboard `/api/...` REST routes. The router injects
+the backend token; the chat browser sends no token or ticket. Legacy RPCs are the intersection of
+the old implemented set and verified `tui_gateway` handlers; seven canonical-only methods are blocked
+both before requests and at the socket. Stop uses `session.interrupt`; resume uses `session.resume`
+and the dashboard transcript REST API. Legacy `session.create` already strips `request_id`.
+Approval server requests use `approval` and JSON-RPC result responses (`choice`), with
+`approval.respond` / `request.answer` available for restored requests. Clarification uses legacy
+`clarify` requests and `clarify.lock`, not `clarify.respond`.
+
+At M0/M1, product selection, wafer galleries, file saving/downloads and old artifact previews, matrix panels,
+MCP management and skills management were hidden or displayed “준비 중”. M2/M3 enabled product selection,
+galleries, downloads, matrix panels, MCP and skills. They make no old harness,
+gateway-m1 or outputs requests. No authority compatibility shim is installed.
+
+The original Hermes dashboard remains reachable at `/sessions` (and its other existing pages).
+Its SPA fallback supports these paths without changing original files. The Yield dashboard plugin
+overrides `/chat` and navigates the top window to `/`. Only `/api/pty` and its subpaths are blocked,
+for both HTTP and WebSocket; `/api/ws`, `/api/console` and other dashboard routes remain proxied.
+If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` as before.
+
+## YFD-34 M2+M3: Yield dashboard API (backend)
+
+`plugins/yield/dashboard/plugin_api.py` is the Yield plugin's dashboard backend (`"api"` in
+`dashboard/manifest.json`, next to the `/chat` override). Hermes imports it only because `yield` is in
+`plugins.enabled` (`config.yaml.template`) and mounts it at `/api/plugins/yield/` inside each employee's
+own dashboard, behind the router's cookie (401) and origin (403) checks and the dashboard token.
+
+| Method | Path (under `/api/plugins/yield`) | Success | Errors |
+| --- | --- | --- | --- |
+| GET | `/products` | 200 `{"products": [...]}` distinct trimmed codes in DB order (`fetch_product_codes`) | 503 Oracle unavailable |
+| GET | `/sessions/{sid}` | 200 `{"session_id", "results": ResultSummary[]}`: results of `sid` and its `parent_session_id` chain (≤ 20 hops), by `meta.json` mtime then id | 404 unknown session, 503 store |
+| GET | `/results/{rid}?session_id=` | 200 `ResultSummary` | 404, 422, 503 |
+| GET | `/results/{rid}?session_id=&table_id=&offset=0&limit=50` | 200 table page (`limit` 1..1000, `offset` ≥ 0; `truncated`, `complete`, `missing_reason`) | 404 (also unknown table), 422, 503 |
+| GET, HEAD | `/artifacts/{rid}.{NN}?session_id=[&download=1]` | 200 exact bytes / HEAD same headers, empty body; `Cache-Control: private, no-store`, `nosniff`; PNG/HTML inline, others attachment (`filename` + `filename*`); HTML gets the sandbox CSP | 404, 422, 503 |
+| GET | `/artifacts/{rid}.{NN}/matrix-panels?session_id=&offset=&length=` | 200 `application/octet-stream`, exactly `length` bytes | 404 no sidecar, 416 range (`length` 1..1 MiB, inside the file), 503 |
+
+Ownership: a result is served only when `meta.session_id` equals the requested `session_id` exactly and
+that session exists in this employee's `HERMES_HOME/state.db` (`SessionDB(read_only=True).get_session`, no
+prefix/title resolution). Unknown ids, legacy results without `artifacts.json`, traversal and symlink
+escapes, another employee's ids: always 404. A missing `state.db` is 404, an unreadable one 503.
+
+Publication (`results.publish`): artifact ids are `<result_id>.<NN>` from `01`, assigned once in this order:
+rendered PNGs, tool HTML artifacts, table CSVs. `artifacts.json` (`{"version": 1, "files": [{"ref",
+"relative_path", "matrix_panels_path", "table_id"}]}`) is written last with a temp file + `os.replace`;
+packed matrix coordinates go to `<NN>.matrix-panels.deflate` before it. `href` is
+`/api/plugins/yield/artifacts/<id>?session_id=<sid>`; markdown escapes the label. `kind` is `wafer-map`
+(PNGs and `load_wafer_maps` HTML), `matrix` (matrix HTML, marked by `map_matrix_plot`), `html`, or `file` (CSV);
+`is_wafer_map` = `load_wafer_maps` with a `wafer-map`/`matrix` ref. Tool JSON `artifact_refs` lists the
+PNG/HTML refs (what the model pastes); CSVs are reachable through each table's `csv_artifact_id`. The
+API's `ResultSummary.artifact_refs` lists all of them.
+
+Results root: `results.results_root()` = `$HERMES_DASHBOARD_FILES_ROOT/yield_results` when set (every
+router-started dashboard), so an agent `cd` no longer moves results out of the API's reach. Background
+`run_tool.py` inherits that variable from the chat terminal and publishes there too; only outside a
+dashboard does it use `--workdir` (default: its cwd). The CLI keeps the session working directory. The API
+resolves the workspace on its own and returns 404 when `yield_results` links outside it. Table pages reuse
+an in-process index of every 256th JSONL line offset (keyed by file mtime and size), so paged full-table
+reads do not rescan from line 0. A new session answers 404 on `/sessions/{sid}` until its `state.db` row
+exists; the UI treats that as empty.
+
+Router aliases (`router.HARNESS_ALIASES`, after the cookie/origin checks): GET `/harness/products`,
+GET `/harness/sessions/{sid}`, GET `/harness/results/{rid}`, GET+HEAD `/harness/artifacts/{aid}`, GET
+`/harness/artifacts/{aid}/matrix-panels` forward to the same path under `/api/plugins/yield` with the
+query string, body and response headers unchanged. Other `/harness/*` paths pass through untouched. The
+router now also keeps the upstream `Content-Length`, so HEAD reports the real size.
+
+Limits: the matrix producer still emits inline panels (`map_matrix_counts.py`); packed sidecars are stored and
+served but only produced by a packed `matrix_artifact`. Results of delegated subagents carry the child
+session id and are not listed under the parent. MCP and skills panels use the native `/api/mcp/*`,
+`/api/skills*` routes from the UI; there is no plugin wrapper.
