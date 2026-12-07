@@ -26,6 +26,7 @@
 - 부록 D. 도메인 규칙 요약
 - 부록 E. 진행 기록 양식
 - 부록 F. 붙여 넣을 프롬프트 모음 (기본: F-1 시작 + F-S0~F-S17 하나씩, F-0 이어서 하기. 선택: S7부터 F-AUTO로 한 번에)
+- 부록 G. S6 압축 시험 상세
 
 ---
 
@@ -684,12 +685,60 @@ HT yield_addons/tests/test_yield_plugin.py -q
        provider: "main"
    ```
 
-   `auxiliary`의 두 항목은 압축과 제목 생성 같은 보조 호출이 OpenRouter(외부)로 가지 않게 하려는 것입니다. 기본값 `auto`는 OpenRouter, Nous Portal, 주 엔드포인트 순으로 찾습니다(`cli-config.yaml.example:884`). `main`은 주 엔드포인트를 다시 쓰는 경로가 코드에 있습니다(`agent/auxiliary_client.py:5095` 근처). 다른 보조 작업(vision, web_extract 등)도 외부 호출 시도가 보이면 같은 방식으로 `main`을 줍니다.
+   `auxiliary`의 두 항목은 압축과 제목 생성 같은 보조 호출이 사내 LLM으로 가는 것을 로그로 분명히 보이게 하려는 것입니다. 이 항목이 빠지면 `auto`가 됩니다. 지금 코드의 `auto`는 주 provider와 주 모델을 먼저 씁니다(`agent/auxiliary_client.py:4666-4693`). 주 provider가 정해져 있으면 그 provider가 실패해도 OpenRouter 같은 다른 provider를 찾지 않고 거부합니다(`:4627-4639`). `cli-config.yaml.example:884`의 "OpenRouter → Nous Portal → main endpoint" 설명은 이 코드와 맞지 않습니다. 그래도 `main`을 명시하는 것을 권장합니다. 로그에 `Auxiliary compression: using main (...)`이 찍혀 판정이 쉽습니다. 다른 보조 작업(vision, web_extract 등)도 외부 호출 시도가 보이면 같은 방식으로 `main`을 줍니다.
 3. 아래 순서로 확인합니다. 하나가 실패하면 다음으로 가지 않습니다.
    1. 도구 없는 단순 대화.
    2. 도구 한 번 호출(예: "list_tables로 테이블 목록 보여줘").
    3. 도구 여러 번 연속 호출(예: 대표 질문).
-   4. 압축 유발. 긴 대화를 이어가거나 시험용으로 `context_length`를 작게 두고, 로그에 압축 호출이 사내 엔드포인트로 갔는지 봅니다. 시험 뒤 `context_length`를 되돌립니다.
+   4. 압축 유발. Hermes가 스스로 압축하게 만들고, 로그로 판정합니다. 전체 절차와 실패 대처는 부록 G에 있습니다.
+
+      **판정 기준.**
+      - **모델에게 직접 "대화를 요약하라"고 시키지 않습니다.** 그것은 압축 시험이 아닙니다. 압축은 Hermes가 임계값을 넘을 때 스스로 합니다.
+      - **요약 내용이나 형식으로 판정하지 않습니다.** 요약에 부가 설명이 섞여도 실패가 아닙니다. Hermes도 형식으로 실패 처리하지 않습니다. 실패로 보는 것은 빈 응답, 출력 한도 잘림, `## ` 제목이 없는 거절문뿐입니다(`agent/context_compressor.py:182-193`, `:3861-3880`).
+      - **로그로만 판정합니다.** 아래 성공 줄 세 가지가 모두 나오고 실패 줄이 없으면 성공입니다.
+
+      | 판정 | 로그 줄 |
+      | --- | --- |
+      | 성공 | `context compression done: session=<SID> messages=A->B` (B < A) |
+      | 성공 | `Auxiliary compression: using main (<모델>) at <사내 LLM 주소>/v1` |
+      | 성공 | `context compression attempt telemetry`의 `"commit_status":"committed"`와 `"fallback_used":false` |
+      | 실패 | `Summary generation failed` (이유가 괄호나 뒤 문구로 붙음) |
+      | 실패 | `Summary generation failed — inserting deterministic fallback context summary` |
+      | 실패 | `custom/main requested but no endpoint credentials found` |
+      | 실패 | `Compression refused: compressed transcript would be larger than the original` |
+      | 정상 | `Skipping preflight compression: ... is not anchored on real usage ...; deferring to the next response`. 같은 세션으로 턴을 더 보냅니다 |
+
+      **짧은 시험에서 압축이 잘 안 도는 이유.**
+      - 압축은 요청 토큰이 `threshold_tokens` 이상일 때만 돕니다(`agent/context_compressor.py:3011`). 512K 미만 창은 비율이 0.75 이상이라 128K 모델이면 약 96,000 토큰이 필요합니다(`:2764-2768`).
+      - `context_length`를 64,000 아래로 두면 에이전트가 뜨지 않습니다(`agent/agent_init.py:2068`, `agent/model_metadata.py:274`). 그래서 `context_length`를 줄이지 않고 `compression.threshold_tokens`(절대 토큰 상한)로 임계값을 낮춥니다(`agent/context_compressor.py:2751-2756`).
+      - 메시지 수가 `protect_first_n + protect_last_n + 1`(기본 24) 이하이고 대략 추정치가 임계값 미만이면 사전 검사를 건너뜁니다(`agent/turn_context.py:456-459`). `protect_last_n`을 4로 줄입니다.
+      - `--oneshot --resume`로 이어 보내면 새 프로세스에는 실제 사용량이 없어 처음 한두 턴은 압축을 미룹니다(`agent/context_compressor.py:2983-3000`).
+      - 최근 구간은 10,000~25,000 토큰을 보호합니다(`agent/context_compressor.py:926-927`, `:2239`). 중간 구간이 작으면 압축이 거절됩니다. 시험 글을 6개 넣습니다.
+
+      **설정.** 시험용 `HERMES_HOME`의 `config.yaml`에 아래를 더합니다. `threshold_tokens`는 3-1의 첫 호출 입력 토큰(`grep "API call #1" "$HERMES_HOME/logs/agent.log" | head -1 | grep -o "in=[0-9]*"`)에 16,000을 더한 값입니다.
+
+      ```yaml
+      model:
+        context_length: <사내 모델의 실제 창, 64000 이상>   # model 블록에 한 줄 더함
+      compression:
+        threshold_tokens: <3-1의 in= 값 + 16000>         # 예: in=34200이면 50000. 시험 뒤 지움
+        protect_last_n: 4                                # 시험 뒤 지움
+      ```
+
+      **실행.** 저장소 루트에서 실행합니다. 시험 글 6개를 만드는 명령은 부록 G.3에 있습니다.
+
+      ```sh
+      SID=$(PY -m hermes_cli.main chat --oneshot -q "안녕하세요. '시작'이라고만 답하세요." 2>&1 | awk '/^Session:/{print $2; exit}')
+      for i in 1 2 3 4 5 6; do
+        PY -m hermes_cli.main chat --oneshot --resume "$SID" --query-file "build/s6-turns/t$i.txt" 2>&1 | grep "^Messages:"
+      done
+      PY -m hermes_cli.main chat --oneshot --resume "$SID" -q "지금까지 받은 참고 글이 몇 개였는지 숫자 하나로 답하세요."
+      PY -m hermes_cli.main chat --oneshot --resume "$SID" -q "1번 참고 글은 무엇에 관한 내용이었는지 한 문장으로 답하세요."
+      ```
+
+      마지막 두 질문 중 하나에서 압축이 돌고 `Messages:` 숫자가 줄어듭니다. 아직 안 돌았으면 같은 `--resume` 명령으로 질문을 한두 번 더 보냅니다. 요약 호출 한 번에 몇 분 걸릴 수 있습니다. 판정 명령은 부록 G.5에 있습니다.
+
+      시험 뒤 `threshold_tokens`와 `protect_last_n`을 지웁니다. `context_length`는 실제 창 크기가 확인됐으면 남깁니다.
 4. 도구 호출 형식을 고정 사례로 확인합니다. 사내 엔드포인트에 직접 요청을 보내(비밀값은 환경변수로) 응답 JSON에서 다음을 봅니다.
    - `choices[0].message.tool_calls[].id`, `function.name`, `function.arguments`가 있고 `arguments`가 JSON 문자열입니다.
    - 도구 결과를 `role: "tool"`과 같은 `tool_call_id`로 돌려보내면 모델이 이어서 답합니다.
@@ -709,7 +758,9 @@ HT yield_addons/tests/test_yield_plugin.py -q
 
 - 3번의 네 확인과 4번의 형식 확인이 모두 성공하고, 각 세션 ID와 결과 요약이 기록돼 있습니다.
 - 로그에 `custom/main requested but no endpoint credentials found`(`agent/auxiliary_client.py:5137`)가 없습니다.
-- 로그에 외부 주소(OpenRouter 등)로의 연결 시도가 없습니다. 가능하면 외부 통신이 막힌 상태에서 시험합니다.
+- 압축 시험(3번의 4)이 위 판정 기준의 성공 줄 세 가지로 확인돼 있고, 실패 줄이 없습니다.
+- 보조 호출이 외부 provider로 가지 않았습니다. 아래 확인 명령의 마지막 두 줄이 출력하지 않아야 합니다. 가능하면 외부 통신이 막힌 상태에서 시험합니다.
+- 시험용 `threshold_tokens`와 `protect_last_n`을 지웠습니다.
 - `yield_addons/config.yaml.template`에 세 블록이 반영돼 있습니다.
 
 **확인 명령.**
@@ -718,9 +769,11 @@ HT yield_addons/tests/test_yield_plugin.py -q
 PY yield_addons/check_discovery.py                                     # 도구 5개, 프롬프트 구역 3개
 PY -m hermes_cli.main chat --oneshot -q "안녕하세요. 한 문장으로 답하세요."   # 한 번 묻고 끝냄
 PY -m hermes_cli.main chat --oneshot -q "list_tables로 테이블 목록을 보여줘"
-grep -rlc "openrouter" "$HERMES_HOME/logs"                             # 파일 이름만. 출력이 없어야 합니다
-grep -rc "no endpoint credentials" "$HERMES_HOME/logs" | grep -v ":0$"  # 출력이 없어야 합니다
+grep -h "no endpoint credentials\|Auxiliary auto-detect: no provider available\|Auxiliary auto-detect: using openrouter" "$HERMES_HOME"/logs/*.log   # 출력이 없어야 합니다
+grep -hE "base_url=https?://[^ ]*openrouter" "$HERMES_HOME"/logs/*.log   # 출력이 없어야 합니다
 ```
+
+`grep -r "openrouter" "$HERMES_HOME/logs"`로 판정하지 않습니다. 번들 플러그인이 기동할 때 `Plugin 'openrouter' registered image_gen provider: openrouter`를 찍으므로 사내에서도 항상 걸립니다(`hermes_cli/plugins.py:372`).
 
 `chat -q`는 `--oneshot` 없이 실제 터미널에서 실행하면 대화형으로 이어집니다(`hermes_cli/_parser.py:233-248`). `chat`의 `--api-key` 옵션은 쓰지 않습니다. 키가 명령 줄과 셸 기록에 남습니다.
 
@@ -1261,7 +1314,9 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | --- | --- | --- |
 | 모델이 Yield 도구를 모르고 `tool_search`만 부름 | Tool Search가 플러그인 도구를 숨김 | 사번 `config.yaml`에 `tools.tool_search.enabled: "off"`(따옴표 포함)가 있는지 확인 (`PORTING.md:519`) |
 | 로그에 `custom/main requested but no endpoint credentials found` | provider 설정에 키가 없음 | `providers.<이름>.key_env`가 가리키는 환경변수가 게이트웨이 환경에 있는지 확인. 게이트웨이는 `HERMES_*`, `ORACLE_*`, `YIELD_*`, `XDG_*`가 아닌 변수를 dashboard로 넘김 (`router.py:289-291`) |
-| 압축이나 제목 생성에서 외부 주소로 연결 시도, 시간 초과 | 보조 모델이 `auto`로 OpenRouter를 찾음 | S6의 `auxiliary.<작업>.provider: "main"` |
+| 압축이나 제목 생성에서 외부 주소로 연결 시도, 시간 초과 | 주 provider가 비어 있거나 `auxiliary.<작업>.provider`가 다른 provider를 가리킴. 주 provider가 정해져 있으면 `auto`는 외부를 찾지 않음 (`agent/auxiliary_client.py:4627-4639`) | `model.provider`를 확인하고 S6의 `auxiliary.<작업>.provider: "main"` |
+| S6 압축 시험에서 압축이 아예 돌지 않음 | 임계값이 커서, 메시지가 적어서, 또는 `--resume` 첫 턴이라 미룸 | `compression.threshold_tokens`, `protect_last_n: 4`를 넣고 같은 세션으로 턴을 더 보냄. 부록 G.7 |
+| 압축 로그에 `Summary generation failed` | 요약 응답이 비었거나 출력 한도에 잘림, 인증이나 연결 실패 | 요약 내용이 아니라 이 줄의 이유로 원인을 찾음. 모델에게 직접 요약을 시켜 시험하지 않음. 부록 G.7 |
 | 사내 LLM이 400, 도구 스키마 오류 | `anyOf`, 중첩 객체, `Literal`을 거부 | 스키마를 고치지 말고 사람에게 묻기. 오류 본문(비밀값 제외)을 기록 |
 | 도구 인자 JSON이 잘리거나 깨짐 | 스트리밍 tool_call 조각 형식이 OpenAI와 다름 | `streaming` 설정과 엔드포인트의 스트리밍 형식을 확인하고 묻기 |
 | 대화 몇 턴 만에 압축이 계속 돎 | 컨텍스트 창이 작거나 `context_length` 자동 감지가 틀림 | `model.context_length`를 실제 값으로 지정 (`cli-config.yaml.example:135-141`) |
@@ -1646,7 +1701,14 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 - 도구 호출 응답 형식(tool_calls id, arguments 문자열, tool_call_id, finish_reason)과 압축 호출의 목적지를 확인하십시오.
 - 끝나면 확인한 model, providers, auxiliary를 모두 config.yaml.template에 반영하십시오.
 - 네 확인(도구 없는 대화, 도구 한 번, 도구 여러 번, 압축)을 순서대로 하고, 하나가 실패하면 멈추고 로그의 오류(비밀값 제외)를 보고하십시오.
-- 로그에 외부 주소 연결 시도나 "no endpoint credentials"가 없는지 확인하십시오.
+- 압축 확인은 S6 3번의 4)와 부록 G를 따르십시오. compression.threshold_tokens와 protect_last_n: 4를 넣고, 시험 글 6개를 chat --oneshot --resume 으로 같은 세션에 이어 보내 Hermes가 스스로 압축하게 하십시오.
+- 모델에게 직접 "대화를 요약하라"고 시키지 마십시오. 그것은 압축 시험이 아닙니다.
+- 요약 내용이나 형식으로 판정하지 마십시오. 요약에 부가 설명이 섞여도 실패가 아닙니다. 로그로만 판정하십시오.
+- 성공은 세 줄이 모두 있을 때입니다. "context compression done: session=<SID> messages=A->B"(B가 A보다 작음), "Auxiliary compression: using main", 텔레메트리의 "commit_status":"committed"와 "fallback_used":false.
+- 실패는 "Summary generation failed", "inserting deterministic fallback", "no endpoint credentials", "Compression refused" 중 하나라도 있을 때입니다.
+- "not anchored on real usage ... deferring"은 실패가 아닙니다. 같은 세션으로 질문을 한두 번 더 보내십시오.
+- 외부 provider 확인은 S6 확인 명령의 마지막 두 grep으로 하십시오. grep -r "openrouter" 는 플러그인 기동 로그 때문에 항상 걸리므로 쓰지 마십시오.
+- 시험이 끝나면 threshold_tokens와 protect_last_n을 지우십시오.
 - 도구 스키마를 사내 모델에 맞춰 고치지 마십시오. Tool Search를 켜지 마십시오.
 - 결과와 세션 ID를 기록하고 보고하십시오.
 ```
@@ -1818,6 +1880,7 @@ F-AUTO의 마지막 문단에는 빈 양식을 만드는 지시가 있으므로,
 4. 비밀값(비밀번호, API 키, 토큰, 쿠키 값)과 실제 사번은 출력하지도, 파일에 쓰지도 않습니다.
 5. 원본 Hermes 파일(yield_addons/ 밖)은 고치지 않습니다.
 6. 테스트를 지우거나 skip으로 바꾸거나 기대값을 출력에 맞춰 고치지 않습니다.
+7. S6의 압축 확인은 Hermes가 스스로 압축하게 두고 로그로만 판정합니다. 모델에게 직접 요약을 시키거나 요약 형식으로 판정하지 않습니다(S6 3번의 4).
 
 다음 경우에만 멈추고 사람에게 보고합니다:
 (1) QUESTIONS.md 에 사람의 답이 필요한 질문이 생겼을 때
@@ -1842,3 +1905,146 @@ S0~S6을 하나씩 마친 뒤 S7부터 F-AUTO로 넘길 때, 또는 F-AUTO로 �
 ```text
 진행 기록은 이미 있습니다. docs/porting/ 폴더를 새로 만들지 말고 PROGRESS.md, MAPPING.md, DECISIONS.md, QUESTIONS.md를 읽어 멈춘 단계부터 이어서 진행하십시오.
 ```
+
+---
+
+## 부록 G. S6 압축 시험 상세
+
+S6 3번의 4) "압축 유발"의 전체 절차입니다. 3-1(단순 대화)과 3-2(도구 한 번 호출)가 성공한 상태에서 시작합니다. 판정 기준은 S6 3번의 4)에 있습니다. 요약하면 모델에게 직접 요약을 시키지 않고, 요약 내용으로 판정하지 않고, 로그로만 판정합니다.
+
+이 절차는 원본 커밋에서 OpenAI 호환 엔드포인트를 `company-llm` 사용자 정의 provider로 두고 끝까지 돌려 확인했습니다. 그때 압축이 연달아 두 번 커밋됐습니다(17→9, 9→5 메시지). 요약 호출은 133초와 220초가 걸렸습니다(측정).
+
+### G.1 압축이 짧은 시험에서 잘 안 도는 이유
+
+1. **임계값이 큽니다.** 압축은 요청 토큰이 `threshold_tokens` 이상일 때만 돕니다(`agent/context_compressor.py:3011`). 임계값은 `(context_length - max_tokens) × threshold`입니다. 512K 미만 창은 비율이 최소 0.75로 올라가고(`:2764-2768`), 64,000 토큰 아래로는 내려가지 않습니다(`:2799`, `agent/model_metadata.py:274`).
+2. **`context_length`를 64,000 아래로 두면 에이전트가 뜨지 않습니다**(`agent/agent_init.py:2068`). 오류 문구에 `at least 64K context`가 들어 있습니다. 그래서 `compression.threshold_tokens`를 씁니다. 비율 임계값과 이 값 중 작은 쪽에서 압축이 돕니다(`agent/context_compressor.py:2751-2756`, `hermes_cli/config_defaults.py:589-592`).
+3. **메시지가 적으면 사전 검사를 건너뜁니다.** 메시지 수가 `protect_first_n + protect_last_n + 1`(기본 3+20+1=24) 이하이고 대략 추정치가 임계값 미만이면 검사하지 않습니다(`agent/turn_context.py:456-459`). 대략 추정치에는 시스템 프롬프트와 도구 정의(약 34,000 토큰, 측정)가 빠집니다. 실제 요청이 임계값을 넘어도 이 검사에서 빠질 수 있으므로 `protect_last_n`을 4로 줄입니다.
+4. **`--oneshot --resume`의 처음 몇 턴은 미뤄집니다.** 새 프로세스에는 직전 실제 사용량이 없어서 대략 추정치만으로는 압축하지 않습니다(`agent/context_compressor.py:2983-3000`). 로그는 `Skipping preflight compression: rough estimate ~N >= M is not anchored on real usage (last real provider prompt 0); deferring to the next response`입니다(`agent/turn_context_compaction.py:285-289`). 실패가 아닙니다. 같은 세션으로 턴을 1~3번 더 보냅니다.
+5. **보호 구간이 크면 요약할 중간이 없습니다.** 최근 구간은 `context_length`의 2.5%를 10,000~25,000 토큰 사이로 자른 값입니다(`agent/context_compressor.py:926-927`, `:2239`). 중간 구간이 작으면 `Compression refused: compressed transcript would be larger than the original`로 거절됩니다(`agent/conversation_compression.py:3172`).
+
+압축 요약 호출은 `call_llm(task="compression")`으로 나갑니다(`agent/context_compressor.py:3803-3809`). 이 요청에는 도구 정의가 없고, 사용자 메시지 하나만 들어갑니다. `max_tokens`도 보내지 않습니다.
+
+### G.2 설정
+
+S6 2번의 시험용 `HERMES_HOME`을 그대로 씁니다. `auxiliary.compression.provider: "main"`과 `auxiliary.title_generation.provider: "main"`이 이미 있어야 합니다. 아래 두 가지를 더합니다.
+
+```yaml
+model:
+  provider: "company-llm"
+  default: "<사내 모델 이름>"
+  context_length: <사내 모델의 실제 컨텍스트 창>   # 64000 이상. 예: 128000
+compression:
+  threshold_tokens: <3-1의 in= 값 + 16000>       # 예: in=34200이면 50000
+  protect_last_n: 4
+```
+
+3-1의 입력 토큰은 아래 명령으로 봅니다.
+
+```sh
+grep "API call #1" "$HERMES_HOME/logs/agent.log" | head -1 | grep -o "in=[0-9]*"
+```
+
+설정이 읽혔는지 확인합니다. 넣은 값이 그대로 나와야 합니다.
+
+```sh
+PY - <<'PYEOF'
+from hermes_cli.config import load_config
+c = load_config()
+print(c["model"].get("context_length"), c["compression"]["threshold_tokens"], c["compression"]["protect_last_n"])
+print(c["auxiliary"]["compression"], c["auxiliary"]["title_generation"])
+PYEOF
+```
+
+### G.3 시험 글 만들기
+
+긴 글 6개를 만듭니다. 내용은 무엇이든 됩니다. 아래 명령은 이 설명서의 일부를 잘라 씁니다. 글 하나가 대략 3,000~5,000 토큰입니다.
+
+```sh
+mkdir -p build/s6-turns
+for i in 1 2 3 4 5 6; do
+  { echo "아래 참고 글 ${i}번을 읽고 '읽음 ${i}'라고만 답하세요. 도구는 쓰지 마세요."; echo
+    sed -n "$((i*150)),$((i*150+140))p" yield_addons/docs/INTERNAL_BACKEND_PORTING_GUIDE.md; } > build/s6-turns/t$i.txt
+done
+wc -c build/s6-turns/*.txt
+```
+
+### G.4 압축 유발
+
+S6 3번의 4) "실행"의 명령을 저장소 루트에서 실행합니다. `--query-file`은 저장소 루트 기준 경로나 절대 경로로 줍니다.
+
+- 마지막 두 질문 중 하나에서 압축이 돕니다. 압축 중에는 응답이 몇 분 걸릴 수 있습니다.
+- `Messages:` 숫자가 이전보다 작아지면 압축이 커밋된 것입니다.
+- 압축이 아직 안 돌았으면 같은 `--resume` 명령으로 질문을 한두 번 더 보냅니다(G.1의 4번).
+
+### G.5 판정 명령
+
+```sh
+L="$HERMES_HOME/logs/agent.log"
+grep "Preflight compression: ~" "$L" | tail -1
+grep "context compression done: session=$SID" "$L" | tail -1
+grep "Auxiliary compression: using" "$L" | tail -1
+grep "context compression attempt telemetry" "$L" | tail -1 | grep -o '"aux_provider":"[^"]*"\|"commit_status":"[^"]*"\|"failure_class":[^,]*\|"fallback_used":[^,]*\|"main_provider":"[^"]*"'
+grep "Sending response" "$L" | grep "$SID" | tail -1
+grep -h "Summary generation failed\|no endpoint credentials\|Compression refused" "$HERMES_HOME"/logs/*.log   # 출력이 없어야 합니다
+```
+
+| 확인 | 기대하는 줄 | 근거 |
+| --- | --- | --- |
+| 압축이 시작됨 | `Preflight compression: ~N tokens >= M threshold (model <모델>, ctx <창>)` | `agent/turn_context_compaction.py:365` |
+| 압축이 끝남 | `context compression done: session=<SID> messages=A->B` (B < A) | `agent/conversation_compression.py:4224` |
+| 요약 호출이 사내로 감 | `Auxiliary compression: using main (<모델>) at <사내 LLM 주소>/v1` | `agent/auxiliary_client.py:7509-7511` |
+| 실패나 대체 경로 없음 | `"aux_provider":"main"`, `"commit_status":"committed"`, `"failure_class":null`, `"fallback_used":false`, `"main_provider":"custom"` | `agent/conversation_compression_telemetry.py:83` |
+| 압축 뒤 답이 나옴 | `[Local] Sending response (N chars) to <SID>` | |
+
+- 이름을 붙인 사용자 정의 provider는 로그에 `provider=custom`으로 찍힙니다. `company-llm`이 아니어도 정상입니다.
+- 압축이 한 턴에 두 번 연달아 돌 수 있습니다. 둘 다 `committed`면 성공입니다.
+- 압축된 세션의 `state.db`에는 `[CONTEXT COMPACTION — REFERENCE ONLY]`로 시작하는 사용자 메시지가 생깁니다. 이 메시지의 내용과 형식은 판정에 쓰지 않습니다.
+
+외부 provider로 가지 않았는지는 S6 확인 명령의 마지막 두 grep으로 봅니다.
+
+### G.6 시험 뒤 되돌리기
+
+1. `compression:` 블록의 `threshold_tokens`와 `protect_last_n`을 지웁니다.
+2. `model.context_length`는 실제 창 크기가 확인됐으면 남기고, 아니면 지웁니다. 자동 감지가 실패하는 엔드포인트면 남깁니다(G.7의 마지막 표).
+3. `PROGRESS.md`에 세션 ID, G.5의 성공 줄, 압축 전후 메시지 수를 적습니다.
+
+### G.7 실패할 때 확인할 것
+
+**압축이 아예 시작되지 않음.**
+
+| 증상 | 원인 | 대처 |
+| --- | --- | --- |
+| `Preflight compression`도 `Skipping preflight compression`도 없음 | 메시지 수와 대략 추정치가 사전 검사 문턱 아래입니다(`agent/turn_context.py:456-459`) | `protect_last_n: 4`가 읽혔는지 확인합니다. 턴을 더 보냅니다 |
+| `Skipping preflight compression: ... not anchored on real usage (last real provider prompt 0)` | 새 프로세스라 실제 사용량이 아직 없습니다(`agent/context_compressor.py:2983-3000`) | 같은 세션으로 턴을 1~3번 더 보냅니다 |
+| `Skipping preflight compression: same-session cooldown active` | 직전 요약 실패 뒤 대기 시간입니다. 60, 300, 900초 순서로 늘어납니다(`agent/context_compressor.py:795`) | 이전 실패 원인을 먼저 찾고 새 세션으로 다시 시작합니다 |
+| 에이전트가 뜨지 않고 `at least 64K context` 문구 | `context_length`가 64,000 미만입니다(`agent/agent_init.py:2068`) | `context_length`를 실제 값으로 둡니다. 임계값은 `threshold_tokens`로 낮춥니다 |
+
+**요약 호출이 사내로 가지 않음.**
+
+| 증상 | 원인 | 대처 |
+| --- | --- | --- |
+| `resolve_provider_client: custom/main requested but no endpoint credentials found` | `main` 경로가 주소나 키를 못 찾았습니다(`agent/auxiliary_client.py:5137`) | `key_env` 이름과 환경변수 이름이 같은지 봅니다. 샌드박스 안이면 S11의 환경 전달 목록을 봅니다 |
+| `Auxiliary compression: main provider company-llm is unavailable and no fallback_chain ...` | 주 provider가 그 순간 쓸 수 없습니다(`agent/auxiliary_client.py:4635-4638`) | 3-1이 같은 시점에 되는지 먼저 봅니다 |
+| `Auxiliary auto-detect: no provider available (tried: ...)` | 주 provider가 비어 있습니다(`agent/auxiliary_client.py:4660`) | `model.provider`와 `providers.company-llm`이 둘 다 있는지 봅니다 |
+| `Auxiliary compression: using <main이 아닌 provider>` | `auxiliary.compression.provider`가 `main`이 아닙니다 | `main`으로 고칩니다 |
+
+**요약 호출은 사내로 갔지만 실패함.** 아래 줄이 판정 근거입니다. 요약 본문은 보지 않습니다.
+
+| 증상 (로그) | 원인 | 대처 |
+| --- | --- | --- |
+| `Summary generation failed (output hit the token cap; summary is incomplete)` | 요약 응답의 `finish_reason`이 `length`입니다(`agent/context_compressor.py:3877-3880`, `:771`). 압축 요청은 `max_tokens`를 보내지 않으므로 서버 기본 출력 한도에 걸린 것입니다. 추론 모델은 추론 토큰이 그 한도를 먹습니다 | 사내 서버의 기본 출력 한도와 추론을 끄는 방법을 묻습니다 |
+| `Summary generation failed (LLM returned empty content)` | 200 응답의 `content`가 비어 있습니다(`agent/context_compressor.py:3861-3862`, `:778`) | 직접 요청을 보내 요약이 응답 JSON의 어느 필드에 오는지 봅니다 |
+| `Summary generation failed with a terminal access or quota error` | 401, 403, 할당량 오류입니다(`agent/context_compressor.py:757`) | 키 권한과 할당량을 봅니다 |
+| `Summary generation failed with a network/connection error` | 연결 실패입니다(`agent/context_compressor.py:764`) | 사내 CA와 프록시 환경변수를 봅니다 |
+| `Context compression still streaming after 300s ... extending wait (ceiling 600s)` | 요약 호출이 느립니다(`agent/conversation_compression.py:1090`) | 실패가 아닙니다. 진행이 있으면 600초까지 기다립니다 |
+| `Context compression made no progress for Ns ...; continuing without ...` | `compression.context_timeout_seconds`(기본 120초)나 `context_total_ceiling_seconds`(기본 600초)에 닿았습니다(`agent/conversation_compression.py:1309`, `hermes_cli/config_defaults.py:650-655`) | 사내 모델이 느리면 두 값을 늘립니다 |
+| `Summary generation failed — inserting deterministic fallback context summary` | 요약 실패 뒤 고정 문구 요약을 넣었습니다(`agent/context_compressor.py:5298`). 대화는 이어지지만 압축된 내용은 사라집니다 | 실패로 판정합니다. 바로 앞의 실패 줄로 원인을 찾습니다 |
+| `Compression refused: compressed transcript would be larger than the original` | 중간 구간이 작습니다(`agent/conversation_compression.py:3172`) | 시험 글을 더 넣습니다. `context_length`가 실제보다 크면 최근 구간이 커지므로 실제 값을 넣습니다 |
+| `Reasoning is mandatory for this endpoint and cannot be disabled` 뒤 `retrying at the floor effort` | 서버가 추론 끄기를 거부해 낮은 추론 단계로 다시 보냅니다 | 재시도가 성공하면 실패가 아닙니다 |
+
+**컨텍스트 길이 자동 감지 실패.**
+
+| 증상 | 원인 | 대처 |
+| --- | --- | --- |
+| `Could not determine context length for model '<모델>' ... falling back to 256,000 tokens` | 모델 이름이 Hermes 목록에 없고 엔드포인트가 창 크기를 주지 않습니다(`agent/model_metadata.py:266-269`). 실제 창이 128K면 압축 전에 서버가 400을 돌려줍니다 | `model.context_length`에 실제 값을 넣습니다. `Preflight compression` 줄의 `ctx` 값이 실제 창과 같은지 봅니다 |
+| 압축 턴에 400, 본문에 `tools`, `anyOf`, `function` | 요약 호출이 아니라 압축 뒤 본 호출입니다. 요약 요청에는 도구 정의가 없습니다(`agent/context_compressor.py:3803-3809`) | S6 5번의 "도구 정의 형식"으로 갑니다. 스키마는 직접 고치지 않습니다 |
