@@ -3,15 +3,44 @@
 이 문서는 사내 코딩 에이전트(사내 LLM)가 혼자 읽고 Yield 수율 분석 에이전트의 백엔드를 사내 FastAPI 템플릿 구조로 옮기도록 쓴 설명서입니다. 프론트엔드는 범위가 아닙니다.
 
 - 원본 코드: `yield-hermes` 저장소, 브랜치 `yield/original-plus-tools`, 커밋 안 된 작업 트리 포함(2026-12-06 기준).
-- 이 문서의 모든 경로는 그 저장소 루트 기준 상대 경로입니다. 예: `yield_addons/router.py:397`.
+- 사내에서는 이 저장소를 사내 FastAPI 템플릿 저장소 안 `vendor/yield-hermes`로 들여옵니다(2.5절). 템플릿 저장소 하나가 한 프로젝트이고 한 배포 단위입니다.
+- 경로 규칙:
+  - Hermes 쪽 경로는 Hermes 루트(`<템플릿 루트>/vendor/yield-hermes`) 기준 상대 경로입니다. 예: `yield_addons/router.py:397`, `scripts/run_tests.sh`.
+  - `PY`, `HT`로 시작하는 Hermes 쪽 명령은 Hermes 루트에서 실행합니다.
+  - 템플릿 쪽 경로(`docs/porting/`, `app/`, `vendor/VENDOR.md`)와 `TPY`, `git` 명령은 템플릿 루트 기준입니다. 단계 안에서 다르게 적은 곳은 그 지시를 따릅니다.
 - 행 번호는 2026-12-06 작업 트리 기준입니다. 행이 조금 밀렸으면 같은 함수 이름으로 찾으십시오.
 - 표시 규칙:
   - **미확정**: 우리가 확인하지 못한 회사 환경 사실입니다. 추측하지 말고 사람에게 묻습니다(0.4절).
   - **〔B안이면 바뀜〕**: 2장의 방향 결정에서 사람이 B안을 고르면 내용이 바뀌는 단계입니다.
   - **YFD-번호 기록**: 개발 중 남긴 작업 기록의 이름입니다. 사내 반입물에는 없습니다. 같은 칸의 파일:행이 실제 근거입니다.
 
+## 325dffe5d0 판(12월 7일 오전) 이후 바뀐 점
+
+이 절은 325dffe5d0 판으로 이식을 진행 중인 사람과 사내 LLM이 읽습니다. 단계 번호(S0~S17), 부록 이름, 프롬프트 이름(F-1, F-0, F-S0~F-S17, F-AUTO, F-AUTO 이어서), 진행 기록 파일 이름은 바뀌지 않았습니다. 새로 생긴 것은 2.5~2.8절과 부록 F의 F-MOVE입니다.
+
+이미 끝낸 단계를 처음부터 다시 하지 않습니다. 다시 확인할 것은 모두 F-MOVE 한 번에 들어 있습니다.
+
+**S9 이후는 배포 구조 재검토 중이므로 진행하지 말고 대기합니다.** 사내 운영이 백엔드 pod 하나라서 사번별 자식 프로세스, 샌드박스, WebSocket 중계 설계를 다시 보고 있습니다. S9~S17의 게이트웨이 세부 설계는 이 판에서 바꾸지 않았습니다.
+
+| 단계 또는 위치 | 바뀐 점 | 325dffe5d0 판으로 진행 중이면 | 구분 | 커밋 |
+| --- | --- | --- | --- | --- |
+| 2.1, 2.5~2.8, 0.2, 0.5 | Hermes를 템플릿 저장소 안 `vendor/yield-hermes`에 둡니다. 들여오기는 파일 복사(`git archive`)와 `vendor/VENDOR.md`입니다 | S8 전에 F-MOVE를 한 번 붙입니다 | 필수 | 이번 판 |
+| S0 | 반입 끝에 2.6절 들여오기와 트리 해시 확인이 붙었습니다 | 다시 하지 않습니다. F-MOVE 3번이 대신합니다 | 필수, F-MOVE 안 | 이번 판 |
+| S3 | 명령은 `vendor/yield-hermes`에서 실행하고, venv는 저장소 밖 `<HERMES_VENV>`에 만듭니다 | F-MOVE 5~6번에서 새 위치로 완료 조건을 다시 실행합니다. 실패하면 venv를 다시 만듭니다 | 필수, F-MOVE 안 | 이번 판 |
+| S4 | 게이트웨이 경로 설정(`hermes_repo` 기본값 `vendor/yield-hermes`, `hermes_python`, `users_root`, 공용 런타임)이 부록 B.2에 정리됐습니다 | F-MOVE 11번에서 `MAPPING.md`의 경로 값만 고칩니다 | 필수, F-MOVE 안 | 이번 판 |
+| S6 3번의 4), 완료 조건, 확인 명령, F-S6, 부록 G, 6장 세 줄 | 압축 시험을 로그로만 판정합니다. `compression.threshold_tokens`와 `protect_last_n: 4`로 Hermes가 스스로 압축하게 합니다. 외부 provider 확인 grep 두 줄이 바뀌었습니다 | S6을 옛 기준으로 끝냈어도 F-MOVE 8번에서 새 기준으로 한 번 확인합니다 | 필수, F-MOVE 안 | 9f828a03e6 |
+| S6 할 일 2의 `auxiliary` 설명 | `auto` 동작 설명을 지금 코드에 맞게 고쳤습니다. 설정값(`main`)은 그대로입니다 | 할 일 없음 | 정보 | 9f828a03e6 |
+| S7 | 내용은 그대로입니다 | F-MOVE 9번에서 확인 명령을 새 위치에서 다시 실행합니다 | 필수, F-MOVE 안 | 이번 판 |
+| S10 | 경로 설정 설명을 vendor 구조와 `router.py` 인자에 맞췄습니다(할 일 2, 8) | S9 이후 대기 | 대기 | 이번 판 |
+| S16 | 템플릿 테스트가 `vendor/`를 모으지 않게 하고, 플러그인 테스트만 `vendor/yield-hermes`에서 돌립니다 | S9 이후 대기. 템플릿 도구의 vendor 제외는 F-MOVE 10번에서 미리 합니다 | 대기 | 이번 판 |
+| S17 | 배포 단위가 템플릿 저장소 하나와 빌드 산출물입니다. 이미지에 `vendor/yield-hermes`를 넣고 venv와 공용 런타임은 배포 때 빌드합니다 | S9 이후 대기 | 대기 | 이번 판 |
+| 부록 B.2, C.1 | 경로 설정 기본값과 들여올 위치가 `vendor/yield-hermes`입니다 | F-MOVE 11번에서 반영합니다 | 필수, F-MOVE 안 | 이번 판 |
+| F-1, F-0, F-AUTO의 "작업 위치", F-S0, F-S3, F-S10, F-S16, F-S17 | 작업 위치가 템플릿 경로 하나와 그 안의 `vendor/yield-hermes`입니다 | F-MOVE 뒤 새 세션부터 새 원문을 붙입니다 | 필수, F-MOVE 뒤 | 이번 판 |
+| F-AUTO 규칙 7 | S6 압축 판정 규칙이 붙었습니다 | F-AUTO를 쓸 때만 새 원문을 붙입니다 | 선택 | 9f828a03e6 |
+
 ## 목차
 
+- 325dffe5d0 판(12월 7일 오전) 이후 바뀐 점
 - 0. 이 문서를 읽는 사내 LLM에게
 - 1. 시스템 개요
 - 2. 큰 방향 결정: 엔진을 감쌀 것인가, 템플릿 안에 넣을 것인가
@@ -25,7 +54,7 @@
 - 부록 C. 파일 대응표 초안
 - 부록 D. 도메인 규칙 요약
 - 부록 E. 진행 기록 양식
-- 부록 F. 붙여 넣을 프롬프트 모음 (기본: F-1 시작 + F-S0~F-S17 하나씩, F-0 이어서 하기. 선택: S7부터 F-AUTO로 한 번에)
+- 부록 F. 붙여 넣을 프롬프트 모음 (기본: F-1 시작 + F-S0~F-S17 하나씩, F-0 이어서 하기. 선택: S7부터 F-AUTO로 한 번에. 두 폴더로 진행했으면 필수: F-MOVE)
 - 부록 G. S6 압축 시험 상세
 
 ---
@@ -48,7 +77,7 @@
 - Hermes 쪽 테스트는 저장소 규칙대로 `scripts/run_tests.sh`로 돌립니다. 이 문서의 `HT <경로>`는 `HERMES_PYTHON="$PY" scripts/run_tests.sh <경로>`를 줄인 말입니다. 템플릿 쪽 테스트는 템플릿의 테스트 명령으로 돌립니다.
 - 점검 스크립트가 0으로 끝났다고 합격이 아닙니다. `check_multiuser.py`는 결과를 출력만 하고 기대값을 검사하지 않습니다. 출력의 첫 줄(예: `HTTP 401`)을 기대값과 직접 비교합니다.
 - 단계마다 확인 명령을 실제로 실행하고, 출력의 핵심 줄을 진행 기록에 붙입니다. "될 것이다"는 완료가 아닙니다.
-- 원본 Hermes 파일(`yield_addons/` 밖의 모든 파일)은 고치지 않습니다. 원본 Hermes 동작을 바꿔야 할 것 같으면 멈추고 묻습니다.
+- 원본 Hermes 파일(`vendor/yield-hermes` 안에서 `yield_addons/` 밖의 모든 파일)은 고치지 않습니다. 원본 Hermes 동작을 바꿔야 할 것 같으면 멈추고 묻습니다. `yield_addons/` 안을 고치면 `vendor/VENDOR.md`의 로컬 변경 표에 적습니다(2.6절).
 - 템플릿에 이미 있는 방식(설정, 로깅, 예외, 테스트)을 먼저 씁니다. 새 방식을 만들기 전에 템플릿에서 같은 일을 하는 코드를 찾습니다.
 - 코드를 옮길 때는 동작을 바꾸지 않습니다. 함수 이름, 오류 문구, 상태 코드, 경로 모양을 그대로 둡니다. 바꿔야 하면 대응표에 이유를 적습니다.
 - 기존 테스트를 지우거나 skip으로 바꿔서 통과시키지 않습니다.
@@ -86,7 +115,7 @@
 
 ### 0.5 진행 기록
 
-이식 작업 폴더(템플릿 프로젝트 루트)에 `docs/porting/` 폴더를 만들고 다음 파일을 유지합니다.
+이식 작업 폴더(템플릿 프로젝트 루트)에 `docs/porting/` 폴더를 만들고 다음 파일을 유지합니다. Hermes는 같은 저장소 안 `vendor/yield-hermes`에 있습니다(2.5절).
 
 | 파일 | 내용 |
 | --- | --- |
@@ -104,6 +133,7 @@
 - **추천 진행법.** S0~S6은 반드시 하나씩 진행합니다. 템플릿 분석, 대응표 승인, 환경, 설정, Oracle, 사내 LLM 연결은 가장 틀리기 쉽고 나머지 단계의 바탕이 되기 때문입니다. S6까지 PROGRESS.md의 확인 결과가 빠짐없이 적혀 있고 추측한 값이 없으면, S7부터는 F-AUTO로 넘겨 한 번에 진행해도 됩니다. 이때는 부록 F의 "F-AUTO 이어서" 변형을 씁니다.
 - **F-AUTO 도중 이상이 보이면** (확인 명령을 건너뛰었거나 추측한 값이 보이면) 사람이 F-0으로 이어받아 다시 하나씩 진행합니다.
 - F-AUTO로 진행하다 멈췄으면 사람이 "계속"이라고 하고, 당신은 PROGRESS.md를 읽어 멈춘 단계부터 이어 갑니다.
+- **템플릿 폴더와 yield-hermes 폴더를 따로 두고 진행했으면** S8 전에 사람이 F-MOVE를 한 번 붙입니다(2.8절).
 
 ---
 
@@ -116,6 +146,7 @@
 - 에이전트 엔진은 오픈소스 Hermes Agent(커밋 `5894e750`)를 고치지 않고 그대로 씁니다(`yield_addons/PORTING.md:8`).
 - 수율 기능은 모두 `yield_addons/` 폴더에 있습니다. Hermes의 사용자 플러그인 방식으로 붙습니다.
 - 여러 사람이 씁니다. 사내 프록시가 넣는 `lastuser` 쿠키(사번)로 사람을 구분하고, 사번마다 Hermes 프로세스를 하나씩 띄워 OS 샌드박스로 가둡니다.
+- 사내에서는 이 저장소를 사내 템플릿 저장소 안 `vendor/yield-hermes`로 들여와 한 저장소, 한 배포 단위로 관리합니다(2.5절).
 
 ### 1.2 구성 요소 지도
 
@@ -206,7 +237,7 @@ Hermes 자체 크기는 Python 약 74만 줄입니다(`agent/` 14.5만, `tools/`
 
 ### 2.1 두 방향
 
-- **A안: 엔진 통째 이식 + 템플릿 게이트웨이.** Hermes 저장소(`yield_addons/` 포함)를 고치지 않고 그대로 들여옵니다. 지금의 `router.py`(aiohttp) 자리를 사내 FastAPI 템플릿 앱이 맡습니다. 템플릿 앱은 인증, 설정, 로깅, 예외 처리, 상태 확인, 배포를 템플릿 방식으로 하고, 사번별 Hermes dashboard 프로세스를 띄워 중계합니다.
+- **A안: 엔진 통째 이식 + 템플릿 게이트웨이.** Hermes 저장소(`yield_addons/` 포함)를 고치지 않고 템플릿 저장소 안 `vendor/yield-hermes`로 들여옵니다(2.5절). 템플릿 저장소 하나가 한 프로젝트이고 한 배포 단위입니다. Hermes는 템플릿 앱 프로세스 안에서 돌지 않고 별도 프로세스로 돕니다. 지금의 `router.py`(aiohttp) 자리를 사내 FastAPI 템플릿 앱이 맡습니다. 템플릿 앱은 인증, 설정, 로깅, 예외 처리, 상태 확인, 배포를 템플릿 방식으로 하고, 사번별 Hermes dashboard 프로세스를 띄워 중계합니다.
 - **B1안: 템플릿 앱 안에서 Hermes 에이전트를 재사용.** 템플릿 앱 프로세스가 Hermes의 `AIAgent`(`run_agent.py`)와 도구 레지스트리를 import해 요청마다 에이전트를 돌립니다. Hermes 코드는 그대로 쓰지만 dashboard, `tui_gateway` 채팅 프로토콜, 사번별 프로세스는 쓰지 않습니다.
 - **B2안: 템플릿 앱 안에 최소 에이전트 루프를 새로 작성.** OpenAI 형식 도구 호출 루프를 직접 만들고 Yield 모델 도구 5개만 붙입니다. Hermes를 쓰지 않습니다.
 
@@ -220,7 +251,7 @@ Hermes 자체 크기는 Python 약 74만 줄입니다(`agent/` 14.5만, `tools/`
 | 기준 테스트 | 기존 게이트웨이 테스트를 옮겨 씀 | Hermes 테스트는 있지만 다중 사용자 바인딩을 검증하는 테스트는 새로 써야 함 | 거의 새로 써야 함 |
 | 잃는 기능 | 없음 | dashboard 기능(파일 탭, MCP와 스킬 API 등)을 다시 붙이지 않으면 잃음 | `execute_code`, terminal 백그라운드, clarify, 스킬, 메모리, MCP, 압축을 다시 만들거나 포기. Yield 맵 선정 흐름은 `execute_code`로 CSV를 다루는 경우가 많아 품질이 떨어질 수 있음(추정) |
 | 프론트엔드 계약 | 지금 API(`/api/ws` JSON-RPC, `/api/sessions`, `/api/plugins/yield/*`) 그대로 | 새로 설계 | 새로 설계 |
-| 원본 업데이트 | Hermes 커밋을 바꾼 뒤 4장 전체 회귀 테스트와 5장 수용 테스트를 다시 돌림. 기존 `state.db`와 결과 폴더 호환을 확인하고, 실패하면 이전 버전으로 되돌림 | 내부 API가 바뀌면 연결 코드를 손으로 맞춤 | 해당 없음 |
+| 원본 업데이트 | 2.6절 갱신 절차로 `vendor/yield-hermes`를 새 커밋으로 바꾼 뒤 4장 전체 회귀 테스트와 5장 수용 테스트를 다시 돌림. 기존 `state.db`와 결과 폴더 호환을 확인하고, 실패하면 이전 버전으로 되돌림 | 내부 API가 바뀌면 연결 코드를 손으로 맞춤 | 해당 없음 |
 | 자원 | 동시 사번 수만큼 Python 프로세스. Oracle 풀도 사번마다 하나(최소 2, 최대 10, `oracle.py:45-48`). 사번 8명이면 Oracle 연결이 최대 80개 | 프로세스 하나. Oracle 풀은 하나로 합칠 수 있지만 `oracle.py`를 고쳐야 함 | 프로세스 하나, 템플릿 풀 |
 | 운영 요구 | bwrap, pasta, user namespace(**미확정**, 7장 D-5). 사번마다 자식 프로세스 | 자식 프로세스 없음. 도구 격리는 새 설계 | 자식 프로세스 없음 |
 
@@ -235,7 +266,7 @@ A안을 추천합니다. 이유는 다음과 같습니다.
 
 A안의 약점은 두 가지입니다. 사람이 회사 기준과 맞는지 확인해야 합니다.
 
-- 안쪽 Hermes 프로세스는 템플릿 구조가 아닙니다. 회사가 이를 허용하는지 확인합니다(7장 D-1).
+- 안쪽 Hermes 프로세스는 템플릿 구조가 아닙니다. 코드는 같은 저장소의 `vendor/yield-hermes`에 있지만 구조는 Hermes 그대로입니다. 회사가 이를 허용하는지 확인합니다(7장 D-1).
 - 사번마다 프로세스를 띄우고 bwrap/pasta로 가둡니다. 회사 운영 환경(VM, 컨테이너, 쿠버네티스)에서 허용되는지 확인합니다(7장 D-5).
 - 게이트웨이는 한 번에 한 인스턴스만 돌 수 있습니다. 사번별 dashboard 목록이 프로세스 메모리에 있기 때문입니다(S17).
 
@@ -254,6 +285,207 @@ A안의 약점은 두 가지입니다. 사람이 회사 기준과 맞는지 확�
 | S14 백그라운드, 중단 | Hermes 기능 그대로 | 터미널 알림과 중단 비트를 새 루프에 다시 연결 |
 
 B안을 고르면 S9 이후의 계획을 이 문서대로 진행하지 말고, 먼저 사람과 B안 설계 문서를 따로 만드십시오.
+
+### 2.5 저장소 구조: 템플릿 안 `vendor/yield-hermes`
+
+A안의 기본 구조입니다(2026-12-08 결정). Hermes 저장소를 템플릿 저장소와 따로 두지 않고 템플릿 저장소 안 하위 폴더로 넣습니다. 폴더 이름의 기본값은 `vendor/yield-hermes`입니다. 다른 이름을 쓰면 `DECISIONS.md`에 적고, 이 문서의 `vendor/yield-hermes`를 그 이름으로 읽습니다.
+
+```text
+<템플릿 루트>/                  사내 템플릿 저장소. git 저장소 하나, 배포 단위 하나
+├── app/                        게이트웨이(템플릿 앱). 위치는 템플릿 관례(S2)
+├── tests/                      게이트웨이 테스트 (S16)
+├── docs/porting/               진행 기록 (0.5절)
+├── scripts/                    test_all.sh, acceptance.sh (S16)
+├── vendor/
+│   ├── VENDOR.md               출처 커밋, 트리 해시, 로컬 변경 목록 (2.6절)
+│   └── yield-hermes/           Hermes와 yield_addons. yield_addons/ 밖은 고치지 않음
+│       ├── yield_addons/
+│       ├── agent/  hermes_cli/  tools/  tui_gateway/  pm/  scripts/  uv.lock ...
+│       └── (git에 넣지 않는 빌드 산출물) node_modules/  hermes_cli/web_dist/
+│           ui-tui/dist/  ui-tui/node_modules/  .build/  build/
+├── pyproject.toml 등           템플릿 의존성만. vendor/ 제외 설정 (2.7절)
+├── .gitignore                  vendor 쪽 빌드 산출물 줄 (2.6절)
+└── Dockerfile 등               템플릿 배포 파일 (S17)
+
+저장소 밖 (게이트웨이 설정값, 부록 B.2)
+<HERMES_VENV>/                  S3의 PM 환경. hermes_python은 그 안의 Python
+<RUNTIME_DIR>/                  공용 런타임(tools_dir, tui_dir, node). 운영은 버전별 폴더
+<USERS_ROOT>/                   사번 폴더, 세션 state.db, 결과 파일. 재배포해도 남음
+```
+
+- `vendor/yield-hermes` 안의 빌드 산출물 대부분은 Hermes 자체 `.gitignore`가 무시합니다(`node_modules`, `hermes_cli/web_dist/`, `.build/`, `ui-tui/dist/`). S3와 S5가 쓰는 `build/`는 무시하지 않으므로 템플릿 `.gitignore`에 더합니다(2.6절).
+- venv, 공용 런타임, 사번 폴더는 저장소 밖에 둡니다. 저장소 안에 두려면 템플릿 `.gitignore`에 넣습니다. venv에는 만든 경로가 박혀 있어서 옮기면 깨집니다.
+- `users_root`는 반드시 설정합니다. 설정하지 않으면 `default_users_root`(`yield_addons/router.py:200-203`)가 Hermes 루트의 상위 폴더 아래 `SYLDAIX`를 고릅니다. vendor 구조에서 그 자리는 `<템플릿 루트>/vendor/SYLDAIX`입니다. 사번 데이터가 저장소 안에 생깁니다.
+- 실행 방식은 그대로입니다. dashboard는 `hermes_python`으로 뜨는 별도 프로세스이고, 그 작업 폴더가 Hermes 루트입니다(`router.py:302`, `cwd=REPO`).
+
+### 2.6 들여오는 방법: 파일 복사를 추천
+
+| 기준 | (a) 파일 복사(`git archive`)와 `VENDOR.md` | (b) git subtree | (c) git submodule |
+| --- | --- | --- | --- |
+| 저장소 수 | 템플릿 하나 | 템플릿 하나 | 둘. 사내 git에 yield-hermes 저장소를 따로 둠 |
+| 오프라인 반입 | bundle에서 받은 클론에서 `git archive`로 파일만 꺼냄 | bundle을 템플릿 저장소로 fetch한 뒤 `subtree add` | 사내 git에 저장소를 하나 더 만들고 bundle을 올림 |
+| 필요한 도구 | git, tar | `git subtree`. git의 contrib 명령이라 사내 git 설치에 있는지 **미확정** | git |
+| 템플릿 클론과 빌드 | 보통 클론으로 끝남 | 보통 클론으로 끝남 | `--recurse-submodules`와 두 저장소 권한이 필요. zip 내려받기에는 내용이 빠짐 |
+| 이력 정책 | 영향 없음 | rebase나 squash 머지를 하면 subtree 기록이 사라져 다음 갱신이 실패할 수 있음 | 영향 없음 |
+| `yield_addons` 로컬 변경 | 템플릿 커밋으로 남기고, 갱신 때 패치로 다시 적용 | `subtree pull`이 머지 | 다른 저장소에 커밋 |
+| 약점 | Hermes 이력이 템플릿에 없음(bundle로 따로 보관). 갱신이 수동 | 도구와 이력 정책 문제 | 한 저장소, 한 배포 단위 결정과 맞지 않음 |
+
+**추천은 (a) 파일 복사입니다.** 이유는 다음과 같습니다.
+
+1. 사내 git과 오프라인 환경에 추가 조건이 없습니다. 이미 쓰는 bundle(`yield_addons/PORTING.md` 3장)의 클론에서 `git archive`로 파일만 꺼냅니다. 사내 git 서버에 저장소를 더 만들 필요도, `git subtree` 설치를 확인할 필요도 없습니다.
+2. 템플릿 저장소 하나만 클론하면 배포에 필요한 소스가 모두 있습니다. 한 저장소, 한 배포 단위 결정과 그대로 맞습니다.
+3. 들여온 내용이 출처 커밋과 같은지 명령 한 줄로 증명합니다. 템플릿 커밋의 `vendor/yield-hermes` 트리 해시가 출처 커밋의 루트 트리 해시와 같으면 모든 파일 내용과 실행 권한이 같습니다.
+
+(b)는 사내 git에 `git subtree`가 있고 템플릿 저장소가 머지 커밋을 허용할 때만 대안입니다. (c)는 결정과 맞지 않으므로 쓰지 않습니다.
+
+**들여오기 절차.** 템플릿 루트에서 실행합니다. `<원본>`은 bundle에서 받은 yield-hermes 클론의 절대 경로이고, `<출처 커밋>`은 들여올 커밋입니다.
+
+1. 템플릿에 커밋 안 된 변경이 없고 `vendor/yield-hermes`가 아직 없는지 확인합니다. 하나라도 아니면 멈춥니다.
+
+   ```sh
+   git status --porcelain              # 비어 있어야 합니다
+   ls vendor/yield-hermes              # 없어야 합니다
+   ```
+
+2. 출처 커밋의 추적 파일만 꺼냅니다. tar 파일로 받은 뒤 풉니다. PowerShell 5.1에서 `git archive`를 파이프로 넘기면 바이너리가 깨지기 때문입니다.
+
+   ```sh
+   mkdir -p vendor/.work
+   git -C <원본> archive --format=tar --prefix=vendor/yield-hermes/ -o "$PWD/vendor/.work/yield-hermes.tar" <출처 커밋>
+   tar -xf vendor/.work/yield-hermes.tar
+   ```
+
+3. 템플릿 `.gitignore`에 아래 네 줄을 더합니다.
+
+   ```gitignore
+   /vendor/.work/
+   /vendor/SYLDAIX/
+   /vendor/yield-hermes/build/
+   /vendor/yield-hermes/yield_results/
+   ```
+
+4. `vendor/VENDOR.md`를 아래 양식으로 만듭니다.
+
+   ```markdown
+   # vendor/yield-hermes
+
+   - 출처: yield-hermes 저장소, 브랜치 yield/original-plus-tools
+   - 출처 커밋: <40자리 해시>
+   - 출처 트리 해시: <git -C <원본> rev-parse '<출처 커밋>^{tree}'의 출력>
+   - 들여온 날짜와 방법: <YYYY-MM-DD>, git archive 파일 복사(설명서 2.6절)
+   - 원본 Hermes 기준 커밋: 5894e750c3. yield_addons/ 밖은 이 커밋과 같습니다
+
+   ## 로컬 변경 (yield_addons/ 안만)
+
+   | 파일 | 단계 | 이유 | 커밋 |
+   | --- | --- | --- | --- |
+   ```
+
+5. 커밋하고 트리 해시를 비교합니다. `git add -f`는 템플릿 `.gitignore`가 `dist/`, `build/`, `*.log` 같은 이름을 무시해도 Hermes 소스를 빠짐없이 넣으려는 것입니다. 방금 푼 폴더에는 출처 커밋의 추적 파일만 있습니다.
+
+   ```sh
+   git add -f vendor/yield-hermes
+   git add vendor/VENDOR.md .gitignore
+   git commit -m "vendor: yield-hermes <출처 커밋 앞 10자리> 원본 그대로"
+   git rev-parse HEAD:vendor/yield-hermes           # 아래 줄과 같아야 합니다
+   git -C <원본> rev-parse '<출처 커밋>^{tree}'
+   rm vendor/.work/yield-hermes.tar
+   ```
+
+   두 해시가 다르면 멈추고 보고합니다. 흔한 원인은 템플릿 `.gitattributes`의 `filter=lfs`나 줄 끝 변환 규칙이 vendor 파일에 걸린 것입니다. `git ls-files vendor/yield-hermes | wc -l`과 `git -C <원본> ls-tree -r --name-only <출처 커밋> | wc -l`로 파일 수도 비교합니다.
+
+6. 이 뒤로 `vendor/yield-hermes` 안을 고치는 커밋(S5의 `oracle.py`, S6의 `config.yaml.template`)은 따로 만들고 메시지를 `vendor-local: `로 시작합니다. 고친 파일을 `VENDOR.md`의 로컬 변경 표에 적습니다.
+
+**갱신 절차.** 새 yield-hermes 커밋으로 바꿀 때 씁니다. 템플릿 루트에서 새 브랜치를 만들어 진행합니다.
+
+1. 새 커밋을 bundle로 받아 `<원본>`에 fetch합니다. 원본 Hermes 파일이 바뀌지 않았는지 봅니다. `git -C <원본> diff --stat 5894e750c3 <새 커밋> -- . ':(exclude)yield_addons'`가 비어 있어야 합니다. 원본 Hermes 자체를 올리는 갱신이면 이 비교 대신 새 기준 커밋을 `VENDOR.md`에 적습니다.
+2. 로컬 변경을 패치로 뽑습니다. `<출처 트리 해시>`는 지금 `VENDOR.md`의 값입니다.
+
+   ```sh
+   mkdir -p vendor/.work
+   git diff --binary <출처 트리 해시> HEAD:vendor/yield-hermes > vendor/.work/local.patch
+   git apply --stat vendor/.work/local.patch      # VENDOR.md 로컬 변경 표와 같은 파일만 나와야 합니다
+   ```
+
+3. 옛 폴더를 지우고 들여오기 절차 2번과 5번을 새 커밋으로 다시 합니다. 4번 대신 `VENDOR.md`의 출처 커밋, 출처 트리 해시, 날짜만 고치고 로컬 변경 표는 남깁니다. `rm -rf`는 빌드 산출물(`node_modules`, `.build/`)도 지웁니다. 회귀 테스트 전에 S3로 다시 만듭니다.
+
+   ```sh
+   git rm -r -q vendor/yield-hermes && rm -rf vendor/yield-hermes
+   ```
+
+4. 로컬 변경을 다시 적용하고 `vendor-local: ` 커밋을 만듭니다. 충돌하면 멈추고 묻습니다.
+
+   ```sh
+   git apply --3way --directory=vendor/yield-hermes vendor/.work/local.patch
+   ```
+
+5. 회귀 테스트를 합니다.
+   - S3를 다시 합니다. venv는 새 `--out` 폴더에 만듭니다(`uv.lock`이 바뀌었을 수 있음). 화면, TUI, 공용 런타임도 다시 만듭니다. 공용 런타임은 새 버전 폴더에 만듭니다.
+   - `HT yield_addons/tests -q`의 결과를 이전 기준선과 비교합니다.
+   - S6 확인 명령과 압축 시험(부록 G), S7 확인 명령을 실행합니다.
+   - S16의 `scripts/test_all.sh`와 5장 수용 테스트를 실행합니다(S16 이후일 때).
+6. 하나라도 실패하면 브랜치를 합치지 않습니다. 운영은 이전 커밋 그대로 둡니다.
+
+### 2.7 템플릿 도구에서 vendor 빼기와 의존성 분리
+
+`vendor/yield-hermes`는 Python 약 74만 줄(1.4절)이고 추적 파일 약 23,500개, 약 80MB입니다(2026-12-08 원본 저장소에서 `git ls-files`로 측정). 템플릿의 lint, format, type-check, test가 이 폴더를 훑으면 느려지고, Hermes 코드에 템플릿 규칙을 적용한 오류가 쏟아집니다. 템플릿 쪽 도구에서는 `vendor/`를 뺍니다. Hermes 쪽 검사는 Hermes 방식(`HT`)으로 따로 돌립니다.
+
+**제외 설정.** `TEMPLATE_MAP.md`의 "린트·형식", "테스트 방식" 행에 적은 도구마다 넣습니다. 템플릿이 쓰지 않는 도구는 건너뜁니다. 아래는 `pyproject.toml` 기준 예입니다.
+
+| 도구 | 설정 |
+| --- | --- |
+| ruff | `[tool.ruff]`에 `extend-exclude = ["vendor"]`와 `force-exclude = true`. pre-commit처럼 파일 이름을 직접 넘길 때도 빼려면 `force-exclude`가 필요합니다 |
+| black | `[tool.black]`에 `extend-exclude = '^/vendor/'` |
+| isort | `[tool.isort]`에 `extend_skip = ["vendor"]` |
+| flake8 | `.flake8`이나 `setup.cfg`의 `[flake8]`에 `extend-exclude = vendor` |
+| mypy | `[tool.mypy]`에 `exclude = ['^vendor/']`. 게이트웨이가 `shared_runtime`을 import하면 `[[tool.mypy.overrides]]`로 그 모듈에 `follow_imports = "skip"` |
+| pyright | `[tool.pyright]`에 `exclude = ["vendor", "**/node_modules", "**/__pycache__", "**/.*"]`. `exclude`는 기본값을 덮어쓰므로 기본값도 함께 적습니다 |
+| pytest | `[tool.pytest.ini_options]`에 `testpaths = ["tests"]`, `norecursedirs = ["vendor", ".*", "build", "dist", "node_modules", "venv", "*.egg"]`. `norecursedirs`도 기본값을 덮어씁니다 |
+| coverage | `[tool.coverage.run]`에 `omit = ["vendor/*"]` |
+| pre-commit | `.pre-commit-config.yaml` 맨 위에 `exclude: ^vendor/` |
+| 사내 정적 분석, 비밀값 스캐너 | 설정 위치와 `vendor/` 제외 여부를 사람에게 묻습니다(**미확정**). 비밀값 스캐너는 `vendor/`도 검사하는 편이 안전합니다 |
+
+확인 명령은 템플릿 루트에서 실행합니다. 다른 도구도 대상 파일 목록이나 오류 출력에 `vendor/`가 0건인지 봅니다.
+
+```sh
+ruff check . --show-files | grep -c '/vendor/'          # 0 (ruff를 쓸 때)
+TPY -m pytest --collect-only -q | grep -c '^vendor/'      # 0
+```
+
+**의존성 분리.** 템플릿 의존성(`pyproject.toml`, requirements 파일, 사내 lock)과 Hermes PM 환경(S3)을 섞지 않습니다. 이유는 다음과 같습니다.
+
+- Hermes 환경은 `uv.lock`으로 버전을 고정하고 PM(`pm.build_env`)으로만 만듭니다(0.3절, `pm/AGENTS.md`). 템플릿 lock에 Hermes 의존성을 넣으면 두 resolver가 같은 패키지의 버전을 두고 부딪힙니다. lock 밖에서 풀다 Pillow 버전 충돌로 실패한 기록이 있습니다(`yield_addons/PORTING.md` 4장).
+- Python 버전이 다를 수 있습니다. Hermes는 3.14 기준이고 템플릿은 템플릿이 정한 버전을 씁니다(7장 D-4).
+- A안의 게이트웨이는 Hermes를 import하지 않습니다. dashboard를 `hermes_python`으로 별도 프로세스로 띄웁니다. 게이트웨이가 Hermes에서 가져다 쓰는 것은 `shared_runtime.py` 정도이고, 이 파일은 표준 라이브러리만 import합니다.
+
+방법은 다음과 같습니다.
+
+- 템플릿 `pyproject.toml`에 Hermes를 의존성으로 넣지 않습니다. `vendor/yield-hermes`를 path 의존성이나 `pip install -e`로 설치하지 않습니다. uv workspace의 `members`나 Poetry의 `packages`가 `vendor/` 아래를 잡지 않게 합니다.
+- 게이트웨이로 옮긴 코드가 쓰는 패키지(예: `_prepare_home`의 PyYAML, WS 클라이언트)는 템플릿 의존성에 따로 적습니다.
+- Hermes 환경은 S3처럼 Hermes 루트에서 `pm.build_env`로 저장소 밖 `<HERMES_VENV>`에 만듭니다. Hermes 의존성은 `vendor/yield-hermes/uv.lock`과 `yield_addons/requirements-yield.txt`가 정합니다.
+
+### 2.8 이미 두 폴더로 S7까지 진행한 경우
+
+325dffe5d0 판으로 진행했으면 템플릿 폴더와 yield-hermes 폴더가 따로 있습니다. S8로 가기 전에 한 번 옮깁니다. 사람이 부록 F의 F-MOVE를 붙입니다. 이미 끝낸 S0~S7을 처음부터 다시 하지 않습니다. F-MOVE는 옮긴 뒤 필요한 확인만 다시 합니다. 순서는 다음과 같습니다.
+
+1. 옛 폴더에서 받은 커밋(출처 커밋)을 찾고, `yield_addons/` 밖 변경이 없는지 봅니다.
+2. 2.6절 방법으로 `vendor/yield-hermes`에 들여오고 트리 해시를 비교합니다.
+3. 옛 폴더에서 고친 `yield_addons` 파일(S5의 `oracle.py`, S6의 `config.yaml.template` 등)을 패치로 옮겨 `vendor-local: ` 커밋으로 남기고 `VENDOR.md`에 적습니다.
+4. venv를 확인합니다. venv에는 만든 경로가 박혀 있습니다. 옛 폴더 안에 있거나 옛 폴더를 가리키면 저장소 밖에 다시 만듭니다.
+5. 화면, TUI, 공용 런타임을 새 위치에서 다시 만들고 S3 완료 조건을 다시 실행합니다.
+6. 옛 폴더를 가리키는 `plugins/yield` 링크를 정리합니다. S6 임시 `HERMES_HOME`과 사번 폴더의 링크는 옛 폴더 절대 경로를 가리킵니다. 게이트웨이는 링크가 이미 있으면 다시 만들지 않습니다(`router.py:277-283`).
+7. S6 확인(부록 G의 새 압축 판정 포함)과 S7 확인을 새 위치에서 다시 실행합니다.
+8. 템플릿 도구에서 `vendor/`를 뺍니다(2.7절).
+9. 진행 기록(`DECISIONS.md`, `PROGRESS.md`, `MAPPING.md`, `TEMPLATE_MAP.md`)의 경로를 고칩니다.
+10. 옛 폴더는 사람이 확인할 때까지 지우지 않습니다. 되돌릴 때 씁니다.
+
+Windows에서 로컬 시험을 하면 아래를 지킵니다.
+
+- `git archive`는 `-o` 파일로 받고 `tar -xf`로 풉니다. PowerShell 5.1 파이프는 바이너리를 바꿉니다.
+- 경로가 `vendor\yield-hermes\`만큼 길어집니다. `node_modules` 아래 경로가 260자를 넘으면 풀기나 빌드가 실패합니다. `git config core.longpaths true`와 Windows 긴 경로 설정이 켜져 있는지 확인합니다(**미확정**, 사내 PC 정책).
+- 사번 폴더의 `plugins\yield`는 junction입니다(`router.py:279-281`). 링크만 지우려면 `cmd /c rmdir <링크>`를 씁니다. PowerShell 5.1의 `Remove-Item -Recurse`는 링크 대상 안의 파일까지 지울 수 있으므로 쓰지 않습니다.
+- Windows venv는 `pyvenv.cfg`와 `Scripts\*.exe`에 만든 경로가 들어 있습니다. 옮기지 말고 다시 만듭니다.
+- Windows에서는 샌드박스 `none`만 됩니다(`router.py:59`). 로컬 시험용입니다.
 
 ---
 
@@ -281,7 +513,7 @@ B안을 고르면 S9 이후의 계획을 이 문서대로 진행하지 말고, �
 | HTTP 클라이언트 | `httpx`, `aiohttp`, `requests` 중 무엇을 씁니까? | | |
 | 백그라운드 작업 | BackgroundTasks, 큐, 스케줄러 | | |
 | 테스트 방식 | `pytest`? `TestClient`? 픽스처 위치, 실행 명령 | | |
-| 린트·형식 | ruff, black, mypy 설정과 실행 명령 | | |
+| 린트·형식 | ruff, black, mypy 설정과 실행 명령. 특정 폴더(`vendor/`)를 빼는 설정이 어디에 있습니까? | | |
 | 의존성 관리 | `requirements.txt`, `pyproject.toml`, 사내 PyPI 미러 | | |
 | Python 버전 | 템플릿이 정한 버전 | | |
 | 배포 설정 | Dockerfile, compose, Helm, systemd 등. 기본 실행 명령과 포트 | | |
@@ -314,6 +546,7 @@ B안을 고르면 S9 이후의 계획을 이 문서대로 진행하지 말고, �
 | 엔진 설정 | `config.yaml.template` | 복사 + 사내 LLM 값 | YAML | | |
 | 테스트 | `yield_addons/tests/` | | 템플릿 테스트 방식 | | 플러그인 테스트는 그대로 돌림 |
 | 배포 | `PORTING.md` 7장 | | 템플릿 배포 방식 | | |
+| Hermes 엔진 코드 | yield-hermes 저장소 전체 | `vendor/yield-hermes/` | 파일 복사(2.6절), `vendor/VENDOR.md` | 아니오 | 2.5절 |
 
 ### 3.3 템플릿에 자리가 없을 때의 규칙
 
@@ -377,11 +610,15 @@ flowchart TD
 
 ### S0. 반입물 확인과 기준선
 
-**목표.** 받은 코드가 빠짐없이 왔는지 확인하고, 아무것도 바꾸기 전의 테스트 결과를 기록합니다.
+**목표.** 받은 코드가 빠짐없이 왔는지 확인하고, 템플릿 저장소 안 `vendor/yield-hermes`로 들여오고, 아무것도 바꾸기 전의 테스트 결과를 기록합니다.
 
-**입력.** 받은 `yield-hermes` 저장소 전체.
+**입력.** bundle에서 받은 `yield-hermes` 클론 전체(이하 `<원본>`), 사내 템플릿 저장소, 이 문서 2.5절과 2.6절.
+
+325dffe5d0 판으로 두 폴더에서 S0을 이미 끝냈으면 S0을 다시 하지 않습니다. 2.8절의 F-MOVE가 대신합니다.
 
 **할 일.**
+
+1~3번은 `<원본>`에서 하고, 4~5번은 템플릿 저장소에서 합니다.
 
 1. 아래 파일과 폴더가 있는지 확인합니다. 이 중 여러 개는 원본에서 git에 커밋되지 않은 상태였습니다. 묶을 때 빠졌을 수 있습니다.
    - `yield_addons/plugins/yield/dashboard/plugin_api.py`, `manifest.json`, `index.js`
@@ -395,17 +632,20 @@ flowchart TD
    - `SYLDAIX/` (사번 폴더)
    - `.omc/` 폴더
 3. 원본 Hermes 파일이 바뀌지 않았는지 확인합니다.
-4. 테스트 기준선을 기록합니다. 이 단계에서는 S3 전이라 Hermes 환경이 없을 수 있습니다. 환경이 없으면 4번은 S3 끝에서 합니다.
+4. 2.6절 "들여오기 절차"로 `<원본>`의 커밋을 템플릿 안 `vendor/yield-hermes`에 들여옵니다. 트리 해시가 다르면 멈춥니다.
+5. 테스트 기준선을 기록합니다. 이 단계에서는 S3 전이라 Hermes 환경이 없을 수 있습니다. 환경이 없으면 5번은 S3 끝에서 `vendor/yield-hermes`에서 합니다.
 
 **완료 조건.**
 
 - 1번 목록이 모두 있습니다.
 - 2번 목록이 없거나, 있으면 사람에게 알렸습니다.
+- `vendor/VENDOR.md`가 있고, `git rev-parse HEAD:vendor/yield-hermes`가 출처 커밋의 트리 해시와 같습니다.
 - 기준선 테스트 수가 `PROGRESS.md`에 있습니다.
 
 **확인 명령.**
 
 ```sh
+# 1~3은 <원본>에서 실행합니다
 # 1. 필수 파일
 for f in yield_addons/plugins/yield/dashboard/plugin_api.py yield_addons/plugins/yield/run_tool.py \
          yield_addons/shared_runtime.py yield_addons/prepare_runtime.py yield_addons/tests/test_plugin_api.py; do
@@ -417,7 +657,10 @@ find . -name '*.env' -o -name '.env' -o -name yield_results -o -name SYLDAIX -o 
 # 3. 원본 Hermes 변경 없음 (git이 있을 때). 원본 커밋은 5894e750c3
 git diff --stat 5894e750c3 -- . ':(exclude)yield_addons' | tail -1          # 비어 있어야 합니다
 git status --porcelain -- . ':(exclude)yield_addons' | grep -v '\.omc/'     # 비어 있어야 합니다(미추적 파일 포함)
-# 4. 기준선 (S3 뒤)
+# 4. 들여오기 확인 (템플릿 루트에서). 두 줄이 같아야 합니다
+git rev-parse HEAD:vendor/yield-hermes
+git -C <원본> rev-parse '<출처 커밋>^{tree}'
+# 5. 기준선 (S3 뒤, vendor/yield-hermes에서)
 HT yield_addons/tests -q
 ```
 
@@ -500,19 +743,21 @@ grep -n "승인" docs/porting/DECISIONS.md
 
 **할 일.**
 
+명령은 모두 Hermes 루트(`vendor/yield-hermes`)에서 실행합니다. venv는 저장소 밖 `<HERMES_VENV>`에 만듭니다(2.5절). 저장소 안에 만들면 템플릿 `.gitignore`에 넣어야 하고, 폴더를 옮기면 깨집니다.
+
 1. Python 버전을 확인합니다. 원본 Hermes는 Python 3.14를 기준으로 합니다(`PORTING.md:28-33`). 서버 점검은 3.11.14로도 했습니다. 회사가 허용하는 버전을 확인합니다(**미확정**, 7장 D-4). `pm.build_env`는 `--python`을 주지 않으면 PM이 고정한 Python을 씁니다. 정한 Python을 `--python <절대 경로>`로 넘깁니다(`pm/build_env.py:43`).
 2. 외부 인터넷이 막혀 있으면 아래를 모두 미리 들여와야 합니다(**미확정**, 7장 D-6). 하나라도 없으면 멈추고 묻습니다.
    - Python 패키지: 사내 PyPI 미러 또는 wheel 묶음. `pm.build_env`의 `--offline`, `--wheelhouse` 옵션은 우리가 시험하지 않았습니다(`PORTING.md:169`).
    - PM이 받는 도구(uv, node): `prepare_runtime.py`가 PM으로 node를 설치합니다(`prepare_runtime.py:63` 근처 `ensure("node")`).
    - npm 의존성: `npm ci`에 필요한 패키지. 서버에서 받을 수 없으면 같은 OS와 아키텍처의 빌드 기계에서 만든 `node_modules`와 결과물을 들여옵니다.
-3. PM으로 환경을 만듭니다. 명령은 `PORTING.md:158-165`와 같습니다. 임시 파일은 `/tmp`가 아니라 작업 폴더 안의 `build/`에 둡니다.
+3. PM으로 환경을 만듭니다. 명령은 `PORTING.md:164-171`과 같습니다. 임시 파일은 `/tmp`가 아니라 Hermes 루트의 `build/`에 둡니다. 이 폴더는 템플릿 `.gitignore`의 `/vendor/yield-hermes/build/`로 무시됩니다(2.6절).
 
    ```sh
    mkdir -p build
    python3 -m pm.build_env --python <정한 Python 절대 경로> --source . --export-requirements build/req_hermes.txt --extra web --extra messaging
    cat build/req_hermes.txt yield_addons/requirements-yield.txt > build/req_all.txt
-   python3 -m pm.build_env --python <정한 Python 절대 경로> --requirements build/req_all.txt --lock uv.lock --out <설치위치>/venv
-   <설치위치>/venv/bin/python --version     # 정한 버전인지 확인
+   python3 -m pm.build_env --python <정한 Python 절대 경로> --requirements build/req_all.txt --lock uv.lock --out <HERMES_VENV>
+   <HERMES_VENV>/bin/python --version     # 정한 버전인지 확인. 이 경로가 PY이고 게이트웨이 설정 hermes_python입니다
    ```
 
    `pm.build_env`의 정확한 옵션은 `python3 -m pm.build_env --help`로 먼저 확인합니다.
@@ -561,7 +806,7 @@ grep -n "승인" docs/porting/DECISIONS.md
 **할 일.**
 
 1. 부록 B의 표를 `MAPPING.md`에 붙이고, 각 이름이 사내에서 어디서 오는지(환경변수, 볼트, 마운트 파일) 적습니다.
-2. 게이트웨이 설정 필드를 템플릿 설정 클래스 방식으로 설계합니다. 이름은 부록 B의 "게이트웨이 설정" 행을 따릅니다. 값은 넣지 않습니다.
+2. 게이트웨이 설정 필드를 템플릿 설정 클래스 방식으로 설계합니다. 이름은 부록 B의 "게이트웨이 설정" 행을 따릅니다. 값은 넣지 않습니다. 경로 설정은 B.2의 기본값을 따릅니다. `hermes_repo`만 기본값(`vendor/yield-hermes`, 템플릿 루트 기준)이 있고, `hermes_python`과 `users_root`는 기본값 없이 반드시 지정합니다.
 3. 엔진 설정 틀(`config.yaml.template`)은 S6에서 사내 LLM 값을 넣을 때까지 그대로 둡니다. 다음 키는 반드시 유지합니다.
    - `plugins.enabled: [yield]`
    - `platform_toolsets.cli: [hermes-cli, yield]`
@@ -578,7 +823,7 @@ grep -n "승인" docs/porting/DECISIONS.md
 **확인 명령.**
 
 ```sh
-# 비밀값처럼 보이는 줄 찾기 (값을 출력하지 않고 파일 이름만)
+# 비밀값처럼 보이는 줄 찾기 (값을 출력하지 않고 파일 이름만). 템플릿 루트에서 실행하면 vendor/도 함께 봅니다
 grep -rlE "(PASSWORD|API_KEY|SECRET|TOKEN)\s*[:=]\s*['\"]?[A-Za-z0-9]" --include=*.py --include=*.yaml --include=*.env . | grep -v node_modules
 PY - <<'EOF'
 import os
@@ -881,7 +1126,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" -X POST -H "Orig
 curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" http://127.0.0.1:<포트>/api/pty        # 403
 ```
 
-**하지 말 것.** 쿠키 값을 로그에 쓰지 않습니다. 사번을 로그에 쓸지 여부는 사내 정책을 따릅니다(**미확정**, 7장 D-11). 형식 검사 정규식을 바꾸지 않습니다.
+**하지 말 것.** 쿠키 값을 로그에 쓰지 않습니다. 사번을 로그에 쓸지 여부는 사내 정책을 따릅니다(**미확정**, 7장 D-11). 형식 검사 정규식을 바꾸지 않습니다. 게이트웨이 코드를 `vendor/yield-hermes` 안에 쓰지 않습니다. `MAPPING.md`에 적은 템플릿 쪽 자리에 씁니다.
 
 **프롬프트.** F-S9.
 
@@ -896,10 +1141,12 @@ curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" http://127.0.0.1
 **할 일.**
 
 1. `Backend`, `Router`(`router.py:225-354`)를 템플릿의 서비스 모듈로 옮깁니다. 이름은 템플릿 관례를 따라도 되지만 동작은 그대로 둡니다.
-2. 경로 상수를 설정으로 바꿉니다. 지금은 게이트웨이가 Hermes 저장소 안에 있다고 가정합니다.
-   - `REPO`(`router.py:55`)는 Hermes 저장소 루트입니다. dashboard의 작업 폴더(`cwd`)이고 샌드박스 읽기 목록입니다. 설정 `hermes_repo`로 받습니다.
+2. 경로 상수를 설정으로 바꿉니다. 지금 `router.py`는 자기 파일 위치로 Hermes 루트를 정합니다. 템플릿 앱은 그 자리에 있지 않으므로 설정으로 받습니다. 이름과 기본값은 부록 B.2입니다.
+   - `REPO`(`router.py:55`)는 Hermes 루트입니다. dashboard의 작업 폴더(`cwd`, `:302`)이고 샌드박스 읽기 목록(`:173`)입니다. 설정 `hermes_repo`로 받습니다. 기본값은 템플릿 루트 기준 상대 경로 `vendor/yield-hermes`입니다. 앱 시작 때 템플릿 루트(설정 모듈 파일 위치에서 구함)를 기준으로 절대 경로로 바꿉니다. 현재 작업 폴더 기준으로 풀지 않습니다. `<hermes_repo>/yield_addons/config.yaml.template`이 없으면 시작을 거부합니다.
    - `ADDONS`(`:53`)는 `<hermes_repo>/yield_addons`입니다. `config.yaml.template`과 플러그인 링크 대상이 여기 있습니다.
-   - `python`(`:244`, 기본 `sys.executable`)은 dashboard를 띄울 Python입니다. 게이트웨이 Python과 Hermes Python이 다르면 설정 `hermes_python`으로 받습니다(S3의 `PY`). 샌드박스 읽기 목록의 `sys.prefix`, `sys.base_prefix`(`:174`)도 이 Python의 값으로 바꿔야 합니다. 그 Python으로 `-c "import sys; print(sys.prefix, sys.base_prefix)"`를 실행해 얻습니다.
+   - `python`(`Router.python`, `:243`, 기본 `sys.executable`)은 dashboard를 띄울 Python입니다. 설정 `hermes_python`으로 받습니다. 기본값 없이 반드시 지정합니다. 값은 S3의 `PY`(`<HERMES_VENV>` 안의 Python)입니다. 샌드박스 읽기 목록의 `sys.prefix`, `sys.base_prefix`(`:173`)도 이 Python의 값으로 바꿔야 합니다. 그 Python으로 `-c "import sys; print(sys.prefix, sys.base_prefix)"`를 실행해 얻습니다.
+   - `users_root`(`:526`, `default_users_root` `:200-203`)는 설정 `users_root`로 받습니다. 기본값 없이 반드시 지정합니다. 기본값 계산을 그대로 쓰면 `vendor/SYLDAIX`가 되어 사번 데이터가 저장소 안에 생깁니다(2.5절).
+   - 공용 런타임의 `--tools-dir`, `--node`, `--tui-dir`(`shared_runtime.py:87-93`)은 설정 `tools_dir`, `node`, `tui_dir`로 받습니다. 값을 주지 않으면 `shared_runtime.py`가 자기 파일 위치로 정한 Hermes 루트(`shared_runtime.py:26`) 아래 `.build/yield-tools`와 `ui-tui`를 씁니다. 개발에서는 이 기본값이 Hermes `.gitignore`로 무시되는 자리입니다. 운영 값은 S17에서 정합니다.
 3. `_prepare_home`(`:251-284`)을 그대로 옮깁니다. 이 함수는 다음을 합니다.
    - `<users_root>/<사번>/.hermes/plugins`, `tmp` 폴더를 만듭니다.
    - `config.yaml`이 없으면 템플릿을 복사하고 `terminal.cwd`에 사번 폴더를 넣습니다.
@@ -910,7 +1157,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" http://127.0.0.1
 5. 기동 잠금을 지킵니다. 모든 기동이 하나의 `asyncio.Lock`을 씁니다(`:247-248`). 두 사번이 동시에 시작해도 같은 포트를 받지 않게 하려는 것입니다.
 6. 기동 대기를 지킵니다. `/api/health`가 200이 될 때까지 최대 240번 시도하고 시도 사이에 0.5초 쉽니다. 각 요청 시간이 더해지므로 전체가 정확히 120초는 아닙니다. 프로세스가 죽으면 502, 시도가 다 끝나면 프로세스를 끄고 504입니다(`:330-343`). 전체 시간 상한을 정확히 두고 싶으면 동작 변경이므로 묻습니다.
 7. 앱 종료 때 모든 dashboard에 SIGTERM을 보내고 15초 기다린 뒤 남으면 kill합니다(`:345-354`). 템플릿의 `lifespan` 종료 처리에 넣습니다.
-8. 앱 시작 때 공용 런타임을 확인합니다(`shared_runtime.require`, `router.py:516`). 빠진 것이 있으면 시작을 거부합니다. `shared_runtime.py`는 Hermes 저장소의 `yield_addons/`에 있으므로 템플릿 앱에서 import하려면 그 폴더를 import 경로에 넣어야 합니다. 또 `--node`를 주지 않으면 node 위치를 PM에 물으려고 현재 Python(`sys.executable`)으로 `from pm import installed_package`를 실행합니다(`shared_runtime.py:29-40`). 게이트웨이 Python에 Hermes `pm` 패키지가 없으면 실패합니다. 둘 중 하나를 고릅니다. 검증한 node 절대 경로를 설정(`YIELD_NODE`에 해당)으로 넘기거나, 확인을 `hermes_python`으로 실행합니다(`hermes_python yield_addons/shared_runtime.py ...`).
+8. 앱 시작 때 공용 런타임을 확인합니다(`shared_runtime.require`, `router.py:516`). 빠진 것이 있으면 시작을 거부합니다. `shared_runtime.py`는 `<hermes_repo>/yield_addons/`(기본 `vendor/yield-hermes/yield_addons/`)에 있으므로 템플릿 앱에서 import하려면 그 폴더를 import 경로에 넣거나 파일 경로로 불러와야 합니다. 또 `--node`를 주지 않으면 node 위치를 PM에 물으려고 현재 Python(`sys.executable`)으로 `from pm import installed_package`를 실행합니다(`shared_runtime.py:29-40`). 게이트웨이 Python에 Hermes `pm` 패키지가 없으면 실패합니다. 둘 중 하나를 고릅니다. 검증한 node 절대 경로를 설정(`YIELD_NODE`에 해당)으로 넘기거나, 확인을 `hermes_python`으로 실행합니다(`hermes_python yield_addons/shared_runtime.py ...`).
 9. 포트 범위(`--backend-ports`, 기본 9142-9149)가 동시 사용자 수의 상한입니다. 쉬는 dashboard를 끄는 기능은 없습니다(`PORTING.md:548`). 운영 동시 사용자 수를 사람에게 묻습니다(**미확정**, 7장 D-9).
 10. 이 단계에서는 샌드박스를 `none`으로 둡니다. S11에서 켭니다.
 
@@ -1166,9 +1413,18 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:<포트>/<템플릿상
 1. 테스트를 두 묶음으로 나눕니다.
    - 플러그인 테스트: `yield_addons/tests/`의 `test_yield_plugin.py`, `test_plugin_api.py`, `test_run_tool.py`, `test_interrupt_cancel.py`, `test_map_selection_scope.py`, `test_map_selection_round2.py`, `test_wafer_map_test_filter.py`. A안에서는 옮기지 않고 `HT`(`scripts/run_tests.sh`)로 그대로 돌립니다.
    - 게이트웨이 테스트: `test_router.py`, `test_router_alias.py`, `test_router_upstream_reset.py`, `test_shared_runtime.py`, `test_auto_learning_off.py`를 옮긴 것. 템플릿 방식으로 돌립니다.
+   - 범위: 템플릿 테스트 명령은 `vendor/`를 모으지 않습니다(2.7절). Hermes 쪽은 `vendor/yield-hermes`에서 `HT yield_addons/tests`만 돌립니다. Hermes 전체 테스트는 템플릿 테스트에 넣지 않습니다.
 2. 옮긴 게이트웨이 테스트마다 원본 테스트 이름을 주석이나 docstring에 적어 대응을 남깁니다. 부록 C.3에 대응표 초안이 있습니다.
 3. 원본 게이트웨이 테스트 중 옮기지 않은 것이 있으면 이유를 `MAPPING.md`에 적습니다. 예: UI 서빙 테스트(`test_router.py:39-131` 일부)는 S12 5번 결정에 따릅니다.
-4. 두 묶음을 한 번에 돌리는 스크립트(예: `scripts/test_all.sh`)를 만듭니다.
+4. 두 묶음을 한 번에 돌리는 스크립트(예: `scripts/test_all.sh`)를 템플릿 루트에 만듭니다. `TPY`와 `PY`는 환경변수로 받습니다.
+
+   ```sh
+   #!/usr/bin/env bash
+   set -euo pipefail
+   ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+   (cd "$ROOT" && "$TPY" -m pytest -q)
+   (cd "$ROOT/vendor/yield-hermes" && HERMES_PYTHON="$PY" scripts/run_tests.sh yield_addons/tests -q)
+   ```
 5. 5장의 R-1~R-9를 기대값과 비교해 하나라도 다르면 0이 아닌 코드로 끝나는 `scripts/acceptance.sh`를 만듭니다. `check_multiuser.py`의 출력 첫 줄(`HTTP 401`, `WS REFUSED status=403`, `WS ACCEPTED`)을 비교합니다.
 6. 비밀값이나 실제 Oracle 없이 돌아야 합니다(플러그인 테스트와 게이트웨이 단위 테스트에 한함). 플러그인 테스트는 Oracle을 sqlite로 바꿔 돕니다(`README.md:207-208`, `tests/conftest.py`).
 
@@ -1180,8 +1436,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:<포트>/<템플릿상
 **확인 명령.**
 
 ```sh
-scripts/test_all.sh
-HT yield_addons/tests -q -rs
+scripts/test_all.sh                                   # 템플릿 루트에서
+TPY -m pytest --collect-only -q | grep -c '^vendor/'    # 0
+HT yield_addons/tests -q -rs                          # vendor/yield-hermes에서
 ```
 
 **하지 말 것.** 실패하는 테스트를 지우거나 `skip`으로 바꾸지 않습니다. 기대값을 지금 출력에 맞춰 고치지 않습니다. 테스트가 `~/.hermes`나 실제 사번 폴더에 쓰지 않게 합니다(임시 폴더 사용).
@@ -1198,11 +1455,11 @@ HT yield_addons/tests -q -rs
 
 **할 일.**
 
-1. 배포 단위를 정합니다. A안에서는 한 배포 단위 안에 다음이 들어갑니다.
-   - 템플릿 앱(게이트웨이) 코드와 환경.
-   - Hermes 저장소(`yield_addons/` 포함)와 S3의 PM 환경.
-   - 공용 런타임(`prepare_runtime.py` 결과). 운영에서는 준비할 때마다 버전별 새 폴더에 만들고 그 뒤로 고치지 않습니다(`PORTING.md:311-315`).
-   - 원본 화면 결과물(`hermes_cli/web_dist/`)과 TUI 결과물.
+1. 배포 단위는 템플릿 저장소의 커밋 하나와 그 커밋에서 만든 빌드 산출물입니다.
+   - 소스: 템플릿 앱(게이트웨이) 코드와 `vendor/yield-hermes`(`VENDOR.md`의 출처 커밋과 `vendor-local:` 커밋). 이미지나 패키지를 만들 때 `vendor/yield-hermes`를 넣습니다. `.dockerignore`가 `vendor/`를 빼지 않는지 확인합니다. `vendor/yield-hermes`의 `node_modules`, `ui-tui/node_modules`, `.build`, `build`는 빼고 빌드 안에서 다시 만듭니다.
+   - 배포 때 빌드하는 것(저장소에 넣지 않음): 템플릿 환경, Hermes PM 환경(`<HERMES_VENV>`, S3 3번), 원본 화면 결과물(`hermes_cli/web_dist/`)과 TUI 결과물(S3 4번), 공용 런타임(S3 6번). 실행할 OS와 아키텍처에서 빌드합니다.
+   - venv에는 만든 경로가 박힙니다. 빌드한 경로 그대로 실행 환경에 둡니다. 이미지를 여러 단계로 만들면 같은 경로로 복사합니다.
+   - 공용 런타임은 준비할 때마다 버전별 새 폴더에 만들고 그 뒤로 고치지 않습니다(`PORTING.md:311-315`).
 2. 영속 데이터 위치를 정합니다. `users_root`(사번 폴더, 세션 `state.db`, 결과 파일)는 재배포해도 남아야 합니다. 볼륨이나 고정 디렉터리에 둡니다(**미확정**, 7장 D-10).
 3. 실행 명령은 템플릿 방식으로 합니다. 게이트웨이는 기본적으로 `127.0.0.1`에서 받고 사내 프록시 뒤에 둡니다. 쿠키에 서명이 없어서, 게이트웨이 포트에 닿는 사람은 아무 사번이나 쓸 수 있습니다(`PORTING.md:396-399`). 프록시 말고는 게이트웨이 포트에 닿지 못하게 네트워크를 막습니다.
    프록시 뒤에 두는 것만으로는 부족합니다. 브라우저 사용자가 `lastuser` 쿠키를 직접 바꿔 보내면 게이트웨이는 그 값을 믿습니다. 프록시가 인증된 사용자로 `lastuser`를 항상 덮어쓰는지, 또는 다른 방법으로 검증하는지 사람에게 확인합니다(7장 D-15). 확인한 뒤 프록시를 거쳐 다른 사번 쿠키를 보내는 위조 시험을 하고, 자기 사번으로 처리되거나 거절되는지 기록합니다.
@@ -1211,7 +1468,7 @@ HT yield_addons/tests -q -rs
    - uvicorn `--workers`는 1입니다. 2 이상이면 같은 사번의 dashboard가 둘 뜹니다.
    - 쿠버네티스 replica도 1입니다. 배포 교체는 "옛 인스턴스를 끄고 dashboard가 모두 끝난 것을 확인한 뒤 새 인스턴스를 켠다" 순서입니다. 롤링 업데이트로 두 인스턴스가 같은 `users_root`를 동시에 쓰면 안 됩니다.
    - 게이트웨이가 비정상 종료하면 dashboard 자식이 남을 수 있습니다. 새로 켜기 전에 `pgrep -f "hermes_cli.main dashboard"`로 남은 프로세스를 찾아 정리하는 절차를 운영 문서에 넣습니다.
-6. 원본 Hermes를 업데이트할 때마다 `prepare_runtime.py`를 다시 돌립니다(`PORTING.md:305-306`).
+6. 원본 Hermes를 업데이트할 때는 2.6절 갱신 절차를 따릅니다. 그 안에서 `prepare_runtime.py`를 다시 돌립니다(`PORTING.md:305-306`).
 
 **완료 조건.**
 
@@ -1435,12 +1692,12 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | `--backend-ports` | `9142-9149` | 사번 dashboard 포트 범위. 동시 사용자 상한 | `router.py:508` |
 | `--allowed-origin` (여러 번) | 없음 | 같은 origin 외 허용 Origin | `router.py:509` |
 | `--sandbox` / `YIELD_SANDBOX` | `auto` | `auto`, `seatbelt`, `bwrap`, `none` | `router.py:511` |
-| `YIELD_USERS_ROOT` | `<저장소 상위>/SYLDAIX` | 사번 폴더 루트 | `router.py:200-203` |
-| `--tools-dir` / `YIELD_TOOLS_DIR` | `<저장소>/.build/yield-tools` | 공용 PM 도구 저장소 | `shared_runtime.py:87` |
-| `--node` / `YIELD_NODE` | 저장소에 PM이 설치한 node | TUI용 node | `shared_runtime.py:87` |
-| `--tui-dir` / `YIELD_TUI_DIR` | `<저장소>/ui-tui` | 미리 빌드한 TUI | `shared_runtime.py:87` |
-| (새로) `hermes_repo` | 없음 | Hermes 저장소 루트. 지금은 `router.py:55` `REPO` 고정 | S10 |
-| (새로) `hermes_python` | 없음 | dashboard를 띄울 Python. 지금은 `sys.executable` | S10 |
+| `YIELD_USERS_ROOT` → `users_root` | 없음. 반드시 지정 | 사번 폴더 루트. 저장소 밖 영속 위치. 지정하지 않으면 지금 코드는 `<Hermes 루트 상위>/SYLDAIX`, 곧 `vendor/SYLDAIX`를 고르므로 쓰지 않습니다(2.5절) | `router.py:200-203`, `:526` |
+| `--tools-dir` / `YIELD_TOOLS_DIR` → `tools_dir` | `<hermes_repo>/.build/yield-tools` | 공용 PM 도구 저장소. 운영은 저장소 밖 버전별 폴더 | `shared_runtime.py:87-89` |
+| `--node` / `YIELD_NODE` → `node` | `tools_dir`에 PM이 설치한 node | TUI용 node | `shared_runtime.py:90-91` |
+| `--tui-dir` / `YIELD_TUI_DIR` → `tui_dir` | `<hermes_repo>/ui-tui` | 미리 빌드한 TUI | `shared_runtime.py:92-93` |
+| (새로) `hermes_repo` | `vendor/yield-hermes` (템플릿 루트 기준 상대 경로. 시작 때 절대 경로로 바꿈) | Hermes 루트. 지금은 `router.py:55` `REPO`, `:53` `ADDONS`가 파일 위치로 고정 | S10 |
+| (새로) `hermes_python` | 없음. 반드시 지정 | dashboard를 띄울 Python. `<HERMES_VENV>/bin/python`(Windows는 `Scripts\python.exe`). 지금은 `Router.python`(`router.py:243`) 기본 `sys.executable` | S3, S10 |
 | (새로) 쿠키 이름 | `lastuser` | 지금은 `router.py:56` 상수 | S9, D-2 |
 
 ### B.3 게이트웨이가 dashboard마다 정하는 것 (사람이 지정하지 않음)
@@ -1478,9 +1735,9 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 | 원본 | 사내 위치(제안) | 바꾸는 것 |
 | --- | --- | --- |
-| 저장소 전체(원본 Hermes) | `third_party/hermes/` 또는 별도 경로 (사람이 정함) | 없음 |
-| `yield_addons/plugins/yield/` 전체 | Hermes 저장소 안 그대로 | S5에서 `oracle.py` `_get_pool`만 필요할 때 |
-| `yield_addons/config.yaml.template` | Hermes 저장소 안 그대로 | S6에서 `model`, `providers`, `auxiliary` |
+| 저장소 전체(원본 Hermes) | `vendor/yield-hermes/` (2.5절. 다른 이름이면 `DECISIONS.md`에 적음) | 없음. 들여오기와 갱신은 2.6절 |
+| `yield_addons/plugins/yield/` 전체 | Hermes 저장소 안 그대로 | S5에서 `oracle.py` `_get_pool`만 필요할 때. 고치면 `VENDOR.md` 로컬 변경 표에 적음 |
+| `yield_addons/config.yaml.template` | Hermes 저장소 안 그대로 | S6에서 `model`, `providers`, `auxiliary`. `VENDOR.md` 로컬 변경 표에 적음 |
 | `yield_addons/requirements-yield.txt` | 그대로 | 사내 미러에 없는 버전이면 묻기 |
 | `yield_addons/shared_runtime.py`, `prepare_runtime.py` | 그대로 | 없음. 게이트웨이가 `shared_runtime`을 import |
 | `yield_addons/check_discovery.py`, `check_multiuser.py` | 그대로 | 없음 |
@@ -1596,7 +1853,8 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 - **기본: 하나씩 진행.** F-1을 처음 한 번 붙이고, 그다음 단계마다 F-S0~F-S17을 하나씩 붙입니다. 새 세션에서 이어 갈 때는 F-1 대신 F-0을 붙입니다.
 - **추천 진행법.** S0~S6은 하나씩 진행합니다. 템플릿 분석, 대응표 승인, 환경, 설정, Oracle, 사내 LLM 연결이 가장 틀리기 쉽고 나머지의 바탕이 되기 때문입니다. S6까지 PROGRESS.md의 확인 결과가 빠짐없고 추측한 값이 없으면 S7부터는 "F-AUTO 이어서"로 넘겨도 됩니다.
 - **F-AUTO 도중** 확인 명령을 건너뛰거나 추측한 값이 보이면 F-0으로 이어받아 다시 하나씩 진행합니다.
-- 순서: F-1, F-S0~F-S17, F-0, 그다음 선택 사항인 F-AUTO와 "F-AUTO 이어서".
+- **두 폴더로 진행했으면** S8 전에 F-MOVE를 한 번 붙입니다(2.8절). 필수입니다.
+- 순서: F-1, F-S0~F-S17, F-0, 그다음 선택 사항인 F-AUTO와 "F-AUTO 이어서", 마지막에 F-MOVE.
 
 ### F-1. 시작 프롬프트
 
@@ -1607,8 +1865,9 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 특히 0장(원칙, 금지 사항, 미확정 처리, 진행 기록), 2장(방향 결정), 3장(템플릿 분석과 대응표)을 정확히 따르십시오.
 
 작업 위치:
-- Yield/Hermes 저장소: <Hermes 저장소 경로>
-- 사내 FastAPI 템플릿: <템플릿 경로>
+- 사내 FastAPI 템플릿 저장소(작업 위치, 한 프로젝트): <템플릿 경로>
+- Hermes 엔진: <템플릿 경로>/vendor/yield-hermes (설명서 2.5절. S0에서 들여옴)
+- 들여올 원본(bundle에서 받은 yield-hermes 클론, S0에서만 씀): <원본 경로>
 - 진행 기록 폴더: <템플릿 경로>/docs/porting/
 
 규칙:
@@ -1616,7 +1875,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 2. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/PROGRESS.md 에 부록 E 양식으로 기록합니다.
 3. 모르는 값은 추측하지 않습니다. docs/porting/QUESTIONS.md 에 질문을 쓰고 멈춥니다.
 4. 비밀값(비밀번호, API 키, 토큰, 쿠키 값)과 실제 사번은 출력하지도, 파일에 쓰지도 않습니다.
-5. 원본 Hermes 파일(yield_addons/ 밖)은 고치지 않습니다.
+5. 원본 Hermes 파일(vendor/yield-hermes 안에서 yield_addons/ 밖)은 고치지 않습니다. yield_addons/ 안을 고치면 vendor/VENDOR.md 의 로컬 변경 표에 적습니다.
 6. 테스트를 지우거나 skip으로 바꾸거나 기대값을 출력에 맞춰 고치지 않습니다.
 
 지금은 설명서를 읽고, docs/porting/ 폴더와 다섯 파일(PROGRESS.md, TEMPLATE_MAP.md, MAPPING.md, QUESTIONS.md, DECISIONS.md)을 빈 양식으로 만든 뒤,
@@ -1627,7 +1886,9 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 ```text
 설명서 4장 S0 "반입물 확인과 기준선"을 하십시오.
-- 할 일 1~3을 하고, Hermes 환경이 아직 없으면 4번(테스트 기준선)은 S3 끝으로 미룹니다.
+- 할 일 1~3은 받은 원본 클론에서 하십시오.
+- 할 일 4로 설명서 2.6절 "들여오기 절차"대로 템플릿 안 vendor/yield-hermes 에 들여오십시오. 트리 해시 두 줄이 다르면 멈추고 보고하십시오.
+- Hermes 환경이 아직 없으면 5번(테스트 기준선)은 S3 끝으로 미룹니다.
 - .env 같은 비밀 파일은 이름만 확인하고 열지 마십시오.
 - 빠진 파일이 있으면 만들어 채우지 말고 QUESTIONS.md에 적고 멈추십시오.
 - 완료 조건을 하나씩 확인해 PROGRESS.md에 기록하고 보고하십시오.
@@ -1659,7 +1920,8 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 ```text
 설명서 4장 S3 "Hermes 엔진 설치"를 하십시오. (A안 기준)
-- pip install -e 를 쓰지 말고 설명서의 pm.build_env 명령을 쓰십시오. 임시 파일은 /tmp가 아니라 작업 폴더 안 build/ 에 두십시오.
+- 명령은 vendor/yield-hermes 에서 실행하고, venv는 저장소 밖 <HERMES_VENV> 에 만드십시오.
+- pip install -e 를 쓰지 말고 설명서의 pm.build_env 명령을 쓰십시오. 임시 파일은 /tmp가 아니라 vendor/yield-hermes/build/ 에 두십시오.
 - 사내 PyPI 미러, Python 버전, Node 사용 가능 여부를 모르면 QUESTIONS.md에 적고 멈추십시오.
 - prepare_runtime.py와 shared_runtime.py를 차례로 실행하십시오.
 - pm.build_env에는 정한 Python을 --python 절대 경로로 넘기십시오. 오프라인이면 Python 패키지, PM 도구(uv, node), npm 의존성을 모두 들여왔는지 먼저 확인하십시오.
@@ -1752,7 +2014,8 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 ```text
 설명서 4장 S10 "사번별 dashboard 관리"를 하십시오.
 - router.py:200-354(Backend, Router, _prepare_home, _environment, backend, _wait_ready, stop_all)를 템플릿 서비스 모듈로 옮기고 동작은 바꾸지 마십시오.
-- REPO, ADDONS, python 경로를 설정(hermes_repo, hermes_python)으로 바꾸고, 샌드박스 읽기 목록의 sys.prefix/sys.base_prefix를 hermes_python의 값으로 바꾸십시오.
+- REPO, ADDONS, python, users_root, 공용 런타임 경로를 설명서 부록 B.2의 설정(hermes_repo 기본값 vendor/yield-hermes, hermes_python, users_root, tools_dir, node, tui_dir)으로 바꾸십시오. hermes_python과 users_root는 기본값 없이 반드시 지정하게 하십시오.
+- 샌드박스 읽기 목록의 sys.prefix/sys.base_prefix를 hermes_python의 값으로 바꾸십시오.
 - 기동 잠금(asyncio.Lock 하나), 120초 대기, 502/504, 종료 시 SIGTERM 후 15초 뒤 kill을 지키십시오. 종료 처리는 템플릿 lifespan에 넣으십시오.
 - 앱 시작 때 shared_runtime.require로 공용 런타임을 확인하십시오.
 - 이 단계에서는 샌드박스를 none으로 두십시오.
@@ -1824,7 +2087,8 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 ```text
 설명서 4장 S16 "테스트 이식 정리"를 하십시오.
-- 플러그인 테스트 7개는 옮기지 말고 Hermes Python으로 그대로 돌리십시오.
+- 플러그인 테스트 7개는 옮기지 말고 vendor/yield-hermes 에서 Hermes Python으로 그대로 돌리십시오.
+- 템플릿 테스트, lint, type-check가 vendor/ 를 훑지 않는지 설명서 2.7절 확인 명령으로 확인하십시오.
 - 게이트웨이 테스트마다 원본 테스트 이름을 docstring에 적으십시오(부록 C.3).
 - 옮기지 않은 원본 테스트와 이유를 MAPPING.md에 적으십시오.
 - 두 묶음을 한 번에 돌리는 scripts/test_all.sh를 만들고 실행하십시오.
@@ -1836,7 +2100,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 ```text
 설명서 4장 S17 "배포"를 하십시오.
 - D-5, D-10, D-15 답이 없으면 시작하지 말고 보고하십시오.
-- 템플릿 배포 방식에 게이트웨이, Hermes 저장소와 PM 환경, 버전별 공용 런타임 폴더, 화면 결과물을 넣으십시오.
+- 배포 단위는 템플릿 저장소 하나와 빌드 산출물입니다. 이미지나 패키지에 vendor/yield-hermes 를 넣고, PM 환경, 버전별 공용 런타임 폴더, 화면 결과물은 배포 때 빌드하십시오(설명서 S17 할 일 1).
 - users_root는 재배포해도 남는 위치에 두십시오.
 - 게이트웨이는 워커 하나, 인스턴스 하나, 127.0.0.1(또는 프록시만 닿는 주소)에서 받게 하십시오. 샌드박스 none으로 배포하지 마십시오.
 - 프록시를 거친 쿠키 위조 시험을 하고 결과를 기록하십시오.
@@ -1850,9 +2114,10 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 ```text
 당신은 Yield 수율 분석 에이전트의 백엔드를 사내 FastAPI 템플릿 구조로 옮기는 작업을 이어받습니다.
 
-1. 설명서 <설명서 경로>/INTERNAL_BACKEND_PORTING_GUIDE.md 의 0장과 3장을 다시 읽으십시오.
+1. 설명서 <설명서 경로>/INTERNAL_BACKEND_PORTING_GUIDE.md 의 맨 앞 "바뀐 점" 절, 0장, 2.5절, 3장을 다시 읽으십시오.
 2. <템플릿 경로>/docs/porting/ 의 PROGRESS.md, MAPPING.md, DECISIONS.md, QUESTIONS.md 를 읽으십시오.
-3. 마지막으로 끝난 단계와 남은 질문을 세 줄로 보고하고 멈추십시오.
+3. Hermes 엔진은 <템플릿 경로>/vendor/yield-hermes 에 있어야 합니다. 없고 따로 된 yield-hermes 폴더로 진행 중이면 "F-MOVE가 먼저 필요합니다"라고 보고하고 멈추십시오.
+4. 마지막으로 끝난 단계와 남은 질문을 세 줄로 보고하고 멈추십시오.
 
 F-1의 규칙 1~6은 그대로 지킵니다.
 ```
@@ -1869,8 +2134,9 @@ F-AUTO의 마지막 문단에는 빈 양식을 만드는 지시가 있으므로,
 특히 0장(원칙, 금지 사항, 미확정 처리, 진행 기록), 2장(방향 결정), 3장(템플릿 분석과 대응표)을 정확히 따르십시오.
 
 작업 위치:
-- Yield/Hermes 저장소: <Hermes 저장소 경로>
-- 사내 FastAPI 템플릿: <템플릿 경로>
+- 사내 FastAPI 템플릿 저장소(작업 위치, 한 프로젝트): <템플릿 경로>
+- Hermes 엔진: <템플릿 경로>/vendor/yield-hermes (설명서 2.5절. S0에서 들여옴)
+- 들여올 원본(bundle에서 받은 yield-hermes 클론, S0에서만 씀): <원본 경로>
 - 진행 기록 폴더: <템플릿 경로>/docs/porting/
 
 규칙:
@@ -1878,7 +2144,7 @@ F-AUTO의 마지막 문단에는 빈 양식을 만드는 지시가 있으므로,
 2. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/PROGRESS.md 에 부록 E 양식으로 기록합니다.
 3. 모르는 값은 추측하지 않습니다. docs/porting/QUESTIONS.md 에 질문을 쓰고 멈춥니다.
 4. 비밀값(비밀번호, API 키, 토큰, 쿠키 값)과 실제 사번은 출력하지도, 파일에 쓰지도 않습니다.
-5. 원본 Hermes 파일(yield_addons/ 밖)은 고치지 않습니다.
+5. 원본 Hermes 파일(vendor/yield-hermes 안에서 yield_addons/ 밖)은 고치지 않습니다. yield_addons/ 안을 고치면 vendor/VENDOR.md 의 로컬 변경 표에 적습니다.
 6. 테스트를 지우거나 skip으로 바꾸거나 기대값을 출력에 맞춰 고치지 않습니다.
 7. S6의 압축 확인은 Hermes가 스스로 압축하게 두고 로그로만 판정합니다. 모델에게 직접 요약을 시키거나 요약 형식으로 판정하지 않습니다(S6 3번의 4).
 
@@ -1888,6 +2154,7 @@ F-AUTO의 마지막 문단에는 빈 양식을 만드는 지시가 있으므로,
 (3) 확인 명령이나 테스트가 실패했고 설명서 6장으로 해결하지 못했을 때
 (4) S6에 필요한 사내 LLM 정보가 없을 때
 (5) 배포처럼 되돌리기 어려운 작업 직전
+(6) Hermes 엔진이 <템플릿 경로>/vendor/yield-hermes 가 아니라 따로 된 폴더에 있을 때. F-MOVE가 먼저 필요합니다
 
 단계를 마칠 때마다 PROGRESS.md 에 기록하고, 한 줄로만 보고한 뒤 다음 단계로 갑니다.
 F-S<번호>가 "끝나면 … 보고하고 멈추십시오"라고 하면 이 한 줄 보고로 대신하고 다음 단계로 갑니다. 단, S2의 승인 대기와 모르는 값·실패 때 멈추라는 지시는 그대로 따릅니다.
@@ -1904,6 +2171,66 @@ S0~S6을 하나씩 마친 뒤 S7부터 F-AUTO로 넘길 때, 또는 F-AUTO로 �
 
 ```text
 진행 기록은 이미 있습니다. docs/porting/ 폴더를 새로 만들지 말고 PROGRESS.md, MAPPING.md, DECISIONS.md, QUESTIONS.md를 읽어 멈춘 단계부터 이어서 진행하십시오.
+```
+
+### F-MOVE. 두 폴더에서 vendor로 옮기기 (325dffe5d0 판으로 진행했을 때 필수)
+
+템플릿 폴더와 yield-hermes 폴더를 따로 두고 S7까지 진행했으면 S8 전에 한 번 붙입니다(2.8절). `<...>`는 사람이 채웁니다. 끝나면 새 세션에서 F-0을 붙이고 S8부터 갑니다.
+
+```text
+당신은 Yield 백엔드 이식 작업을 이어받아, 따로 있던 yield-hermes 폴더를 사내 템플릿 저장소 안 vendor/yield-hermes 로 옮깁니다. 이 템플릿 저장소 하나가 한 프로젝트이고 한 배포 단위가 됩니다. 지금까지 S7까지 끝났습니다.
+
+먼저 읽을 것:
+1. 설명서 <설명서 경로>/INTERNAL_BACKEND_PORTING_GUIDE.md 의 맨 앞 "325dffe5d0 판(12월 7일 오전) 이후 바뀐 점", 0장, 2.5~2.8절, 4장 S3·S6·S7, 부록 B.2, 부록 G.
+2. <템플릿 경로>/docs/porting/ 의 PROGRESS.md, MAPPING.md, DECISIONS.md, QUESTIONS.md, TEMPLATE_MAP.md.
+
+경로:
+- 템플릿 저장소(새 작업 위치): <템플릿 경로>
+- 옛 yield-hermes 폴더: <옛 Hermes 경로>
+- 지금 쓰는 Hermes Python(S3의 PY): <PY 경로>
+- users_root(사번 폴더)를 이미 만들었으면 그 경로: <users_root 경로 또는 "없음">
+
+규칙:
+- F-1의 규칙 1~6을 지킵니다. 원본 Hermes 파일은 vendor/yield-hermes 안에서 yield_addons/ 밖의 파일입니다.
+- 옛 폴더 <옛 Hermes 경로>는 지우거나 옮기거나 고치지 않습니다. 되돌릴 때 씁니다.
+- 템플릿 저장소에서는 새 브랜치 porting/vendor-move 에서만 커밋합니다. push와 merge는 하지 않습니다.
+- 이미 끝낸 S0~S7을 처음부터 다시 하지 않습니다. 아래 순서의 확인만 합니다.
+- 번호마다 실행한 명령과 핵심 결과를 PROGRESS.md 의 "## F-MOVE vendor 이동" 블록(부록 E 양식)에 적습니다.
+
+순서:
+1. 출처 커밋 찾기. 옛 폴더에서 git log -1 --format=%H 와 git rev-parse origin/yield/original-plus-tools 를 실행합니다. 출처 커밋은 git merge-base HEAD origin/yield/original-plus-tools 의 출력입니다. 옛 폴더에 .git 이 없거나 이 명령이 실패하면 QUESTIONS.md 에 적고 멈춥니다.
+2. 옛 폴더의 변경 확인. 옛 폴더에서 git diff --stat <출처 커밋> 과 git status --porcelain --untracked-files=all 을 실행합니다. yield_addons/ 밖 파일이 바뀌었으면 멈춥니다. build/, yield_results/, node_modules/, .build/, hermes_cli/web_dist/, ui-tui/dist/ 밖에 추적되지 않은 파일이 있으면 그 목록을 보고하고 멈춥니다.
+3. 들여오기. 템플릿 루트에서 git switch -c porting/vendor-move 를 하고, 설명서 2.6절 "들여오기 절차" 1~5번을 <원본> 대신 옛 폴더로 실행합니다. 트리 해시 두 줄이 다르면 멈춥니다.
+4. 로컬 변경 옮기기. 템플릿 루트에서 다음을 실행합니다.
+   git -C <옛 Hermes 경로> diff --binary <출처 커밋> > vendor/.work/move.patch
+   git apply --stat vendor/.work/move.patch
+   grep -lE "(PASSWORD|API_KEY|SECRET|TOKEN)\s*[:=]\s*['\"]?[A-Za-z0-9]" vendor/.work/move.patch
+   마지막 줄이 파일 이름을 출력하면 비밀값이 섞였을 수 있으므로 내용을 출력하지 말고 멈춥니다. 아니면 git apply --directory=vendor/yield-hermes vendor/.work/move.patch 로 적용합니다. 바뀐 파일을 vendor/VENDOR.md 의 로컬 변경 표에 적고 "vendor-local: S5·S6 변경 옮김" 커밋을 만듭니다. 패치가 비어 있으면 이 커밋은 만들지 않습니다.
+5. venv 확인. <PY 경로>가 옛 폴더 안에 있으면 venv를 옮기지 말고, vendor/yield-hermes 에서 설명서 S3 할 일 3으로 저장소 밖 <HERMES_VENV> 에 다시 만듭니다. 옛 폴더 밖이면 그대로 두고 아래 두 줄을 실행합니다.
+   (vendor/yield-hermes 에서) PY -c "import hermes_cli, oracledb, plotly, langchain_core, yaml"
+   (템플릿 루트에서) PY -c "import hermes_cli; print(hermes_cli.__file__)"
+   두 번째 줄의 ModuleNotFoundError는 정상입니다. 첫 줄이 실패하거나 두 번째 줄이 옛 폴더 경로를 출력하면 venv를 다시 만듭니다. 다시 만들 패키지를 받을 수 없으면(오프라인) 멈춥니다. 이 뒤로 PY는 확인을 통과한 Python입니다.
+6. 빌드 산출물과 S3 완료 조건. vendor/yield-hermes 에서 설명서 S3 할 일 4(npm ci, 화면 빌드, TUI 빌드)와 6(prepare_runtime.py, shared_runtime.py)을 실행합니다. 외부 인터넷이 막혀 npm ci 가 실패하면, 옛 폴더의 node_modules 와 ui-tui/node_modules 를 같은 자리로 복사하고 npm ci 없이 빌드 명령만 실행합니다. 공용 런타임을 YIELD_TOOLS_DIR 같은 설정으로 저장소 밖에 두었으면 그 폴더를 그대로 씁니다. 그다음 S3 완료 조건 세 줄을 실행하고, HT yield_addons/tests -q 의 통과/실패/skip 수를 PROGRESS.md 의 S3 기준선과 비교합니다. 다르면 이유를 찾고, 모르면 멈춥니다.
+7. 링크 정리. 옛 폴더를 가리키는 plugins/yield 링크를 정리합니다.
+   - S6 임시 HERMES_HOME: vendor/yield-hermes 에서 설명서 S6 할 일 2의 첫 네 줄(export HERMES_HOME, mkdir, cp, ln)을 실행해 새로 만듭니다. config.yaml.template 에 S6 값이 이미 들어 있으므로 model, providers, auxiliary 는 다시 쓰지 않습니다.
+   - users_root 가 있으면 <users_root>/*/.hermes/plugins/yield 링크마다 대상을 출력합니다(Linux: readlink, Windows: dir /AL). 옛 폴더를 가리키는 링크만 지웁니다. 게이트웨이가 다음 기동 때 새 경로로 만듭니다. Windows junction 은 cmd /c rmdir <링크> 로 지우고 PowerShell Remove-Item -Recurse 는 쓰지 않습니다.
+8. S6 다시 확인. 7번의 HERMES_HOME 으로 설명서 S6 확인 명령을 실행합니다. 압축 시험은 S6 3번의 4)와 부록 G의 기준으로 한 번 합니다. 모델에게 직접 요약을 시키지 말고 로그로만 판정합니다. 성공 줄 세 가지와 실패 줄 없음을 PROGRESS.md 에 적습니다. 시험 뒤 threshold_tokens 와 protect_last_n 을 지웁니다.
+9. S7 다시 확인. vendor/yield-hermes 에서 설명서 S7 확인 명령 네 줄을 실행합니다.
+10. 템플릿 도구에서 vendor 빼기. 설명서 2.7절대로 TEMPLATE_MAP.md 에 적은 lint, format, type-check, test 도구에 vendor/ 제외를 넣습니다. 2.7절 확인 명령이 0을 출력하고, 템플릿 테스트 결과가 S1 기록과 같은지 봅니다. 템플릿 설정을 바꾼 것은 "porting: 템플릿 도구에서 vendor 제외" 커밋으로 남깁니다.
+11. 기록 고치기.
+    - DECISIONS.md: "<오늘 날짜> Hermes를 템플릿 안 vendor/yield-hermes 로 옮김. 방법: 파일 복사(git archive), 출처 커밋 <해시>. 결정: 2026-12-08 주인".
+    - MAPPING.md, TEMPLATE_MAP.md: 옛 Hermes 경로를 vendor/yield-hermes 로 바꿉니다. 대응표에 "Hermes 엔진 코드" 행(설명서 3.2절)을 더하고, 부록 B.2의 hermes_repo, hermes_python, users_root, tools_dir, node, tui_dir 의 출처를 적습니다.
+    - PROGRESS.md: 지난 블록의 옛 경로를 새 경로로 바꾸고, 바꾼 블록 끝에 "- 경로: F-MOVE에서 고침" 한 줄을 더합니다. 지난 결과 숫자는 바꾸지 않습니다.
+    - 이 변경을 "porting: vendor 이동 기록" 커밋으로 남깁니다.
+12. 보고하고 멈춥니다. 커밋 목록, 트리 해시 두 줄, venv를 다시 만들었는지, 6번 테스트 수 비교, 8번 압축 판정 세 줄, 9번 결과, 남은 질문을 보고합니다. 내가 확인하고 브랜치를 합칠 때까지 S8로 가지 않습니다.
+
+다음 경우에는 그 자리에서 멈추고 보고합니다:
+(1) 1번에서 출처 커밋을 찾지 못할 때
+(2) 2번에서 yield_addons/ 밖 변경이나 모르는 파일이 있을 때
+(3) 3번 트리 해시가 다를 때
+(4) 4번 패치가 적용되지 않거나 비밀값 패턴이 보일 때
+(5) 5번에서 venv를 다시 만들 수 없을 때
+(6) 6번, 8번, 9번이 실패하고 설명서 6장과 부록 G.7로 풀리지 않을 때
 ```
 
 ---

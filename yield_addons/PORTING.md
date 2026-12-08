@@ -95,6 +95,8 @@ cd ui-tui && npm run build # 결과: ui-tui/dist/entry.js   (tui_gateway/AGENTS.
 
 ## 3. 코드 받기
 
+사내 이식 때는 이 저장소를 따로 두지 않고 사내 템플릿 저장소 안 `vendor/yield-hermes`로 들여옵니다(`docs/INTERNAL_BACKEND_PORTING_GUIDE.md` 2.5~2.6절). 아래 클론과 bundle은 들여올 원본을 받는 단계입니다.
+
 ### git 원격에서 받기
 
 원격 저장소는 `https://github.com/dorothy90/yield-hermes.git`입니다. 이 저장소의 GitHub 기본 브랜치는
@@ -137,7 +139,7 @@ git switch yield/original-plus-tools
 
 ### 놓을 위치
 
-사번 폴더의 기본값은 repo의 **상위 폴더** 아래 `SYLDAIX`입니다(`router.py:181-184`). 예를 들면 다음과 같습니다.
+사번 폴더의 기본값은 repo의 **상위 폴더** 아래 `SYLDAIX`입니다(`router.py:200-203`). 예를 들면 다음과 같습니다.
 
 ```
 /srv/yield/
