@@ -2,7 +2,7 @@
 
 이 문서는 사내 코딩 에이전트(사내 LLM)가 혼자 읽고 Yield 수율 분석 에이전트의 백엔드를 사내 FastAPI 템플릿 구조로 옮기도록 쓴 설명서입니다. 프론트엔드는 범위가 아닙니다.
 
-프론트엔드 화면은 `yield_addons/yagent_frontend`(Y-Agent 웹 화면 `harness_console/dist`와 Electron 앱 `desktop`)에 있고, 지금은 `router.py`가 `/`에서 내주며 그 화면이 부르는 `/harness/skills*`, `/harness/mcp/servers*`, `/harness/workflows/*`(모의)를 `yield_addons/yagent_ui.py`가 받습니다. 화면을 React pod로 분리해 배포하면 그 pod의 nginx가 `/api/*`와 `/harness/*`(WebSocket `/api/ws` 업그레이드 포함)를 FastAPI pod로 같은 출처 중계해야 합니다. 화면 코드가 같은 출처를 전제로 하므로 이렇게 하면 프론트 변경 없이 쿠키(`lastuser`)와 Origin 검사가 그대로 통하고, 이 경우에도 `yagent_ui.py`의 브리지는 FastAPI 쪽에 남깁니다.
+프론트엔드 화면은 `yield_addons/yagent_frontend`(Y-Agent 웹 화면 `harness_console/dist`와 Electron 앱 `desktop`)에 있고, 지금은 `router.py`가 `/`에서 내주며 그 화면이 부르는 `/harness/skills*`, `/harness/mcp/servers*`, `/harness/workflows/*`(모의)를 `yield_addons/yagent_ui.py`가 받습니다. 화면을 React pod로 분리해 배포하면 그 pod의 nginx가 `/api/*`와 `/harness/*`(WebSocket `/api/ws` 업그레이드 포함)를 FastAPI pod로 같은 출처 중계해야 합니다. 화면 코드가 같은 출처를 전제로 하므로 이렇게 하면 프론트 변경 없이 쿠키(`lastuser`)와 Origin 검사가 그대로 통하고, 이 경우에도 `yagent_ui.py`의 브리지는 FastAPI 쪽에 남깁니다(S12 할 일 7).
 
 - 원본 코드: `yield-hermes` 저장소, 브랜치 `yield/original-plus-tools`, 커밋 안 된 작업 트리 포함(2026-12-06 기준).
 - 사내에서는 이 저장소를 사내 FastAPI 템플릿 저장소 안 `vendor/yield-hermes`로 들여옵니다(2.5절). 템플릿 저장소 하나가 한 프로젝트이고 한 배포 단위입니다.
@@ -18,7 +18,7 @@
 
 ## 325dffe5d0 판(12월 7일 오전) 이후 바뀐 점
 
-이 절은 325dffe5d0 판으로 이식을 진행 중인 사람과 사내 LLM이 읽습니다. 단계 번호(S0~S17), 부록 이름, 프롬프트 이름(F-1, F-0, F-S0~F-S17, F-AUTO, F-AUTO 이어서), 진행 기록 파일 이름은 바뀌지 않았습니다. 새로 생긴 것은 2.5~2.8절과 부록 F의 F-MOVE입니다.
+이 절은 325dffe5d0 판으로 이식을 진행 중인 사람과 사내 LLM이 읽습니다. 단계 번호(S0~S17), 부록 이름, 프롬프트 이름(F-1, F-0, F-S0~F-S17, F-AUTO, F-AUTO 이어서), 진행 기록 파일 이름은 바뀌지 않았습니다. 새로 생긴 것은 2.5~2.8절, 부록 F의 F-MOVE, S12 할 일 7입니다.
 
 이미 끝낸 단계를 처음부터 다시 하지 않습니다. 다시 확인할 것은 모두 F-MOVE 한 번에 들어 있습니다.
 
@@ -39,6 +39,7 @@
 | 부록 B.2, C.1 | 경로 설정 기본값과 들여올 위치가 `vendor/yield-hermes`입니다 | F-MOVE 11번에서 반영합니다 | 필수, F-MOVE 안 | 이번 판 |
 | F-1, F-0, F-AUTO의 "작업 위치", F-S0, F-S3, F-S10, F-S16, F-S17 | 작업 위치가 템플릿 경로 하나와 그 안의 `vendor/yield-hermes`입니다 | F-MOVE 뒤 새 세션부터 새 원문을 붙입니다 | 필수, F-MOVE 뒤 | 이번 판 |
 | F-AUTO 규칙 7 | S6 압축 판정 규칙이 붙었습니다 | F-AUTO를 쓸 때만 새 원문을 붙입니다 | 선택 | 9f828a03e6 |
+| S12 할 일 6, 7, 완료 조건, 확인 명령, 하지 말 것, F-S12, 부록 A.1, C.2, C.3, D-12 | Y-Agent 화면 브리지(`yagent_ui.py`의 `/harness/skills*`, `/harness/mcp/servers*`, `/harness/workflows/*`)를 게이트웨이로 옮기는 일과 `test_yagent_ui.py` 이식이 S12에 들어갔습니다. 화면 정적 서빙은 React pod가 맡습니다 | S9 이후 대기. S12를 시작할 때 새 F-S12를 붙입니다 | 대기 | 12월 9일 판 |
 
 ## 목차
 
@@ -1232,7 +1233,7 @@ HT yield_addons/tests/test_router.py -q -rs -k bwrap                 # 원본 �
 
 **목표.** 인증을 통과한 요청을 그 사번의 dashboard로 그대로 넘깁니다.
 
-**입력.** `yield_addons/router.py:73-83`, `:86-92`, `:362-395`, `:427-514`, `tests/test_router.py:39-131`, `tests/test_router_alias.py`, `tests/test_router_upstream_reset.py`.
+**입력.** `yield_addons/router.py:73-83`, `:86-92`, `:362-395`, `:413-514`, `yield_addons/yagent_ui.py`, `tests/test_router.py:39-131`, `tests/test_router_alias.py`, `tests/test_router_upstream_reset.py`, `yield_addons/tests/test_yagent_ui.py`.
 
 **할 일.**
 
@@ -1264,26 +1265,41 @@ HT yield_addons/tests/test_router.py -q -rs -k bwrap                 # 원본 �
    | 기동 시간 초과 | 504 | 텍스트 `dashboard did not start` | `:343` |
    | 중계 연결 실패 | 502 | JSON `{"detail":"employee dashboard unreachable"}` | `:455` |
 
-6. 프론트엔드 화면(`yield_addons/web_console/dist`)을 `/`와 `/yield-ui/`에서 내주는 부분(`router.py:427-444`)은 이번 범위가 아닙니다. 그 바로 아래의 사번 dashboard 선택과 HTTP/WS 분기(`:445-448`)는 반드시 옮깁니다. UI 부분은 옮기지 않고 `MAPPING.md`에 "프론트엔드 팀과 결정"으로 적습니다(**미확정**, 7장 D-12). 옮기지 않으면 `/`는 dashboard로 넘어갑니다.
+6. 화면 정적 서빙(`router.py:426-444`)은 옮기지 않습니다. 지금 라우터는 `/`에서 Y-Agent 화면(`yagent_ui.DIST`, `router.py:428`), `/legacy/`에서 web_console을 내고, Y-Agent 화면의 `/assets/*`, `/fonts/*`, `/workflow-studio/*` 같은 파일(`router.py:433-434`, `yagent_ui.py:40-53` `static_asset`)과 `/yield-ui/*`(`router.py:435-444`)도 냅니다. 화면은 React pod로 분리해 그 pod의 nginx가 냅니다(프론트엔드 설명서 W4). 그래서 게이트웨이는 `index.html`, 정적 파일, `--ui` 선택(`router.py:59`, `:532`)을 갖지 않습니다. 그 바로 아래의 사번 dashboard 선택과 HTTP/WS 분기(`:445-448`)는 반드시 옮깁니다. `MAPPING.md`에 "화면 서빙은 React pod, D-12"로 적습니다. 화면 서빙을 옮기지 않았으므로 게이트웨이에 직접 온 `/`는 dashboard로 넘어갑니다.
+7. Y-Agent 화면 브리지(`yagent_ui.py:56-211`)를 게이트웨이 라우트로 옮깁니다. 화면이 부르는 `/harness/*` 일부는 원본 Hermes와 모양이 다르고, 지금은 이 브리지가 받아 바꿉니다. 옮길 위치는 부록 C.2의 `app/api/routes/yagent_bridge.py`입니다. 템플릿 게이트웨이 코드가 `src/` 아래에 있으면 그 관례를 따릅니다. 규칙은 다음과 같습니다.
+   - 순서: 쿠키 검사(401)와 Origin 검사(403) 뒤, PTY 차단 뒤, dashboard 중계보다 앞에서 받습니다(`router.py:424-425`). WebSocket 요청은 받지 않습니다. 받는 경로는 `/harness/skills`, `/harness/mcp/`, `/harness/workflows/`, `/harness/workflow-demo/`로 시작하는 경로입니다(`yagent_ui.py:200-201` `owns`). 할 일 2의 별칭 5개와 겹치지 않습니다.
+   - dashboard 호출: 그 사번의 dashboard에 `X-Hermes-Session-Token`을 붙여 부릅니다. 경로는 인코딩된 그대로 보냅니다. `a%2Fb` 같은 이름이 `/`로 바뀌면 안 됩니다(`yagent_ui.py:56-64`, `:57`).
+   - `/harness/skills*`: `GET /harness/skills`는 원본 `GET /api/skills` 목록에 항목마다 `GET /api/skills/content?name=` 본문을 합쳐 `{"skills":[{name,title,description,category,artwork,enabled,content}]}`로 돌려줍니다. 본문을 못 받으면 `description`을 씁니다. `PUT /harness/skills/{name}/enabled {"enabled":bool}`는 `PUT /api/skills/toggle {"name","enabled"}`로 바꿉니다. `name`은 한 번 디코딩합니다. 그 밖의 스킬 경로는 404입니다(`yagent_ui.py:71-96`).
+   - `/harness/mcp/servers*`: `/harness/mcp` 접두어를 `/api/mcp`로 바꿔 같은 메서드와 본문으로 넘깁니다(`yagent_ui.py:138-147`). 읽기, 추가, 삭제, 시험(`.../test`), 토글(`.../enabled`)이 여기에 해당합니다.
+   - MCP 편집(`PUT /harness/mcp/servers/{name}`): 원본 `GET /api/config?include_defaults=false`의 `mcp_servers` 전체를 읽고, 화면의 편집을 그 서버 항목에 합친 뒤 `PUT /api/mcp/servers {"servers":{...}}`로 통째로 저장합니다(`yagent_ui.py:117-135`). 화면은 비밀값을 가린 값(`***`, `abcd...wxyz`)으로만 봅니다. 그래서 `merge_mcp_edit`(`yagent_ui.py:99-114`) 규칙을 그대로 지킵니다. 가린 값이 지금 가린 값과 같으면 저장된 비밀값을 유지합니다. 화면이 뺀 키는 지웁니다. 기존 키에 가린 값 모양의 값이 왔는데 지금 가린 값과 다르면 409입니다. 없는 서버는 404, 본문이 JSON 객체가 아니면 400입니다.
+   - MCP 쓰기 직렬화: 한 사번의 MCP 쓰기(GET이 아닌 요청)는 하나씩 처리합니다(`yagent_ui.py:31-33` `MCP_WRITE_LOCKS`, `:142`). 편집이 전체 맵을 읽고 다시 쓰므로, 그 사이에 들어온 추가, 삭제, 토글이 사라지지 않게 하는 장치입니다. 사번별 잠금은 게이트웨이가 한 프로세스라는 S10 전제에 기댑니다. 워커가 여럿이면 멈추고 묻습니다.
+   - `/harness/workflows/*`, `/harness/workflow-demo/*`: 모의 응답입니다. 모의임을 유지합니다. `GET /harness/workflows/agents`는 `{"agents":[...],"mock":true}`, `POST /harness/workflows/execute-step`은 `mock_step` 결과이고 `output`은 `[모의] `로 시작합니다. 그 밖의 경로는 501입니다(`yagent_ui.py:150-197`). 워크플로 경로는 dashboard를 띄우지 않습니다(`yagent_ui.py:206-207`).
+   - 브리지가 쓰는 원본 API(`/api/skills*`, `/api/mcp/*`, `/api/config`)는 바꾸지 않습니다. 이 경로들은 할 일 1의 catch-all로도 계속 중계됩니다.
 
 **완료 조건.**
 
 - 옮긴 `test_router_alias.py`, `test_router_upstream_reset.py`, `test_router.py:86-98`(다른 dashboard 경로 중계) 해당 테스트가 통과합니다.
 - 5장 R-1~R-5가 통과합니다. R-5(샌드박스 격리)는 S11에서 미룬 것입니다.
+- `yield_addons/tests/test_yagent_ui.py`를 `test_gateway_yagent_ui.py`로 옮겨 통과합니다. 옮기는 테스트는 `test_skills_bridge_reshapes_the_original_api_with_skill_text`, `test_mcp_edit_keeps_secrets_the_screen_only_saw_redacted`, `test_bridge_writes_need_a_same_origin_browser`, `test_workflow_studio_answers_are_marked_mock_and_start_no_dashboard`, `test_path_shaped_names_reach_the_original_api_intact`입니다(`:151-240`). 화면 서빙 테스트 세 개(`:106-148`)는 할 일 6에 따라 옮기지 않고 `MAPPING.md`에 적습니다. 가짜 dashboard(`:29-55`)는 그대로 쓰고, aiohttp 테스트 클라이언트 대신 템플릿의 FastAPI 테스트 클라이언트로 게이트웨이를 부릅니다.
+- 확인 명령의 `/harness/skills`, `/harness/mcp/servers`, `/harness/workflows/agents`가 기대값과 같습니다.
 
 **확인 명령.**
 
 ```sh
 TPY -m pytest <템플릿테스트폴더>/test_gateway_proxy.py -q
+TPY -m pytest <템플릿테스트폴더>/test_gateway_yagent_ui.py -q
 R=http://127.0.0.1:<포트>
 PY yield_addons/check_multiuser.py http "$R" - /api/health                # HTTP 401
 PY yield_addons/check_multiuser.py http "$R" TEST0001 /api/health         # 200
 PY yield_addons/check_multiuser.py ws-refused "$R" -                      # WS REFUSED status=401
 PY yield_addons/check_multiuser.py ws-refused "$R" TEST0001 --origin https://evil.example   # WS REFUSED status=403
 PY yield_addons/check_multiuser.py ws-refused "$R" TEST0001               # WS ACCEPTED
+PY yield_addons/check_multiuser.py http "$R" TEST0001 /harness/skills            # HTTP 200, {"skills": [...]}
+PY yield_addons/check_multiuser.py http "$R" TEST0001 /harness/mcp/servers       # HTTP 200, {"servers": [...]}
+PY yield_addons/check_multiuser.py http "$R" TEST0001 /harness/workflows/agents  # HTTP 200, "mock": true
 ```
 
-**하지 말 것.** 세션 토큰을 브라우저 응답에 넣지 않습니다. 본문을 JSON으로 파싱해 다시 만들지 않습니다(스트리밍과 바이너리가 깨집니다). POST를 재시도하지 않습니다.
+**하지 말 것.** 세션 토큰을 브라우저 응답에 넣지 않습니다. 중계 본문을 JSON으로 파싱해 다시 만들지 않습니다(스트리밍과 바이너리가 깨집니다). 할 일 7의 브리지만 JSON을 다시 만듭니다. POST를 재시도하지 않습니다. MCP 편집에서 가린 값을 그대로 저장하지 않습니다. 비밀값이 `***`로 덮입니다. 워크플로 모의 응답을 실제 에이전트 실행으로 바꾸거나 `[모의] `와 `"mock": true`를 빼지 않습니다. 실제 연결은 원 작성자와 따로 정할 일입니다. 게이트웨이에서 Y-Agent 화면 파일을 내지 않습니다.
 
 **프롬프트.** F-S12.
 
@@ -1614,7 +1630,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | D-9 | 운영 동시 사용자 수 | S10 | 포트 범위가 상한. 쉬는 dashboard 종료 없음 |
 | D-10 | 사번 폴더(`users_root`) 위치, 백업, 결과 파일 보관 기간과 정리 | S8, S17 | 지금은 지우는 코드 없음 |
 | D-11 | 로그 수집, 사번을 로그에 남겨도 되는지, 로그 회전 | S9, S15 | |
-| D-12 | 프론트엔드 화면을 게이트웨이가 `/`에서 내줄지, 프론트엔드가 따로 배포될지 | S12 | 이번 범위 밖. 프론트엔드 팀과 결정 |
+| D-12 | 프론트엔드 화면을 게이트웨이가 `/`에서 내줄지, 프론트엔드가 따로 배포될지 | S12 | React pod로 분리(프론트엔드 설명서). 게이트웨이는 화면을 내지 않고 S12 할 일 7의 브리지만 가짐 |
 | D-13 | 템플릿 오류 응답 모양이 지금 JSON(`{"error","detail"}`)과 다를 때 어느 쪽을 따를지 | S9 | 프론트엔드 계약을 지키려면 지금 모양 유지 |
 | D-14 | 자식 프로세스에 넘길 환경변수. 각 사번 프로세스는 공용 LLM 키와 Oracle 설정을 자기 환경에서 읽을 수 있음(`PORTING.md:544-546`). 게이트웨이 환경의 다른 비밀(템플릿 DB, 볼트, 클라우드 자격증명)도 넘어갈 수 있음(S10 4번) | S10, S17 | 필요한 것만 넘기고 나머지는 걸러냄 |
 | D-15 | 쿠키 서명 없음. 프록시가 인증된 사용자로 `lastuser`를 항상 덮어쓰거나 검증합니까? 브라우저가 보낸 쿠키를 그대로 넘기면 아무 사번이나 쓸 수 있음 | S9, S17 | 프록시가 덮어쓰는 것이 조건. 아니면 다른 인증이 필요 |
@@ -1637,6 +1653,15 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | 모두 | `/api/pty`, `/api/pty/*` | 403 `{"error":"forbidden","detail":"PTY is disabled"}` |
 | 모두 | 그 밖 | 그 사번의 dashboard로 중계. dashboard 연결 실패 502 JSON `{"detail":"employee dashboard unreachable"}`, 포트 없음 503 텍스트, 기동 중 종료 502 텍스트, 기동 시간 초과 504 텍스트 (S12 할 일 5의 표) |
 | GET | `/harness/products`, `/harness/sessions/{sid}`, `/harness/results/{rid}`, `/harness/artifacts/{aid}`(GET, HEAD), `/harness/artifacts/{aid}/matrix-panels` | `/api/plugins/yield/` 아래 같은 경로로 바꿔 중계 |
+| GET | `/harness/skills` | 원본 `/api/skills`와 `/api/skills/content`를 합쳐 `{"skills":[{name,title,description,category,artwork,enabled,content}]}` (S12 할 일 7) |
+| PUT | `/harness/skills/{name}/enabled` | `{"enabled":bool}` → `PUT /api/skills/toggle {"name","enabled"}`. 그 밖의 스킬 경로 404 |
+| GET, POST | `/harness/mcp/servers` | `/api/mcp/servers`로 중계 |
+| PUT, DELETE | `/harness/mcp/servers/{name}` | PUT은 원본 `mcp_servers`에 합쳐 `PUT /api/mcp/servers`로 저장. 가린 값은 저장된 비밀값 유지. 바뀐 가린 값 409, 없는 서버 404, 객체 아닌 본문 400. DELETE는 `/api/mcp/servers/{name}`으로 중계. 쓰기는 사번별로 하나씩 |
+| POST, PUT | `/harness/mcp/servers/{name}/test`, `/harness/mcp/servers/{name}/enabled` | `/api/mcp/...` 같은 경로로 중계 |
+| GET | `/harness/workflows/agents` | 모의. `{"agents":[...],"mock":true}`, 설명은 `[모의] `로 시작. dashboard를 띄우지 않음 |
+| POST | `/harness/workflows/execute-step` | 모의. `{"status":"done","output":"[모의] ...","branch","structured","error":null}` |
+| 모두 | 그 밖의 `/harness/workflows/*`, `/harness/workflow-demo/*` | 501 `{"detail":"[모의] 이 워크플로 기능은 백엔드가 없습니다"}` |
+| GET | `/`, `/legacy/`, `/assets/*`, `/fonts/*`, `/workflow-studio/*` 등 화면 파일 | 게이트웨이가 내지 않음. React pod nginx가 냄 (S12 할 일 6) |
 | (새로) | 템플릿 상태 확인 경로 | 쿠키 없이 200 (S15) |
 
 ### A.2 Yield 결과 API (`/api/plugins/yield`, dashboard 안)
@@ -1756,7 +1781,8 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | `router.py:63-72`, `:111-203` | `app/services/sandbox.py` | 순수 함수 그대로 |
 | `router.py:205-360` | `app/services/employee_backends.py` | 폴더 준비, 환경, 기동, 정지 |
 | `router.py:73-92`, `:362-395`, `:451-514` | `app/api/routes/proxy.py` | HTTP, WS 중계, 별칭 |
-| `router.py:427-444` | 옮기지 않음 (D-12) | UI 서빙. `:445-448`의 dashboard 선택과 분기는 `proxy.py`로 옮김 |
+| `router.py:426-444` | 옮기지 않음 (D-12) | UI 서빙. `:445-448`의 dashboard 선택과 분기는 `proxy.py`로 옮김 |
+| `yagent_ui.py:56-211` | `app/api/routes/yagent_bridge.py` | Y-Agent 화면 브리지. `router.py:424-425` 순서 그대로 (S12 할 일 7). `static_asset`, `DIST`는 옮기지 않음 |
 | `router.py` `main()`의 시작과 종료 | `app/main.py` `create_app()`, `lifespan` | 공용 런타임 확인, 샌드박스 확인, dashboard 정리 |
 
 ### C.3 테스트 대응
@@ -1771,6 +1797,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | `test_router.py:39-75`, `:99-149` (UI, 매니페스트) | D-12 결정에 따름. `test_chat_plugin_manifest`(`:99`)는 플러그인 쪽이라 그대로 둠 |
 | `test_router_alias.py` | `test_gateway_proxy.py` |
 | `test_router_upstream_reset.py` | `test_gateway_proxy.py` |
+| `test_yagent_ui.py:151-240` (화면 브리지) | `test_gateway_yagent_ui.py`. `:106-148`(화면 서빙)은 옮기지 않음 |
 | `test_shared_runtime.py` | `test_gateway_backends.py` (일부는 `shared_runtime.py`를 그대로 쓰므로 원본 위치에서 돌려도 됨) |
 | `test_auto_learning_off.py` | `test_gateway_backends.py` |
 
@@ -2046,9 +2073,10 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 설명서 4장 S12 "HTTP와 WebSocket 중계"를 하십시오.
 - router.py:451-514의 규칙(토큰 주입, Cookie/Origin/Authorization 제거, raw 경로와 쿼리, 별칭 5개, Content-Length 유지, GET/HEAD만 한 번 재시도, POST는 502, keep-alive 3초, WS 토큰 교체와 하위 프로토콜, 크기 제한 없음)을 모두 지키십시오.
 - WS 클라이언트 라이브러리를 템플릿 환경에서 확인하고, 없으면 질문하십시오.
-- UI 서빙(router.py:427-444)은 옮기지 말고 MAPPING.md에 D-12로 적으십시오. 그 아래 :427-430의 dashboard 선택과 HTTP/WS 분기는 반드시 옮기십시오.
+- 화면 서빙(router.py:426-444, yagent_ui.static_asset)은 옮기지 말고 MAPPING.md에 "화면 서빙은 React pod, D-12"로 적으십시오. 그 아래 :445-448의 dashboard 선택과 HTTP/WS 분기는 반드시 옮기십시오.
+- S12 할 일 7대로 yagent_ui.py 브리지를 게이트웨이 라우트로 옮기십시오. 쿠키, Origin, PTY 검사 뒤, dashboard 중계 앞입니다. /harness/skills* 는 /api/skills* 로, /harness/mcp/servers* 는 /api/mcp/* 로 바꾸십시오. MCP 편집은 merge_mcp_edit 규칙으로 가린 비밀값을 유지하고 409, 404, 400을 지키십시오. MCP 쓰기는 사번별로 하나씩 처리하십시오. /harness/workflows/* 는 모의 응답 그대로 두고 [모의] 와 "mock": true 를 빼지 마십시오.
 - 오류 응답 표(S12 할 일 5)의 상태 코드를 지키십시오. PING/PONG은 S12 할 일 3의 대체 계약을 따르십시오.
-- test_router_alias.py, test_router_upstream_reset.py를 옮겨 통과시키고, check_multiuser.py 확인 다섯 줄을 실행해 기록하십시오.
+- test_router_alias.py, test_router_upstream_reset.py를 옮겨 통과시키십시오. test_yagent_ui.py의 브리지 테스트 다섯 개(:151-240)를 test_gateway_yagent_ui.py로 옮겨 통과시키십시오. check_multiuser.py 확인 여덟 줄을 실행해 기록하십시오.
 ```
 
 ### F-S13

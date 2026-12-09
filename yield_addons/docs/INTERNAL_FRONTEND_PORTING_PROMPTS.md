@@ -123,7 +123,7 @@ FRONTEND_PROGRESS.md 맨 위에는 설명서 부록 B의 머리 양식을 채우
 ```text
 설명서 3장 W5 "사내 FastAPI 게이트웨이 경로 확인"을 하십시오. 게이트웨이 시험 주소는 <게이트웨이 시험 주소> 입니다.
 - 이 단계는 확인만 합니다. 게이트웨이 코드를 고치지 마십시오. yagent_ui.py 를 게이트웨이에 복사하지 마십시오.
-- 먼저 docs/porting/PROGRESS.md 에서 백엔드 S12 가 끝났는지, FRONTEND_DECISIONS.md 에 WD-9 답이 있는지, 그 답대로 설명서 2.2절 브리지와 test_yagent_ui.py 가 백엔드 단계에 들어가 구현이 끝났는지 확인하십시오. 하나라도 아니면 멈추고 보고하십시오.
+- 먼저 docs/porting/PROGRESS.md 에서 백엔드 S12 가 끝났는지 확인하십시오. S12 할 일 7(설명서 2.2절 브리지)과 test_gateway_yagent_ui.py 가 함께 끝나야 합니다. 아니면 멈추고 보고하십시오.
 - <템플릿 경로>/src/ 에서 /harness/skills, /harness/mcp, /harness/workflows 를 grep 으로 찾아 결과를 기록하십시오.
 - 확인 명령을 nginx 없이 게이트웨이 주소에 직접 실행하십시오. <rid>, <sid> 가 아직 없으면 마지막 두 줄은 W8 로 미루십시오.
 - 기대값과 다른 줄이 있으면 경로, 받은 상태, 기대 상태를 FRONTEND_QUESTIONS.md 에 적고, 설명서 2.2절 표의 해당 행을 붙이고 멈추십시오.
