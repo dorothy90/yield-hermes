@@ -493,6 +493,58 @@ def _load_symbol_patterns(cursor, rows: list[dict]) -> dict:
     return result
 
 
+FAIL_COLOR_SOURCE = "DF_BIN_SYMBOL_CD_REGEXP"
+FAIL_COLOR_TESTS = {"PT1H TEST": "PT1H", "PT1C TEST": "PT1C"}
+PASS_LABEL, OTHER_LABEL = "통과", "기타/미분류"
+PASS_COLOR, OTHER_COLOR = "#c7d8ce", "#9e9e9e"
+
+
+def _fail_color(rank: int) -> str:
+    # Golden-angle hues give each table-wide name rank its own color, the same in every map.
+    import colorsys
+
+    red, green, blue = colorsys.hls_to_rgb((rank * 0.381966) % 1, (0.42, 0.55, 0.32)[rank % 3], 0.7)
+    return f"#{round(red * 255):02x}{round(green * 255):02x}{round(blue * 255):02x}"
+
+
+def _load_fail_colors(cursor, pairs) -> dict:
+    """Code → fail name (lowest PRMT_SEQ wins) per (LOT_CD, test) for the bin map colors, or why it falls back."""
+    colors = dict(source=FAIL_COLOR_SOURCE, status="fallback", fallback_reason=None, fails={}, codes={})
+    try:
+        cursor.execute("SELECT DISTINCT LOT_CD, OPER_DESC, PRMT_NM, PRMT_SEQ, PRB_PRMT_SYM_CD "
+                       f"FROM {FAIL_COLOR_SOURCE}")
+        rows = cursor.fetchall()
+    except Exception as exc:
+        return dict(colors, fallback_reason=f"{FAIL_COLOR_SOURCE} 조회 실패: {str(exc).splitlines()[0][:200]}")
+    lists = {}
+    for lot_cd, oper, name, seq, codes in rows:
+        seq0, members = lists.setdefault((str(lot_cd), str(oper)), {}).get(str(name), (int(seq), set()))
+        members |= set(_text(codes).split(",")) if codes else set()
+        lists[str(lot_cd), str(oper)][str(name)] = (min(seq0, int(seq)), members)
+    ranks = {name: rank for rank, name in enumerate(sorted({str(row[2]) for row in rows}))}
+    missing = []
+    for lot_cd, test in sorted(pair for pair in pairs if all(pair)):
+        fails = lists.get((str(lot_cd), FAIL_COLOR_TESTS.get(str(test), str(test))))
+        if not fails:
+            missing.append(f"{lot_cd} {test}")
+            continue
+        by_code = colors["codes"][f"{lot_cd}|{test}"] = {}
+        for name, (seq, members) in sorted(fails.items(), key=lambda item: (item[1][0], item[0])):
+            for code in members:
+                by_code.setdefault(code, name)
+            known = colors["fails"].get(name)
+            colors["fails"][name] = dict(seq=min(seq, known["seq"]) if known else seq, color=_fail_color(ranks[name]))
+    if missing:
+        return dict(colors, fails={}, codes={}, fallback_reason=f"{FAIL_COLOR_SOURCE}에 행 없음: {', '.join(missing)}")
+    return dict(colors, status="applied") if colors["codes"] else dict(colors, fallback_reason="LOT_CD·검사 없음")
+
+
+def fail_class(die: dict, codes: dict) -> str:
+    if die["bin"] == PASS_BIN * 2:
+        return PASS_LABEL
+    return codes.get(f"{die['lot_cd']}|{die['oper']}", {}).get(die["bin"], OTHER_LABEL)
+
+
 @contextmanager
 def _open_map_source(args):
     where, binds = _filters(args)
@@ -544,6 +596,7 @@ def _open_map_source(args):
             patterns = _load_symbol_patterns(cursor, [{"lot_cd": prod, "oper": oper} for prod, oper in pairs])
         except Exception:
             patterns = {}
+        found["fail_colors"] = _load_fail_colors(cursor, pairs)
         sql = (
             "SELECT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC AS OPER, START_TM, END_TM, MAP_VAL_JSON "
             f"FROM DF_BIN_JSON WHERE {where} ORDER BY LOT_ID, WF_ID, {args.time_column.upper()}, START_TM, ROWID"
@@ -593,6 +646,11 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
     }
     filters = args.model_dump(mode="json")
     artifacts, evidence_tables = [], []
+    fail_colors = found["fail_colors"]
+    if fail_colors["status"] == "applied":
+        counts = Counter(fail_class(die, fail_colors["codes"]) for die in normalized.die_rows)
+        counts.pop(PASS_LABEL, None)
+        fail_colors = dict(fail_colors, die_counts=dict(counts))
     wafer_groups = filters["wafer_groups"]
     selection, selection_rows = found.get("wafer_selection") or (None, [])
     if args.wafer_groups:
@@ -606,7 +664,7 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
         from .map_bin_plot import grouped_binmaps
 
         artifact, evidence_tables = grouped_binmaps(normalized.die_rows, wafer_groups, source_id,
-                                                   added_groups=added_groups)
+                                                   added_groups=added_groups, fail_colors=fail_colors)
         artifacts.append(artifact)
     if selection is not None:
         evidence_tables.append(ResultTable(
@@ -647,7 +705,8 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
         artifacts=artifacts,
         summary=map_summary(args, facts),
         scope={"wafer_maps": facts, "filters": filters,
-               "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins},
+               "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins,
+               "bin_fail_colors": fail_colors},
         status=status,
     )
 

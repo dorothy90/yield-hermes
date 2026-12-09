@@ -1,5 +1,5 @@
 """Render individual DF_BIN_JSON measurements with their original coordinates and bin symbols."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from html import escape
 from itertools import groupby
 import json
@@ -12,9 +12,10 @@ from ..domain.bin_mapping import PASS_BIN
 from .types import WAFER_MAP_CONTRACT_VERSION
 from .types import ResultTable
 from .map_aggregate_plot import _coordinate_axis
+from .load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
 
 
-def _trace(dies, label):
+def _trace(dies, label, classes=None):
     x = _coordinate_axis(die['col'] for die in dies)
     y = _coordinate_axis(die['row'] for die in dies)
     xi = {coordinate: i for i, coordinate in enumerate(x)}
@@ -26,13 +27,31 @@ def _trace(dies, label):
         left, right = die['left_bin'], die['right_bin']
         z[row][col] = int(left != PASS_BIN) + 2 * int(right != PASS_BIN)
         bins[row][col] = [left, right]
+        if classes is not None:
+            name = classes['name'](die)
+            z[row][col] = classes['index'][name]
+            bins[row][col].append(name)
+    hover = '좌측 BIN %{customdata[0]} · 우측 BIN %{customdata[1]}' + ('' if classes is None else '<br>%{customdata[2]}')
     meta = {k: dies[0][k] for k in ('lot_id', 'wf_id', 'oper', 'measurement_id', 'start_tm', 'end_tm')}
     return go.Heatmap(x=x, y=y, z=z, customdata=bins, meta=dict(label=label, **meta),
         coloraxis='coloraxis', hoverongaps=False,
-        hovertemplate='행 %{y} · 열 %{x}<br>좌측 BIN %{customdata[0]} · 우측 BIN %{customdata[1]}<extra></extra>')
+        hovertemplate='행 %{y} · 열 %{x}<br>' + hover + '<extra></extra>')
 
 
-def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
+def _fail_classes(panels, fail_colors):
+    """One shared category index for the figure: pass, then the fails drawn here by PRMT_SEQ, then unclassified."""
+    if not fail_colors or fail_colors['status'] != 'applied':
+        return None
+    fails, codes = fail_colors['fails'], fail_colors['codes']
+    counts = Counter(fail_class(die, codes) for selected in panels.values() for dies in selected.values() for die in dies)
+    names = sorted((name for name in counts if name in fails), key=lambda name: (fails[name]['seq'], name))
+    names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
+    colors = {**{name: fails[name]['color'] for name in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
+    return dict(name=lambda die: fail_class(die, codes), index={name: i for i, name in enumerate(names)},
+                colors=[colors[name] for name in names], ticktext=[f'{name} ({counts[name]})' for name in names])
+
+
+def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None, fail_colors=None):
     measurements = defaultdict(list)
     for _, rows in groupby(die_rows, key=itemgetter('measurement_id')):
         dies = list(rows)
@@ -47,6 +66,7 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
     is_saved_item = added_groups is not None
     added = {(group['lot_id'], wf) for group in (added_groups or []) for wf in group['wf_ids']}
     columns = min(3 if is_saved_item else 2, max(len(selected) for selected in panels.values()))
+    classes = _fail_classes(panels, fail_colors)
     titles, traces, members, manifest = [], [], [], []
     for label, selected in panels.items():
         if not selected:
@@ -55,7 +75,7 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
         for identity, dies in selected.items():
             d = dies[0]
             position = len(titles)
-            traces.append((position // columns + 1, position % columns + 1, _trace(dies, label)))
+            traces.append((position // columns + 1, position % columns + 1, _trace(dies, label, classes)))
             title = f"{escape(label)} · {escape(d['lot_id'])} #{d['wf_id']}"
             if is_saved_item:
                 title = f"{escape(d['lot_id'])} · W{int(d['wf_id']):02d}"
@@ -75,7 +95,11 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
     for row, col, trace in traces:
         figure.add_trace(trace, row=row, col=col)
     colors = ['#c7d8ce', '#e69443', '#697bd1', '#b14559']
-    scale = [(position, color) for i, color in enumerate(colors) for position in (i/4, (i+1)/4)]
+    ticktext = ['통과', '좌측 불량', '우측 불량', '양측 불량']
+    if classes is not None:
+        colors, ticktext = classes['colors'], classes['ticktext']
+    n = len(colors)
+    scale = [(position, color) for i, color in enumerate(colors) for position in (i/n, (i+1)/n)]
     figure.update_xaxes(constrain='domain', showgrid=False, zeroline=False)
     figure.for_each_yaxis(lambda axis: axis.update(scaleanchor=axis.anchor, scaleratio=1,
         autorange='reversed', constrain='domain', showgrid=False, zeroline=False))
@@ -85,9 +109,9 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
         wafer_count = len({(m['lot_id'], m['wf_id']) for m in members})
         title = f"{groups[0]['label']} · {title} · {wafer_count}장"
     figure.update_layout(title=escape(title), template='plotly_white', autosize=True, height=120 + rows * 320,
-        margin=dict(l=40, r=30, t=95, b=35), coloraxis=dict(cmin=-0.5, cmax=3.5, colorscale=scale,
-            colorbar=dict(tickvals=[0, 1, 2, 3], ticktext=['통과', '좌측 불량', '우측 불량', '양측 불량'],
-                          thickness=12, len=min(1, 0.9 / rows))))
+        margin=dict(l=40, r=30, t=95, b=35), coloraxis=dict(cmin=-0.5, cmax=n - 0.5, colorscale=scale,
+            colorbar=dict(tickvals=list(range(n)), ticktext=ticktext,
+                          thickness=12, len=min(1, max(0.9, n * 0.05) / rows))))
     report_height = """document.body.style.margin = '0';
         const height = document.getElementById('{plot_id}').offsetHeight;
         window.parent.postMessage({type: 'yield-table-height', height}, '*');"""

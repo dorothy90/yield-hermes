@@ -87,7 +87,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
     directory = Path(spool_dir)
     die_path = directory / "dies.jsonl"
     digest = hashlib.sha256()
-    bins, measurements_by_lot = Counter(), Counter()
+    bins, measurements_by_lot, fail_counts = Counter(), Counter(), Counter()
     wafers_by_lot = defaultdict(set)
     row_range = col_range = None
     members, manifests, artifacts = [], {}, []
@@ -112,6 +112,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
             duplicates += facts["duplicate_measurement_count"]
             total_dies += facts["die_count"]
             bins.update(page.scope["bin_value_counts"])
+            fail_counts.update(page.scope["bin_fail_colors"].get("die_counts", {}))
             row_range = _union_range(row_range, facts["row_range"])
             col_range = _union_range(col_range, facts["col_range"])
             measurement_preview.extend(page.scope["map_measurements"]["preview_rows"][:10-len(measurement_preview)])
@@ -159,6 +160,8 @@ def finalize_map_pages(pages, args, *, spool_dir):
         facts.update(scan_error=scan_error, truncation_reason="scan_error")
 
     scope = dict(last.scope, wafer_maps=facts, bin_value_counts=dict(sorted(bins.items())))
+    if "die_counts" in scope["bin_fail_colors"]:
+        scope["bin_fail_colors"] = dict(scope["bin_fail_colors"], die_counts=dict(fail_counts))
     observed = sum(measurements_by_lot.values())
     scope["map_measurements"] = dict(scope["map_measurements"], measurement_count=observed,
                                      preview_rows=measurement_preview, truncated=observed > len(measurement_preview))

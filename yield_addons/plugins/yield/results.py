@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import json
+from collections import Counter
 import os
 import re
 import shutil
@@ -225,12 +226,31 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
     tables = {t.table_id for t in obs.tables if t.total_rows}
     refs = []
     if "wafer_map_dies" in tables:
+        from .tools.load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
+
+        fail_colors = obs.scope.get("bin_fail_colors") or {}
+        applied = fail_colors.get("status") == "applied"
         panels: dict[str, list[tuple[int, int, float]]] = {}
         for row in _read_jsonl(directory / "wafer_map_dies.jsonl"):
             key = f"{row['lot_id']} / WF {row['wf_id']}"
             if key in panels or len(panels) < MAX_PNG_PANELS:
-                panels.setdefault(key, []).append((row["row"], row["col"], 0.0 if row["bin"] == PASS_BIN * 2 else 1.0))
-        refs.append(_render_panels(directory / "wafer_binmaps.png", "Wafer bin maps (red = fail)", panels))
+                value = fail_class(row, fail_colors["codes"]) if applied else (
+                    0.0 if row["bin"] == PASS_BIN * 2 else 1.0)
+                panels.setdefault(key, []).append((row["row"], row["col"], value))
+        legend = None
+        if applied:
+            # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
+            fails = fail_colors["fails"]
+            counts = Counter(cell[2] for cells in panels.values() for cell in cells)
+            names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
+            names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
+            colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
+            english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
+            legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
+            index = {n: i for i, n in enumerate(names)}
+            panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
+        title = "Wafer bin maps by fail name" if applied else "Wafer bin maps (red = fail)"
+        refs.append(_render_panels(directory / "wafer_binmaps.png", title, panels, legend))
     if "wafer_map_cells" in tables:
         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
                   for g in _read_jsonl(directory / "wafer_map_groups.jsonl")} if "wafer_map_groups" in tables else {}
@@ -244,17 +264,24 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
     return refs
 
 
-def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]]) -> PublicFile:
+def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]],
+                   legend: list[tuple[str, str]] | None = None) -> PublicFile:
     import math
 
     import numpy as np
     from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.colors import ListedColormap
     from matplotlib.figure import Figure
+    from matplotlib.patches import Patch
 
     count = max(len(panels), 1)
     cols = min(count, 6)
     rows = math.ceil(count / cols)
-    figure = Figure(figsize=(2.6 * cols, 2.8 * rows), dpi=110)
+    legend_rows = math.ceil(len(legend) / 3) if legend else 0
+    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0), 2.8 * rows + 0.22 * legend_rows), dpi=110)
+    shading = dict(cmap="RdYlGn_r", vmin=0, vmax=1)
+    if legend:
+        shading = dict(cmap=ListedColormap([color for _, color in legend]), vmin=-0.5, vmax=len(legend) - 0.5)
     FigureCanvasAgg(figure)
     for index, (label, cells) in enumerate(panels.items()):
         axis = figure.add_subplot(rows, cols, index + 1)
@@ -263,12 +290,15 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
         grid = np.full((max(r) - min(r) + 1, max(c) - min(c) + 1), np.nan)
         for row, col, value in cells:
             grid[row - min(r), col - min(c)] = value
-        axis.imshow(grid, cmap="RdYlGn_r", vmin=0, vmax=1, interpolation="nearest")
+        axis.imshow(grid, interpolation="nearest", **shading)
         axis.set_title(label, fontsize=8)
         axis.set_xticks([])
         axis.set_yticks([])
     figure.suptitle(title, fontsize=10)
-    figure.tight_layout()
+    if legend:
+        figure.legend(handles=[Patch(color=color, label=label) for label, color in legend],
+                      loc="lower center", ncol=3, fontsize=7, frameon=False)
+    figure.tight_layout(rect=(0, 0.22 * legend_rows / figure.get_figheight(), 1, 1))
     figure.savefig(path, format="png")
     return PublicFile(title, "image/png", "wafer-map", path)
 
@@ -316,6 +346,11 @@ def model_view(obs: Observation, csv_paths: dict[str, Path], entries: list[dict]
     the map/report artifact markdown. CSV downloads stay out of ``artifact_refs`` so the model pastes maps."""
     scope = dict(obs.scope)
     scope.pop("table_projections", None)
+    if "bin_fail_colors" in scope:  # the code lists are for the PNG renderer, not the model
+        colors = {k: v for k, v in scope["bin_fail_colors"].items() if k != "codes"}
+        counts = colors.get("die_counts", {})
+        colors["fails"] = {name: fail for name, fail in colors["fails"].items() if name in counts}
+        scope["bin_fail_colors"] = colors
     csv_ids = csv_artifact_ids(entries)
     tables = []
     for ref in obs.tables:
