@@ -32,6 +32,7 @@ def ui_router(tmp_path, monkeypatch):
     (dist / "assets" / "chat-abcd.js").write_text('export const chat = true;')
     monkeypatch.setattr(router, "UI_DIST", dist, raising=False)
     proxy = _router(tmp_path, "none")
+    proxy.ui = "console"
     proxy.backend = AsyncMock(side_effect=AssertionError("Static UI must not start a backend"))
     return proxy
 

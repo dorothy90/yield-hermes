@@ -2,10 +2,12 @@
 
 이 문서는 사내 코딩 에이전트(사내 LLM)가 혼자 읽고 Yield 수율 분석 에이전트의 백엔드를 사내 FastAPI 템플릿 구조로 옮기도록 쓴 설명서입니다. 프론트엔드는 범위가 아닙니다.
 
+프론트엔드 화면은 `yield_addons/yagent_frontend`(Y-Agent 웹 화면 `harness_console/dist`와 Electron 앱 `desktop`)에 있고, 지금은 `router.py`가 `/`에서 내주며 그 화면이 부르는 `/harness/skills*`, `/harness/mcp/servers*`, `/harness/workflows/*`(모의)를 `yield_addons/yagent_ui.py`가 받습니다. 화면을 React pod로 분리해 배포하면 그 pod의 nginx가 `/api/*`와 `/harness/*`(WebSocket `/api/ws` 업그레이드 포함)를 FastAPI pod로 같은 출처 중계해야 합니다. 화면 코드가 같은 출처를 전제로 하므로 이렇게 하면 프론트 변경 없이 쿠키(`lastuser`)와 Origin 검사가 그대로 통하고, 이 경우에도 `yagent_ui.py`의 브리지는 FastAPI 쪽에 남깁니다.
+
 - 원본 코드: `yield-hermes` 저장소, 브랜치 `yield/original-plus-tools`, 커밋 안 된 작업 트리 포함(2026-12-06 기준).
 - 사내에서는 이 저장소를 사내 FastAPI 템플릿 저장소 안 `vendor/yield-hermes`로 들여옵니다(2.5절). 템플릿 저장소 하나가 한 프로젝트이고 한 배포 단위입니다.
 - 경로 규칙:
-  - Hermes 쪽 경로는 Hermes 루트(`<템플릿 루트>/vendor/yield-hermes`) 기준 상대 경로입니다. 예: `yield_addons/router.py:397`, `scripts/run_tests.sh`.
+  - Hermes 쪽 경로는 Hermes 루트(`<템플릿 루트>/vendor/yield-hermes`) 기준 상대 경로입니다. 예: `yield_addons/router.py:413`, `scripts/run_tests.sh`.
   - `PY`, `HT`로 시작하는 Hermes 쪽 명령은 Hermes 루트에서 실행합니다.
   - 템플릿 쪽 경로(`docs/porting/`, `app/`, `vendor/VENDOR.md`)와 `TPY`, `git` 명령은 템플릿 루트 기준입니다. 단계 안에서 다르게 적은 곳은 그 지시를 따릅니다.
 - 행 번호는 2026-12-06 작업 트리 기준입니다. 행이 조금 밀렸으면 같은 함수 이름으로 찾으십시오.
@@ -179,8 +181,8 @@ flowchart LR
 
 | 구성 요소 | 파일 | 하는 일 |
 | --- | --- | --- |
-| 사번 라우터 | `yield_addons/router.py` | 쿠키 검사(`:90`), Origin 검사(`:96`), 사번 폴더 준비(`:251`), 환경 구성(`:286`), dashboard 기동(`:306`), 기동 대기(`:330`), HTTP/WS 중계(`:433`, `:469`), `/harness/*` 별칭(`:81`, `:384`), `/api/pty` 차단(`:406`) |
-| 샌드박스 | `yield_addons/router.py:106-198` | macOS Seatbelt 정책(`sandbox_policy`), Linux pasta+bwrap 명령(`bwrap_command`), 샌드박스 선택(`choose_sandbox`) |
+| 사번 라우터 | `yield_addons/router.py` | 쿠키 검사(`:95`), Origin 검사(`:101`), 사번 폴더 준비(`:257`), 환경 구성(`:292`), dashboard 기동(`:312`), 기동 대기(`:336`), HTTP/WS 중계(`:451`, `:487`), `/harness/*` 별칭(`:86`, `:390`), `/api/pty` 차단(`:422`) |
+| 샌드박스 | `yield_addons/router.py:111-203` | macOS Seatbelt 정책(`sandbox_policy`), Linux pasta+bwrap 명령(`bwrap_command`), 샌드박스 선택(`choose_sandbox`) |
 | 공용 런타임 | `yield_addons/shared_runtime.py`, `yield_addons/prepare_runtime.py` | 모든 dashboard가 함께 읽는 node, PM 도구 저장소, 미리 빌드한 TUI 준비와 확인 |
 | Yield 플러그인 등록 | `yield_addons/plugins/yield/__init__.py:218` `register` | 모델 도구 5개를 `yield` 툴셋에 등록, `pre_llm_call` 훅, 시스템 프롬프트 구역 3개 |
 | 모델 도구 5개 | `yield_addons/plugins/yield/tools/registry.py:93` | `query_db`, `list_tables`, `load_wafer_maps`, `render_yield_table`, `query_lot_history` |
@@ -227,7 +229,7 @@ Hermes 자체 크기는 Python 약 74만 줄입니다(`agent/` 14.5만, `tools/`
 | --- | --- | --- |
 | 자재(lot/wafer) 선정은 검사(공정)별로 독립입니다. 검사마다 그 검사의 측정 기록으로 따로 고르고, 한 검사의 목록을 다른 검사에 쓰지 않습니다 | `instructions/domain-notes.md:13`, `instructions/behavior.md:10` | YFD-39 기록 2절 |
 | 시간대 표시가 없는 시각은 KST(Asia/Seoul) 벽시계 시각입니다. 오프셋이 있으면 KST로 바꿉니다 | `tools/types.py:13-25` `PlantTime`, `__init__.py:68` `turn_time_note` | YFD-37 기록 |
-| 자동 학습을 끕니다. `auxiliary.background_review.enabled: false`, `curator.enabled: false`. 사용자가 요청한 저장만 허용합니다 | `config.yaml.template:28-34`, `router.py:269-276`, `behavior.md:5`, `tests/test_auto_learning_off.py` | YFD-39 기록 1절. 자동 리뷰가 사용자 스킬에 잘못된 교훈을 쓴 사고(YFD-36 기록) |
+| 자동 학습을 끕니다. `auxiliary.background_review.enabled: false`, `curator.enabled: false`. 사용자가 요청한 저장만 허용합니다 | `config.yaml.template:28-34`, `router.py:275-282`, `behavior.md:5`, `tests/test_auto_learning_off.py` | YFD-39 기록 1절. 자동 리뷰가 사용자 스킬에 잘못된 교훈을 쓴 사고(YFD-36 기록) |
 | 다이 단위 맵 테이블 이름은 `MAP`이 아니라 `DF_BIN_JSON`입니다. JSON 안의 키 `"MAP"`과 검사값 `"MAP TEST"`는 그대로입니다 | 도구 코드, 지침 전체 | YFD-40 기록 |
 | 맵 선정·답변 계약: 측정 기록으로 고른 wafer는 `wafer_groups`에 그대로 넣고 고를 때의 검사(`oper`)와 기간을 함께 넘깁니다. `ALIAS_LOT_ID`도 조회해 다르면 `alias_lot_id`로 넘깁니다. wafer 수는 선정 출처와 `wafer_selection` 비교로 답합니다. alias 후보는 자동으로 합치지 않고 사용자에게 묻습니다 | `instructions/behavior.md:7-14`, `tools/load_wafer_maps.py:72-76`, `:116-172` | YFD-38, YFD-39 기록 |
 
@@ -315,8 +317,8 @@ A안의 기본 구조입니다(2026-12-08 결정). Hermes 저장소를 템플릿
 
 - `vendor/yield-hermes` 안의 빌드 산출물 대부분은 Hermes 자체 `.gitignore`가 무시합니다(`node_modules`, `hermes_cli/web_dist/`, `.build/`, `ui-tui/dist/`). S3와 S5가 쓰는 `build/`는 무시하지 않으므로 템플릿 `.gitignore`에 더합니다(2.6절).
 - venv, 공용 런타임, 사번 폴더는 저장소 밖에 둡니다. 저장소 안에 두려면 템플릿 `.gitignore`에 넣습니다. venv에는 만든 경로가 박혀 있어서 옮기면 깨집니다.
-- `users_root`는 반드시 설정합니다. 설정하지 않으면 `default_users_root`(`yield_addons/router.py:200-203`)가 Hermes 루트의 상위 폴더 아래 `SYLDAIX`를 고릅니다. vendor 구조에서 그 자리는 `<템플릿 루트>/vendor/SYLDAIX`입니다. 사번 데이터가 저장소 안에 생깁니다.
-- 실행 방식은 그대로입니다. dashboard는 `hermes_python`으로 뜨는 별도 프로세스이고, 그 작업 폴더가 Hermes 루트입니다(`router.py:302`, `cwd=REPO`).
+- `users_root`는 반드시 설정합니다. 설정하지 않으면 `default_users_root`(`yield_addons/router.py:205-208`)가 Hermes 루트의 상위 폴더 아래 `SYLDAIX`를 고릅니다. vendor 구조에서 그 자리는 `<템플릿 루트>/vendor/SYLDAIX`입니다. 사번 데이터가 저장소 안에 생깁니다.
+- 실행 방식은 그대로입니다. dashboard는 `hermes_python`으로 뜨는 별도 프로세스이고, 그 작업 폴더가 Hermes 루트입니다(`router.py:308`, `cwd=REPO`).
 
 ### 2.6 들여오는 방법: 파일 복사를 추천
 
@@ -473,7 +475,7 @@ TPY -m pytest --collect-only -q | grep -c '^vendor/'      # 0
 3. 옛 폴더에서 고친 `yield_addons` 파일(S5의 `oracle.py`, S6의 `config.yaml.template` 등)을 패치로 옮겨 `vendor-local: ` 커밋으로 남기고 `VENDOR.md`에 적습니다.
 4. venv를 확인합니다. venv에는 만든 경로가 박혀 있습니다. 옛 폴더 안에 있거나 옛 폴더를 가리키면 저장소 밖에 다시 만듭니다.
 5. 화면, TUI, 공용 런타임을 새 위치에서 다시 만들고 S3 완료 조건을 다시 실행합니다.
-6. 옛 폴더를 가리키는 `plugins/yield` 링크를 정리합니다. S6 임시 `HERMES_HOME`과 사번 폴더의 링크는 옛 폴더 절대 경로를 가리킵니다. 게이트웨이는 링크가 이미 있으면 다시 만들지 않습니다(`router.py:277-283`).
+6. 옛 폴더를 가리키는 `plugins/yield` 링크를 정리합니다. S6 임시 `HERMES_HOME`과 사번 폴더의 링크는 옛 폴더 절대 경로를 가리킵니다. 게이트웨이는 링크가 이미 있으면 다시 만들지 않습니다(`router.py:283-289`).
 7. S6 확인(부록 G의 새 압축 판정 포함)과 S7 확인을 새 위치에서 다시 실행합니다.
 8. 템플릿 도구에서 `vendor/`를 뺍니다(2.7절).
 9. 진행 기록(`DECISIONS.md`, `PROGRESS.md`, `MAPPING.md`, `TEMPLATE_MAP.md`)의 경로를 고칩니다.
@@ -483,9 +485,9 @@ Windows에서 로컬 시험을 하면 아래를 지킵니다.
 
 - `git archive`는 `-o` 파일로 받고 `tar -xf`로 풉니다. PowerShell 5.1 파이프는 바이너리를 바꿉니다.
 - 경로가 `vendor\yield-hermes\`만큼 길어집니다. `node_modules` 아래 경로가 260자를 넘으면 풀기나 빌드가 실패합니다. `git config core.longpaths true`와 Windows 긴 경로 설정이 켜져 있는지 확인합니다(**미확정**, 사내 PC 정책).
-- 사번 폴더의 `plugins\yield`는 junction입니다(`router.py:279-281`). 링크만 지우려면 `cmd /c rmdir <링크>`를 씁니다. PowerShell 5.1의 `Remove-Item -Recurse`는 링크 대상 안의 파일까지 지울 수 있으므로 쓰지 않습니다.
+- 사번 폴더의 `plugins\yield`는 junction입니다(`router.py:285-287`). 링크만 지우려면 `cmd /c rmdir <링크>`를 씁니다. PowerShell 5.1의 `Remove-Item -Recurse`는 링크 대상 안의 파일까지 지울 수 있으므로 쓰지 않습니다.
 - Windows venv는 `pyvenv.cfg`와 `Scripts\*.exe`에 만든 경로가 들어 있습니다. 옮기지 말고 다시 만듭니다.
-- Windows에서는 샌드박스 `none`만 됩니다(`router.py:59`). 로컬 시험용입니다.
+- Windows에서는 샌드박스 `none`만 됩니다(`router.py:64`). 로컬 시험용입니다.
 
 ---
 
@@ -525,18 +527,18 @@ Windows에서 로컬 시험을 하면 아래를 지킵니다.
 
 | 우리 구성 요소 | 원본 위치 | 템플릿의 자리(파일 경로) | 방식 | 빈자리 규칙 적용 여부 | 비고 |
 | --- | --- | --- | --- | --- | --- |
-| 게이트웨이 설정 | `router.py:504-526` argparse와 `YIELD_*` 환경변수 | | 템플릿 설정 클래스 필드로 | | 부록 B의 이름 |
-| 사번 인증 | `router.py:90` `employee_id`, `:392` 401 | | 템플릿 인증 의존성 또는 미들웨어 | | 쿠키 이름 **미확정** |
-| Origin 검사 | `router.py:96` `origin_allowed`, `:403-405` | | 미들웨어 | | |
-| PTY 차단 | `router.py:406-407` | | 미들웨어 또는 라우트 | | |
-| 사번 폴더 준비 | `router.py:251-284` `_prepare_home` | | 서비스 모듈 | | |
-| dashboard 환경 구성 | `router.py:286-298` `_environment` | | 서비스 모듈 | | |
-| dashboard 기동·대기·정지 | `router.py:306-354` | | 서비스 + lifespan | | |
-| 샌드박스 명령 | `router.py:106-198` | | 순수 함수 모듈 | | 그대로 복사 |
+| 게이트웨이 설정 | `router.py:522-547` argparse와 `YIELD_*` 환경변수 | | 템플릿 설정 클래스 필드로 | | 부록 B의 이름 |
+| 사번 인증 | `router.py:95` `employee_id`, `:408` 401 | | 템플릿 인증 의존성 또는 미들웨어 | | 쿠키 이름 **미확정** |
+| Origin 검사 | `router.py:101` `origin_allowed`, `:419-421` | | 미들웨어 | | |
+| PTY 차단 | `router.py:422-423` | | 미들웨어 또는 라우트 | | |
+| 사번 폴더 준비 | `router.py:257-290` `_prepare_home` | | 서비스 모듈 | | |
+| dashboard 환경 구성 | `router.py:292-304` `_environment` | | 서비스 모듈 | | |
+| dashboard 기동·대기·정지 | `router.py:312-360` | | 서비스 + lifespan | | |
+| 샌드박스 명령 | `router.py:111-203` | | 순수 함수 모듈 | | 그대로 복사 |
 | 공용 런타임 확인 | `shared_runtime.py` | | 시작 시 검사 | | |
-| HTTP 중계 | `router.py:433-466` | | catch-all 라우트 | | 재시도 규칙 유지 |
-| WS 중계 | `router.py:469-496` | | WebSocket 라우트 | | |
-| `/harness/*` 별칭 | `router.py:81-87`, `:384-389` | | 중계 함수 안 | | |
+| HTTP 중계 | `router.py:451-484` | | catch-all 라우트 | | 재시도 규칙 유지 |
+| WS 중계 | `router.py:487-514` | | WebSocket 라우트 | | |
+| `/harness/*` 별칭 | `router.py:86-92`, `:390-395` | | 중계 함수 안 | | |
 | 게이트웨이 로깅 | `router.py` `log` | | 템플릿 로거 | | |
 | 게이트웨이 오류 응답 | 401/403/502/503/504 JSON | | 템플릿 예외 처리기 | | 상태 코드는 유지 |
 | 상태 확인 | 없음 (dashboard `/api/health`) | | 템플릿 health | | |
@@ -801,7 +803,7 @@ grep -n "승인" docs/porting/DECISIONS.md
 
 **목표.** 비밀값과 설정의 자리를 정합니다. 엔진 설정(`config.yaml.template`)과 게이트웨이 설정(템플릿 설정 클래스)을 나눕니다.
 
-**입력.** `yield_addons/config.yaml.template`, `yield_addons/router.py:504-526`, `yield_addons/plugins/yield/oracle.py:14-31`, 부록 B, `TEMPLATE_MAP.md`의 설정·비밀값 행.
+**입력.** `yield_addons/config.yaml.template`, `yield_addons/router.py:522-547`, `yield_addons/plugins/yield/oracle.py:14-31`, 부록 B, `TEMPLATE_MAP.md`의 설정·비밀값 행.
 
 **할 일.**
 
@@ -812,8 +814,8 @@ grep -n "승인" docs/porting/DECISIONS.md
    - `platform_toolsets.cli: [hermes-cli, yield]`
    - `tools.tool_search.enabled: "off"` (따옴표 필수. 따옴표 없는 `off`는 YAML에서 false가 됩니다)
    - `auxiliary.background_review.enabled: false`, `curator.enabled: false`
-4. Oracle 비밀값은 `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_DSN`입니다. 게이트웨이가 시작할 때 한 번 읽어(`router.py:216` `oracle_env`) 각 dashboard 환경에 넣습니다(`router.py:292`). 파일로 줄 때는 `YIELD_ORACLE_ENV_FILE`이 가리키는 dotenv 파일의 `ORACLE_*` 키만 읽습니다(`oracle.py:21-31`).
-5. 게이트웨이가 dashboard에 넘기지 않는 환경변수 규칙을 그대로 지킵니다. `HERMES_*`, `ORACLE_*`(따로 넣음), `YIELD_*`, `XDG_*`, `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `PWD`는 걸러냅니다(`router.py:289-291`).
+4. Oracle 비밀값은 `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_DSN`입니다. 게이트웨이가 시작할 때 한 번 읽어(`router.py:221` `oracle_env`) 각 dashboard 환경에 넣습니다(`router.py:298`). 파일로 줄 때는 `YIELD_ORACLE_ENV_FILE`이 가리키는 dotenv 파일의 `ORACLE_*` 키만 읽습니다(`oracle.py:21-31`).
+5. 게이트웨이가 dashboard에 넘기지 않는 환경변수 규칙을 그대로 지킵니다. `HERMES_*`, `ORACLE_*`(따로 넣음), `YIELD_*`, `XDG_*`, `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `PWD`는 걸러냅니다(`router.py:295-297`).
 
 **완료 조건.**
 
@@ -996,8 +998,8 @@ HT yield_addons/tests/test_yield_plugin.py -q
    - **출력 토큰.** 출력 한도는 provider가 정한다고 설명돼 있습니다(`cli-config.yaml.example:151-152`). 서버 기본 출력 한도, 추론 토큰이 그 한도에 포함되는지, `finish_reason: length`가 나올 때 Hermes가 어떻게 이어가는지 확인합니다.
    - **스트리밍.** 웹 채팅은 스트리밍 이벤트로 글자를 보여 줍니다. 스트리밍 중 도구 호출 조각(tool_call delta) 형식이 OpenAI와 다르면 도구 인자가 깨집니다. Hermes가 비스트리밍으로 바꾸는 것은 특정 오류에서만입니다(`agent/chat_completion_helpers.py:3515-3562` 근처). 엔드포인트가 스트리밍을 지원하지 않으면 묻고, 사람이 정하면 스트리밍을 끄는 설정을 찾아 씁니다. CLI 시험만으로는 웹 채팅 스트리밍을 증명하지 못합니다. S13에서 `/api/ws`로 다시 확인합니다.
    - **추론 모델.** 사내 모델이 별도 추론 필드를 돌려주면 Hermes가 처리하는지 로그로 확인합니다.
-   - **사내 CA와 프록시.** 사내 인증서나 프록시가 필요하면 그 파일과 환경변수가 S11의 샌드박스 안에서도 보여야 합니다. 샌드박스는 `/etc/ssl`, `/etc/pki` 같은 정해진 경로만 보여 줍니다(`router.py:64-67`). 토큰을 명령으로 받는 방식(`key_cmd`)이면 그 명령도 샌드박스 안에서 돌아야 합니다.
-6. 시험이 끝나면 확인한 `model`, `providers`, `auxiliary` 값을 모두 `yield_addons/config.yaml.template`에 반영합니다. `model`만 바꾸면 `company-llm`이 정의되지 않습니다. 기존 사번 폴더의 `config.yaml`은 처음 한 번만 만들어지므로 템플릿을 바꿔도 반영되지 않습니다(`router.py:256-262`). 운영 전이라 기존 사번 폴더가 없으면 상관없습니다.
+   - **사내 CA와 프록시.** 사내 인증서나 프록시가 필요하면 그 파일과 환경변수가 S11의 샌드박스 안에서도 보여야 합니다. 샌드박스는 `/etc/ssl`, `/etc/pki` 같은 정해진 경로만 보여 줍니다(`router.py:69-72`). 토큰을 명령으로 받는 방식(`key_cmd`)이면 그 명령도 샌드박스 안에서 돌아야 합니다.
+6. 시험이 끝나면 확인한 `model`, `providers`, `auxiliary` 값을 모두 `yield_addons/config.yaml.template`에 반영합니다. `model`만 바꾸면 `company-llm`이 정의되지 않습니다. 기존 사번 폴더의 `config.yaml`은 처음 한 번만 만들어지므로 템플릿을 바꿔도 반영되지 않습니다(`router.py:262-268`). 운영 전이라 기존 사번 폴더가 없으면 상관없습니다.
 
 **완료 조건.**
 
@@ -1070,7 +1072,7 @@ PY -c "print(len(open('yield_addons/plugins/yield/instructions/behavior.md',enco
 
 **할 일.**
 
-1. 결과 위치 규칙을 확인합니다. `results_root()`는 `HERMES_DASHBOARD_FILES_ROOT`가 있으면 `<그 폴더>/yield_results`입니다(`results.py:34-46`). 게이트웨이가 띄운 dashboard에는 이 변수가 사번 작업 폴더로 들어갑니다(`router.py:296`).
+1. 결과 위치 규칙을 확인합니다. `results_root()`는 `HERMES_DASHBOARD_FILES_ROOT`가 있으면 `<그 폴더>/yield_results`입니다(`results.py:34-46`). 게이트웨이가 띄운 dashboard에는 이 변수가 사번 작업 폴더로 들어갑니다(`router.py:302`).
 2. 결과 폴더 구조를 확인합니다. `yield_results/<result_id>/` 안에 `meta.json`, 표마다 `.jsonl`과 `.csv`, HTML, PNG, 맨 마지막에 `artifacts.json`이 생깁니다(`results.py:340-352`, `README.md:282-290`).
 3. 소유권 규칙을 확인합니다. 결과는 `meta.session_id`가 요청의 `session_id`와 정확히 같고, 그 세션이 이 사번의 `HERMES_HOME/state.db`에 있을 때만 응답합니다. 아니면 404입니다(`plugin_api.py:202-210`).
 4. 결과 보관 기간과 정리 정책을 사람에게 묻습니다. 지금은 지우는 코드가 없습니다(**미확정**, 7장 D-10).
@@ -1095,14 +1097,14 @@ HT yield_addons/tests/test_plugin_api.py yield_addons/tests/test_run_tool.py -q
 
 **목표.** 템플릿 앱에 게이트웨이의 첫 부분을 만듭니다. 쿠키로 사번을 얻고, 브라우저 Origin을 검사하고, `/api/pty`를 막습니다. 아직 dashboard는 띄우지 않습니다.
 
-**입력.** `yield_addons/router.py:56-57`, `:90-104`, `:392-407`, `tests/test_router.py:151-170`, `MAPPING.md`.
+**입력.** `yield_addons/router.py:61-62`, `:95-109`, `:408-423`, `tests/test_router.py:151-170`, `MAPPING.md`.
 
 **할 일.**
 
-1. `employee_id`(`router.py:90-93`)와 `origin_allowed`(`:96-103`)를 템플릿의 인증 자리로 옮깁니다. 함수 본문은 그대로 복사합니다.
+1. `employee_id`(`router.py:95-98`)와 `origin_allowed`(`:101-108`)를 템플릿의 인증 자리로 옮깁니다. 함수 본문은 그대로 복사합니다.
    - 쿠키 이름 기본값은 `lastuser`, 형식은 `[A-Za-z0-9_-]{1,32}`입니다. 사번이 그대로 폴더 이름이 되므로 이 형식 검사는 경로 탈출 방어입니다. 느슨하게 바꾸지 않습니다.
    - 쿠키 말고 다른 헤더는 보지 않습니다(`tests/test_router.py:155`).
-2. 요청 처리 순서를 지킵니다(`router.py:397-407`).
+2. 요청 처리 순서를 지킵니다(`router.py:413-423`).
    1. 쿠키가 없거나 형식이 틀리면 401.
    2. WebSocket 업그레이드나 POST/PUT/PATCH/DELETE에 브라우저 `Origin`이 있는데 같은 origin도 아니고 허용 목록에도 없으면 403.
    3. 경로가 `/api/pty`이거나 `/api/pty/`로 시작하면 403.
@@ -1136,13 +1138,13 @@ curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" http://127.0.0.1
 
 **목표.** 사번의 첫 요청에 그 사번의 폴더와 `HERMES_HOME`을 준비하고, Hermes dashboard 프로세스를 띄우고, 준비될 때까지 기다리고, 앱이 꺼질 때 모두 끄는 서비스를 만듭니다.
 
-**입력.** `yield_addons/router.py:200-354`(`default_users_root`, `dsn_loopback_port`, `oracle_env`, `Backend`, `Router`), `shared_runtime.py`, `tests/test_router.py:273-330`, `tests/test_shared_runtime.py`, `tests/test_auto_learning_off.py`.
+**입력.** `yield_addons/router.py:205-360`(`default_users_root`, `dsn_loopback_port`, `oracle_env`, `Backend`, `Router`), `shared_runtime.py`, `tests/test_router.py:273-330`, `tests/test_shared_runtime.py`, `tests/test_auto_learning_off.py`.
 
 **할 일.**
 
-1. `Backend`, `Router`(`router.py:225-354`)를 템플릿의 서비스 모듈로 옮깁니다. 이름은 템플릿 관례를 따라도 되지만 동작은 그대로 둡니다.
+1. `Backend`, `Router`(`router.py:230-360`)를 템플릿의 서비스 모듈로 옮깁니다. 이름은 템플릿 관례를 따라도 되지만 동작은 그대로 둡니다.
 2. 경로 상수를 설정으로 바꿉니다. 지금 `router.py`는 자기 파일 위치로 Hermes 루트를 정합니다. 템플릿 앱은 그 자리에 있지 않으므로 설정으로 받습니다. 이름과 기본값은 부록 B.2입니다.
-   - `REPO`(`router.py:55`)는 Hermes 루트입니다. dashboard의 작업 폴더(`cwd`, `:302`)이고 샌드박스 읽기 목록(`:173`)입니다. 설정 `hermes_repo`로 받습니다. 기본값은 템플릿 루트 기준 상대 경로 `vendor/yield-hermes`입니다. 앱 시작 때 템플릿 루트(설정 모듈 파일 위치에서 구함)를 기준으로 절대 경로로 바꿉니다. 현재 작업 폴더 기준으로 풀지 않습니다. `<hermes_repo>/yield_addons/config.yaml.template`이 없으면 시작을 거부합니다.
+   - `REPO`(`router.py:60`)는 Hermes 루트입니다. dashboard의 작업 폴더(`cwd`, `:308`)이고 샌드박스 읽기 목록(`:178`)입니다. 설정 `hermes_repo`로 받습니다. 기본값은 템플릿 루트 기준 상대 경로 `vendor/yield-hermes`입니다. 앱 시작 때 템플릿 루트(설정 모듈 파일 위치에서 구함)를 기준으로 절대 경로로 바꿉니다. 현재 작업 폴더 기준으로 풀지 않습니다. `<hermes_repo>/yield_addons/config.yaml.template`이 없으면 시작을 거부합니다.
    - `ADDONS`(`:53`)는 `<hermes_repo>/yield_addons`입니다. `config.yaml.template`과 플러그인 링크 대상이 여기 있습니다.
    - `python`(`Router.python`, `:243`, 기본 `sys.executable`)은 dashboard를 띄울 Python입니다. 설정 `hermes_python`으로 받습니다. 기본값 없이 반드시 지정합니다. 값은 S3의 `PY`(`<HERMES_VENV>` 안의 Python)입니다. 샌드박스 읽기 목록의 `sys.prefix`, `sys.base_prefix`(`:173`)도 이 Python의 값으로 바꿔야 합니다. 그 Python으로 `-c "import sys; print(sys.prefix, sys.base_prefix)"`를 실행해 얻습니다.
    - `users_root`(`:526`, `default_users_root` `:200-203`)는 설정 `users_root`로 받습니다. 기본값 없이 반드시 지정합니다. 기본값 계산을 그대로 쓰면 `vendor/SYLDAIX`가 되어 사번 데이터가 저장소 안에 생깁니다(2.5절).
@@ -1157,7 +1159,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" http://127.0.0.1
 5. 기동 잠금을 지킵니다. 모든 기동이 하나의 `asyncio.Lock`을 씁니다(`:247-248`). 두 사번이 동시에 시작해도 같은 포트를 받지 않게 하려는 것입니다.
 6. 기동 대기를 지킵니다. `/api/health`가 200이 될 때까지 최대 240번 시도하고 시도 사이에 0.5초 쉽니다. 각 요청 시간이 더해지므로 전체가 정확히 120초는 아닙니다. 프로세스가 죽으면 502, 시도가 다 끝나면 프로세스를 끄고 504입니다(`:330-343`). 전체 시간 상한을 정확히 두고 싶으면 동작 변경이므로 묻습니다.
 7. 앱 종료 때 모든 dashboard에 SIGTERM을 보내고 15초 기다린 뒤 남으면 kill합니다(`:345-354`). 템플릿의 `lifespan` 종료 처리에 넣습니다.
-8. 앱 시작 때 공용 런타임을 확인합니다(`shared_runtime.require`, `router.py:516`). 빠진 것이 있으면 시작을 거부합니다. `shared_runtime.py`는 `<hermes_repo>/yield_addons/`(기본 `vendor/yield-hermes/yield_addons/`)에 있으므로 템플릿 앱에서 import하려면 그 폴더를 import 경로에 넣거나 파일 경로로 불러와야 합니다. 또 `--node`를 주지 않으면 node 위치를 PM에 물으려고 현재 Python(`sys.executable`)으로 `from pm import installed_package`를 실행합니다(`shared_runtime.py:29-40`). 게이트웨이 Python에 Hermes `pm` 패키지가 없으면 실패합니다. 둘 중 하나를 고릅니다. 검증한 node 절대 경로를 설정(`YIELD_NODE`에 해당)으로 넘기거나, 확인을 `hermes_python`으로 실행합니다(`hermes_python yield_addons/shared_runtime.py ...`).
+8. 앱 시작 때 공용 런타임을 확인합니다(`shared_runtime.require`, `router.py:537`). 빠진 것이 있으면 시작을 거부합니다. `shared_runtime.py`는 `<hermes_repo>/yield_addons/`(기본 `vendor/yield-hermes/yield_addons/`)에 있으므로 템플릿 앱에서 import하려면 그 폴더를 import 경로에 넣거나 파일 경로로 불러와야 합니다. 또 `--node`를 주지 않으면 node 위치를 PM에 물으려고 현재 Python(`sys.executable`)으로 `from pm import installed_package`를 실행합니다(`shared_runtime.py:29-40`). 게이트웨이 Python에 Hermes `pm` 패키지가 없으면 실패합니다. 둘 중 하나를 고릅니다. 검증한 node 절대 경로를 설정(`YIELD_NODE`에 해당)으로 넘기거나, 확인을 `hermes_python`으로 실행합니다(`hermes_python yield_addons/shared_runtime.py ...`).
 9. 포트 범위(`--backend-ports`, 기본 9142-9149)가 동시 사용자 수의 상한입니다. 쉬는 dashboard를 끄는 기능은 없습니다(`PORTING.md:548`). 운영 동시 사용자 수를 사람에게 묻습니다(**미확정**, 7장 D-9).
 10. 이 단계에서는 샌드박스를 `none`으로 둡니다. S11에서 켭니다.
 
@@ -1187,7 +1189,7 @@ pgrep -f "hermes_cli.main dashboard" | wc -l                                # �
 
 **목표.** Linux에서 사번 dashboard를 pasta와 bwrap으로 가둡니다.
 
-**입력.** `yield_addons/router.py:58-67`, `:106-198`, `PORTING.md:65-86`, `README.md:155-172`, `tests/test_router.py:194-260`, `:346-407`.
+**입력.** `yield_addons/router.py:63-72`, `:111-203`, `PORTING.md:65-86`, `README.md:155-172`, `tests/test_router.py:194-260`, `:346-407`.
 
 **할 일.**
 
@@ -1197,11 +1199,11 @@ pgrep -f "hermes_cli.main dashboard" | wc -l                                # �
    - 일반 사용자의 user namespace가 허용되는지.
    - `/dev/net/tun`이 있는지.
    - 컨테이너라면 `--security-opt seccomp=unconfined`, `--security-opt systempaths=unconfined`, `--device /dev/net/tun`을 줄 수 있는지(`PORTING.md:80-84`).
-2. `sandbox_policy`, `bwrap_command`, `outside`, `dashboard_command`, `choose_sandbox`(`router.py:106-198`)와 상수(`:58-67`)를 순수 함수 모듈로 그대로 옮깁니다. S10의 경로 설정(`hermes_repo`, `hermes_python`의 prefix)을 인자로 받게 합니다.
-3. 시작 때 필요한 명령이 없으면 시작을 거부하는 동작을 지킵니다(`router.py:518-520`).
+2. `sandbox_policy`, `bwrap_command`, `outside`, `dashboard_command`, `choose_sandbox`(`router.py:111-203`)와 상수(`:63-72`)를 순수 함수 모듈로 그대로 옮깁니다. S10의 경로 설정(`hermes_repo`, `hermes_python`의 prefix)을 인자로 받게 합니다.
+3. 시작 때 필요한 명령이 없으면 시작을 거부하는 동작을 지킵니다(`router.py:539-541`).
 4. `none`을 고르면 시작할 때와 dashboard를 띄울 때마다 경고를 남기는 동작을 지킵니다(`:62`, `:321-323`, `:521-522`).
 5. Oracle DSN이 `localhost`(SSH 터널)를 가리키면 그 포트만 샌드박스 안에서 열립니다(`:206-213`). 사내 Oracle이 네트워크 주소라면 이 경로는 쓰이지 않습니다.
-6. 사내 LLM과 사내 Oracle에 샌드박스 안에서 닿는지 확인합니다. pasta는 바깥 네트워크를 NAT로 내보냅니다. 사내 프록시 환경변수(`HTTPS_PROXY` 등)가 필요하면 게이트웨이 환경에서 그대로 넘어갑니다(`router.py:289-291`이 걸러내지 않음).
+6. 사내 LLM과 사내 Oracle에 샌드박스 안에서 닿는지 확인합니다. pasta는 바깥 네트워크를 NAT로 내보냅니다. 사내 프록시 환경변수(`HTTPS_PROXY` 등)가 필요하면 게이트웨이 환경에서 그대로 넘어갑니다(`router.py:295-297`이 걸러내지 않음).
 
 **완료 조건.**
 
@@ -1230,12 +1232,12 @@ HT yield_addons/tests/test_router.py -q -rs -k bwrap                 # 원본 �
 
 **목표.** 인증을 통과한 요청을 그 사번의 dashboard로 그대로 넘깁니다.
 
-**입력.** `yield_addons/router.py:68-78`, `:81-87`, `:356-389`, `:409-496`, `tests/test_router.py:39-131`, `tests/test_router_alias.py`, `tests/test_router_upstream_reset.py`.
+**입력.** `yield_addons/router.py:73-83`, `:86-92`, `:362-395`, `:427-514`, `tests/test_router.py:39-131`, `tests/test_router_alias.py`, `tests/test_router_upstream_reset.py`.
 
 **할 일.**
 
 1. 템플릿 앱에 catch-all HTTP 라우트와 catch-all WebSocket 라우트를 만듭니다. 다른 템플릿 라우트(상태 확인 등)보다 뒤에 등록합니다.
-2. HTTP 중계(`router.py:433-466`) 규칙을 지킵니다.
+2. HTTP 중계(`router.py:451-484`) 규칙을 지킵니다.
    - hop-by-hop 헤더(`:68-69`)를 빼고, `X-Hermes-Session-Token`에 그 사번의 토큰을 넣습니다.
    - `Cookie`, `Origin`, `Authorization`을 dashboard에 넘기지 않습니다(`README.md:175-177`). 지금 코드는 hop-by-hop 목록으로 걸러냅니다. 옮긴 뒤 이 세 헤더가 빠지는지 테스트로 확인합니다.
    - 경로와 쿼리 문자열은 원문(raw) 그대로 넘깁니다. 디코딩하지 않습니다.
@@ -1243,7 +1245,7 @@ HT yield_addons/tests/test_router.py -q -rs -k bwrap                 # 원본 �
    - 응답 본문은 디코딩하지 않고 흘려보내며 `Content-Length`를 유지합니다(`:461-462`).
    - 재시도 규칙: 본문 없는 GET/HEAD가 죽은 keep-alive 연결 때문에 실패하면 새 연결로 한 번만 다시 보냅니다. POST는 다시 보내지 않고 502 JSON을 돌려줍니다(`:443-455`, `tests/test_router_upstream_reset.py`).
    - 상위 keep-alive를 dashboard(uvicorn 5초)보다 먼저 끊습니다(`UPSTREAM_KEEPALIVE_SECONDS = 3.0`, `:75`, `tests/test_router_upstream_reset.py:255`).
-3. WebSocket 중계(`router.py:469-496`) 규칙을 지킵니다.
+3. WebSocket 중계(`router.py:487-514`) 규칙을 지킵니다.
    - 쿼리에서 `token`, `ticket`, `internal`을 지우고 `token`에 그 사번의 토큰을 넣습니다.
    - 하위 프로토콜(`Sec-WebSocket-Protocol`)을 그대로 넘깁니다.
    - 메시지 크기 제한을 두지 않습니다(`max_msg_size=0`).
@@ -1254,7 +1256,7 @@ HT yield_addons/tests/test_router.py -q -rs -k bwrap                 # 원본 �
 
    | 상황 | 상태 | 본문 | 위치 |
    | --- | --- | --- | --- |
-   | 쿠키 없음, 형식 틀림 | 401 | JSON `{"error":"unauthenticated","detail":"lastuser cookie missing or invalid"}` | `router.py:392-394` |
+   | 쿠키 없음, 형식 틀림 | 401 | JSON `{"error":"unauthenticated","detail":"lastuser cookie missing or invalid"}` | `router.py:408-410` |
    | Origin 거부 | 403 | JSON `{"error":"forbidden","detail":"origin not allowed"}` | `:405` |
    | PTY | 403 | JSON `{"error":"forbidden","detail":"PTY is disabled"}` | `:407` |
    | 빈 포트 없음 | 503 | 텍스트 `no free dashboard port` | `:314` |
@@ -1262,7 +1264,7 @@ HT yield_addons/tests/test_router.py -q -rs -k bwrap                 # 원본 �
    | 기동 시간 초과 | 504 | 텍스트 `dashboard did not start` | `:343` |
    | 중계 연결 실패 | 502 | JSON `{"detail":"employee dashboard unreachable"}` | `:455` |
 
-6. 프론트엔드 화면(`yield_addons/web_console/dist`)을 `/`와 `/yield-ui/`에서 내주는 부분(`router.py:409-426`)은 이번 범위가 아닙니다. 그 바로 아래의 사번 dashboard 선택과 HTTP/WS 분기(`:427-430`)는 반드시 옮깁니다. UI 부분은 옮기지 않고 `MAPPING.md`에 "프론트엔드 팀과 결정"으로 적습니다(**미확정**, 7장 D-12). 옮기지 않으면 `/`는 dashboard로 넘어갑니다.
+6. 프론트엔드 화면(`yield_addons/web_console/dist`)을 `/`와 `/yield-ui/`에서 내주는 부분(`router.py:427-444`)은 이번 범위가 아닙니다. 그 바로 아래의 사번 dashboard 선택과 HTTP/WS 분기(`:445-448`)는 반드시 옮깁니다. UI 부분은 옮기지 않고 `MAPPING.md`에 "프론트엔드 팀과 결정"으로 적습니다(**미확정**, 7장 D-12). 옮기지 않으면 `/`는 dashboard로 넘어갑니다.
 
 **완료 조건.**
 
@@ -1381,10 +1383,10 @@ ls <users_root>/TEST0001/yield_results/*/background_report.txt
 
 **할 일.**
 
-1. 게이트웨이의 모든 `log.*` 호출을 템플릿 로거로 바꿉니다. 메시지 내용은 유지합니다. 예외가 하나 있습니다. 무샌드박스 경고(`router.py:321-323`)는 사번을 그대로 찍습니다. 사번을 로그에 남기면 안 된다고 정해지면(7장 D-11) 사번 대신 해시 앞 16자처럼 승인된 비식별 값을 씁니다.
+1. 게이트웨이의 모든 `log.*` 호출을 템플릿 로거로 바꿉니다. 메시지 내용은 유지합니다. 예외가 하나 있습니다. 무샌드박스 경고(`router.py:327-329`)는 사번을 그대로 찍습니다. 사번을 로그에 남기면 안 된다고 정해지면(7장 D-11) 사번 대신 해시 앞 16자처럼 승인된 비식별 값을 씁니다.
 2. 남길 사건: 시작(샌드박스 종류), `none` 경고, dashboard 기동(포트), 기동 실패(502/504), 중계 실패(502), 재시도, 공용 런타임 거부.
 3. 남기지 않을 것: 쿠키 값, 세션 토큰, Oracle 설정, LLM 키, 요청 본문, 대화 내용.
-4. 사번 dashboard 로그는 `<users_root>/<사번>/.hermes/dashboard.log`와 `.hermes/logs/`에 쌓입니다(`router.py:301`). 사내 로그 수집기가 이 경로를 읽을지 사람에게 묻습니다(**미확정**, 7장 D-11). 로그 회전(rotate) 정책도 묻습니다.
+4. 사번 dashboard 로그는 `<users_root>/<사번>/.hermes/dashboard.log`와 `.hermes/logs/`에 쌓입니다(`router.py:307`). 사내 로그 수집기가 이 경로를 읽을지 사람에게 묻습니다(**미확정**, 7장 D-11). 로그 회전(rotate) 정책도 묻습니다.
 5. 상태 확인 엔드포인트를 템플릿 방식으로 만듭니다. 이 엔드포인트는 쿠키 없이 응답해야 하므로 catch-all 중계보다 앞에 둡니다. 경로가 `/api/health`와 겹치지 않게 합니다. `/api/health`는 사번 dashboard의 상태 확인이고 쿠키가 필요합니다.
 
 **완료 조건.** 게이트웨이를 띄우고 R-1~R-4를 돌린 뒤 로그에 비밀값이 없습니다.
@@ -1464,7 +1466,7 @@ HT yield_addons/tests -q -rs                          # vendor/yield-hermes에�
 3. 실행 명령은 템플릿 방식으로 합니다. 게이트웨이는 기본적으로 `127.0.0.1`에서 받고 사내 프록시 뒤에 둡니다. 쿠키에 서명이 없어서, 게이트웨이 포트에 닿는 사람은 아무 사번이나 쓸 수 있습니다(`PORTING.md:396-399`). 프록시 말고는 게이트웨이 포트에 닿지 못하게 네트워크를 막습니다.
    프록시 뒤에 두는 것만으로는 부족합니다. 브라우저 사용자가 `lastuser` 쿠키를 직접 바꿔 보내면 게이트웨이는 그 값을 믿습니다. 프록시가 인증된 사용자로 `lastuser`를 항상 덮어쓰는지, 또는 다른 방법으로 검증하는지 사람에게 확인합니다(7장 D-15). 확인한 뒤 프록시를 거쳐 다른 사번 쿠키를 보내는 위조 시험을 하고, 자기 사번으로 처리되거나 거절되는지 기록합니다.
 4. 프록시가 `Host` 헤더를 바꾸면 프록시의 바깥 주소를 허용 Origin에 넣습니다(`PORTING.md:393-395`).
-5. 게이트웨이는 한 번에 하나만 돕니다. 사번별 dashboard 목록과 포트 할당이 프로세스 메모리에 있기 때문입니다(`router.py:236-248`).
+5. 게이트웨이는 한 번에 하나만 돕니다. 사번별 dashboard 목록과 포트 할당이 프로세스 메모리에 있기 때문입니다(`router.py:241-254`).
    - uvicorn `--workers`는 1입니다. 2 이상이면 같은 사번의 dashboard가 둘 뜹니다.
    - 쿠버네티스 replica도 1입니다. 배포 교체는 "옛 인스턴스를 끄고 dashboard가 모두 끝난 것을 확인한 뒤 새 인스턴스를 켠다" 순서입니다. 롤링 업데이트로 두 인스턴스가 같은 `users_root`를 동시에 쓰면 안 됩니다.
    - 게이트웨이가 비정상 종료하면 dashboard 자식이 남을 수 있습니다. 새로 켜기 전에 `pgrep -f "hermes_cli.main dashboard"`로 남은 프로세스를 찾아 정리하는 절차를 운영 문서에 넣습니다.
@@ -1570,7 +1572,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | 증상 | 원인 | 대처 |
 | --- | --- | --- |
 | 모델이 Yield 도구를 모르고 `tool_search`만 부름 | Tool Search가 플러그인 도구를 숨김 | 사번 `config.yaml`에 `tools.tool_search.enabled: "off"`(따옴표 포함)가 있는지 확인 (`PORTING.md:519`) |
-| 로그에 `custom/main requested but no endpoint credentials found` | provider 설정에 키가 없음 | `providers.<이름>.key_env`가 가리키는 환경변수가 게이트웨이 환경에 있는지 확인. 게이트웨이는 `HERMES_*`, `ORACLE_*`, `YIELD_*`, `XDG_*`가 아닌 변수를 dashboard로 넘김 (`router.py:289-291`) |
+| 로그에 `custom/main requested but no endpoint credentials found` | provider 설정에 키가 없음 | `providers.<이름>.key_env`가 가리키는 환경변수가 게이트웨이 환경에 있는지 확인. 게이트웨이는 `HERMES_*`, `ORACLE_*`, `YIELD_*`, `XDG_*`가 아닌 변수를 dashboard로 넘김 (`router.py:295-297`) |
 | 압축이나 제목 생성에서 외부 주소로 연결 시도, 시간 초과 | 주 provider가 비어 있거나 `auxiliary.<작업>.provider`가 다른 provider를 가리킴. 주 provider가 정해져 있으면 `auto`는 외부를 찾지 않음 (`agent/auxiliary_client.py:4627-4639`) | `model.provider`를 확인하고 S6의 `auxiliary.<작업>.provider: "main"` |
 | S6 압축 시험에서 압축이 아예 돌지 않음 | 임계값이 커서, 메시지가 적어서, 또는 `--resume` 첫 턴이라 미룸 | `compression.threshold_tokens`, `protect_last_n: 4`를 넣고 같은 세션으로 턴을 더 보냄. 부록 G.7 |
 | 압축 로그에 `Summary generation failed` | 요약 응답이 비었거나 출력 한도에 잘림, 인증이나 연결 실패 | 요약 내용이 아니라 이 줄의 이유로 원인을 찾음. 모델에게 직접 요약을 시켜 시험하지 않음. 부록 G.7 |
@@ -1591,7 +1593,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | 완료 알림이 오지 않음 | 채팅 세션이 정리됨 또는 알림 꺼짐 | `background_report.txt`를 직접 읽음. `display.background_process_notifications` 확인 |
 | 결과 API가 모두 404 | `session_id` 불일치, `state.db`에 세션 행이 아직 없음, `artifacts.json` 없는 예전 결과, `yield_results`가 작업 폴더 밖 링크 | 의도된 동작. 새 세션은 `state.db`에 행이 생긴 뒤 조회 (`PORTING.md:711-716`) |
 | Oracle `DPY-4024` 또는 `DPI-1067` | 호출 시간 제한 | 채팅은 60초. 모델이 백그라운드 실행기로 다시 돌려야 함 (S14) |
-| 사용자 스킬에 이상한 규칙이 생김 | 자동 학습이 켜져 있음 | 사번 `config.yaml`의 두 스위치 확인. 게이트웨이가 시작할 때 고침 (`router.py:269-276`) |
+| 사용자 스킬에 이상한 규칙이 생김 | 자동 학습이 켜져 있음 | 사번 `config.yaml`의 두 스위치 확인. 게이트웨이가 시작할 때 고침 (`router.py:275-282`) |
 
 ---
 
@@ -1687,22 +1689,22 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 | 지금 이름 (옵션 / 환경변수) | 기본값 | 뜻 | 읽는 곳 |
 | --- | --- | --- | --- |
-| `--host` | `127.0.0.1` | 게이트웨이가 받는 주소 | `router.py:506` |
-| `--port` | `9141` | 게이트웨이 포트 | `router.py:507` |
-| `--backend-ports` | `9142-9149` | 사번 dashboard 포트 범위. 동시 사용자 상한 | `router.py:508` |
-| `--allowed-origin` (여러 번) | 없음 | 같은 origin 외 허용 Origin | `router.py:509` |
-| `--sandbox` / `YIELD_SANDBOX` | `auto` | `auto`, `seatbelt`, `bwrap`, `none` | `router.py:511` |
-| `YIELD_USERS_ROOT` → `users_root` | 없음. 반드시 지정 | 사번 폴더 루트. 저장소 밖 영속 위치. 지정하지 않으면 지금 코드는 `<Hermes 루트 상위>/SYLDAIX`, 곧 `vendor/SYLDAIX`를 고르므로 쓰지 않습니다(2.5절) | `router.py:200-203`, `:526` |
+| `--host` | `127.0.0.1` | 게이트웨이가 받는 주소 | `router.py:524` |
+| `--port` | `9141` | 게이트웨이 포트 | `router.py:525` |
+| `--backend-ports` | `9142-9149` | 사번 dashboard 포트 범위. 동시 사용자 상한 | `router.py:526` |
+| `--allowed-origin` (여러 번) | 없음 | 같은 origin 외 허용 Origin | `router.py:527` |
+| `--sandbox` / `YIELD_SANDBOX` | `auto` | `auto`, `seatbelt`, `bwrap`, `none` | `router.py:529` |
+| `YIELD_USERS_ROOT` → `users_root` | 없음. 반드시 지정 | 사번 폴더 루트. 저장소 밖 영속 위치. 지정하지 않으면 지금 코드는 `<Hermes 루트 상위>/SYLDAIX`, 곧 `vendor/SYLDAIX`를 고르므로 쓰지 않습니다(2.5절) | `router.py:205-208`, `:547` |
 | `--tools-dir` / `YIELD_TOOLS_DIR` → `tools_dir` | `<hermes_repo>/.build/yield-tools` | 공용 PM 도구 저장소. 운영은 저장소 밖 버전별 폴더 | `shared_runtime.py:87-89` |
 | `--node` / `YIELD_NODE` → `node` | `tools_dir`에 PM이 설치한 node | TUI용 node | `shared_runtime.py:90-91` |
 | `--tui-dir` / `YIELD_TUI_DIR` → `tui_dir` | `<hermes_repo>/ui-tui` | 미리 빌드한 TUI | `shared_runtime.py:92-93` |
-| (새로) `hermes_repo` | `vendor/yield-hermes` (템플릿 루트 기준 상대 경로. 시작 때 절대 경로로 바꿈) | Hermes 루트. 지금은 `router.py:55` `REPO`, `:53` `ADDONS`가 파일 위치로 고정 | S10 |
-| (새로) `hermes_python` | 없음. 반드시 지정 | dashboard를 띄울 Python. `<HERMES_VENV>/bin/python`(Windows는 `Scripts\python.exe`). 지금은 `Router.python`(`router.py:243`) 기본 `sys.executable` | S3, S10 |
-| (새로) 쿠키 이름 | `lastuser` | 지금은 `router.py:56` 상수 | S9, D-2 |
+| (새로) `hermes_repo` | `vendor/yield-hermes` (템플릿 루트 기준 상대 경로. 시작 때 절대 경로로 바꿈) | Hermes 루트. 지금은 `router.py:60` `REPO`, `:57` `ADDONS`가 파일 위치로 고정 | S10 |
+| (새로) `hermes_python` | 없음. 반드시 지정 | dashboard를 띄울 Python. `<HERMES_VENV>/bin/python`(Windows는 `Scripts\python.exe`). 지금은 `Router.python`(`router.py:249`) 기본 `sys.executable` | S3, S10 |
+| (새로) 쿠키 이름 | `lastuser` | 지금은 `router.py:61` 상수 | S9, D-2 |
 
 ### B.3 게이트웨이가 dashboard마다 정하는 것 (사람이 지정하지 않음)
 
-`HOME`, `USERPROFILE`, `HERMES_HOME`, `TMPDIR`, `TEMP`, `TMP`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_DASHBOARD_FILES_ROOT`, `PATH`(`router.py:293-297`), `HERMES_RUNTIME_DIR`, `HERMES_NODE`, `HERMES_TUI_DIR`, `HERMES_DISABLE_LAZY_INSTALLS`(`shared_runtime.py` `Runtime.env`), 그리고 `ORACLE_*`(`router.py:292`).
+`HOME`, `USERPROFILE`, `HERMES_HOME`, `TMPDIR`, `TEMP`, `TMP`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_DASHBOARD_FILES_ROOT`, `PATH`(`router.py:299-303`), `HERMES_RUNTIME_DIR`, `HERMES_NODE`, `HERMES_TUI_DIR`, `HERMES_DISABLE_LAZY_INSTALLS`(`shared_runtime.py` `Runtime.env`), 그리고 `ORACLE_*`(`router.py:298`).
 
 ### B.4 그 밖
 
@@ -1749,12 +1751,12 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 | 원본 | 템플릿 쪽 예시 | 내용 |
 | --- | --- | --- |
-| `router.py:504-526` argparse | `app/core/config.py` 설정 필드 | 부록 B.2 |
-| `router.py:56-57`, `:90-104`, `:392-407` | `app/api/deps.py` 또는 `app/middleware/employee.py` | 쿠키, Origin, PTY 차단 |
-| `router.py:58-67`, `:106-198` | `app/services/sandbox.py` | 순수 함수 그대로 |
-| `router.py:200-354` | `app/services/employee_backends.py` | 폴더 준비, 환경, 기동, 정지 |
-| `router.py:68-87`, `:356-389`, `:433-496` | `app/api/routes/proxy.py` | HTTP, WS 중계, 별칭 |
-| `router.py:409-426` | 옮기지 않음 (D-12) | UI 서빙. `:427-430`의 dashboard 선택과 분기는 `proxy.py`로 옮김 |
+| `router.py:522-547` argparse | `app/core/config.py` 설정 필드 | 부록 B.2 |
+| `router.py:61-62`, `:95-109`, `:408-423` | `app/api/deps.py` 또는 `app/middleware/employee.py` | 쿠키, Origin, PTY 차단 |
+| `router.py:63-72`, `:111-203` | `app/services/sandbox.py` | 순수 함수 그대로 |
+| `router.py:205-360` | `app/services/employee_backends.py` | 폴더 준비, 환경, 기동, 정지 |
+| `router.py:73-92`, `:362-395`, `:451-514` | `app/api/routes/proxy.py` | HTTP, WS 중계, 별칭 |
+| `router.py:427-444` | 옮기지 않음 (D-12) | UI 서빙. `:445-448`의 dashboard 선택과 분기는 `proxy.py`로 옮김 |
 | `router.py` `main()`의 시작과 종료 | `app/main.py` `create_app()`, `lifespan` | 공용 런타임 확인, 샌드박스 확인, dashboard 정리 |
 
 ### C.3 테스트 대응
@@ -2013,7 +2015,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 ```text
 설명서 4장 S10 "사번별 dashboard 관리"를 하십시오.
-- router.py:200-354(Backend, Router, _prepare_home, _environment, backend, _wait_ready, stop_all)를 템플릿 서비스 모듈로 옮기고 동작은 바꾸지 마십시오.
+- router.py:205-360(Backend, Router, _prepare_home, _environment, backend, _wait_ready, stop_all)를 템플릿 서비스 모듈로 옮기고 동작은 바꾸지 마십시오.
 - REPO, ADDONS, python, users_root, 공용 런타임 경로를 설명서 부록 B.2의 설정(hermes_repo 기본값 vendor/yield-hermes, hermes_python, users_root, tools_dir, node, tui_dir)으로 바꾸십시오. hermes_python과 users_root는 기본값 없이 반드시 지정하게 하십시오.
 - 샌드박스 읽기 목록의 sys.prefix/sys.base_prefix를 hermes_python의 값으로 바꾸십시오.
 - 기동 잠금(asyncio.Lock 하나), 120초 대기, 502/504, 종료 시 SIGTERM 후 15초 뒤 kill을 지키십시오. 종료 처리는 템플릿 lifespan에 넣으십시오.
@@ -2030,7 +2032,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 설명서 4장 S11 "샌드박스"를 하십시오.
 - D-5(운영 환경) 답이 없으면 시작하지 말고 보고하십시오.
 - pasta --help에 --host-lo-to-ns-lo가 있는지, bwrap이 있는지 확인하십시오.
-- router.py:58-67, :106-198의 함수와 상수를 순수 함수 모듈로 그대로 옮기십시오. 옵션을 줄이지 마십시오.
+- router.py:63-72, :111-203의 함수와 상수를 순수 함수 모듈로 그대로 옮기십시오. 옵션을 줄이지 마십시오.
 - bwrap 테스트를 회사 Linux에서 실제로 돌리고 -rs로 skip 이유를 확인하십시오. skip은 통과가 아닙니다.
 - R-5(shell.exec 격리 점검)는 WS 중계가 필요하므로 S12 끝에서 하십시오.
 - 사내 CA, 프록시, 토큰 명령이 샌드박스 안에서도 보이는지 확인하십시오.
@@ -2042,9 +2044,9 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 
 ```text
 설명서 4장 S12 "HTTP와 WebSocket 중계"를 하십시오.
-- router.py:433-496의 규칙(토큰 주입, Cookie/Origin/Authorization 제거, raw 경로와 쿼리, 별칭 5개, Content-Length 유지, GET/HEAD만 한 번 재시도, POST는 502, keep-alive 3초, WS 토큰 교체와 하위 프로토콜, 크기 제한 없음)을 모두 지키십시오.
+- router.py:451-514의 규칙(토큰 주입, Cookie/Origin/Authorization 제거, raw 경로와 쿼리, 별칭 5개, Content-Length 유지, GET/HEAD만 한 번 재시도, POST는 502, keep-alive 3초, WS 토큰 교체와 하위 프로토콜, 크기 제한 없음)을 모두 지키십시오.
 - WS 클라이언트 라이브러리를 템플릿 환경에서 확인하고, 없으면 질문하십시오.
-- UI 서빙(router.py:409-426)은 옮기지 말고 MAPPING.md에 D-12로 적으십시오. 그 아래 :427-430의 dashboard 선택과 HTTP/WS 분기는 반드시 옮기십시오.
+- UI 서빙(router.py:427-444)은 옮기지 말고 MAPPING.md에 D-12로 적으십시오. 그 아래 :427-430의 dashboard 선택과 HTTP/WS 분기는 반드시 옮기십시오.
 - 오류 응답 표(S12 할 일 5)의 상태 코드를 지키십시오. PING/PONG은 S12 할 일 3의 대체 계약을 따르십시오.
 - test_router_alias.py, test_router_upstream_reset.py를 옮겨 통과시키고, check_multiuser.py 확인 다섯 줄을 실행해 기록하십시오.
 ```

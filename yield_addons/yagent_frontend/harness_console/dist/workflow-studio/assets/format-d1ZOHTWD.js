@@ -1,0 +1,1 @@
+import{t as e}from"./index-6VLiHDOe.js";var t=e({messages:()=>n}),n={"format.list.pair":`{first} و{second}`,"format.list.last":`{items} و{last}`,"format.list.separator":`، `,"format.fileSize.bytes":`{size} B`,"format.fileSize.kilobytes":`{size} KB`,"format.fileSize.megabytes":`{size} MB`,"format.fileSize.gigabytes":`{size} GB`,"format.fileSize.terabytes":`{size} TB`};export{n,t};

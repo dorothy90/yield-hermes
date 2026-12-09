@@ -11,12 +11,15 @@ Seatbelt on macOS, pasta + bubblewrap on Linux. Windows has no sandbox here; it 
 explicit, unconfined local test (``--sandbox none``).
 
     python yield_addons/router.py --port 9141 --backend-ports 9142-9149 [--allowed-origin URL ...]
-                                  [--sandbox auto|seatbelt|bwrap|none]
+                                  [--sandbox auto|seatbelt|bwrap|none] [--ui yagent|console]
                                   [--tools-dir DIR] [--node FILE] [--tui-dir DIR]
 
 Every dashboard shares one node, PM tools store and prebuilt TUI (see shared_runtime.py): the router
 refuses to start until ``python yield_addons/prepare_runtime.py`` has filled them, and passes them to
 each child as HERMES_RUNTIME_DIR, HERMES_NODE, HERMES_TUI_DIR and HERMES_DISABLE_LAZY_INSTALLS=1.
+
+The screen at ``/`` is the Y-Agent screen (yagent_frontend, see yagent_ui.py) unless ``--ui console``
+(YIELD_UI=console) puts the older web_console back there; web_console is always at ``/legacy/``.
 
 Environment: YIELD_TOOLS_DIR, YIELD_NODE, YIELD_TUI_DIR (same as the flags), YIELD_USERS_ROOT (default <parent of repo>/SYLDAIX), YIELD_SANDBOX (same values as
 --sandbox), YIELD_ORACLE_ENV_FILE (only its ORACLE_* keys are passed on), OPENROUTER_API_KEY and the
@@ -48,10 +51,12 @@ import yaml
 from aiohttp import web
 
 import shared_runtime
+import yagent_ui
 from shared_runtime import Runtime
 
 ADDONS = Path(__file__).resolve().parent
 UI_DIST = ADDONS / "web_console" / "dist"
+UI_CHOICES = ("yagent", "console")  # the screen served at "/"; web_console stays at /legacy/ either way
 REPO = ADDONS.parent
 COOKIE = "lastuser"
 EMPLOYEE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
@@ -239,6 +244,7 @@ class Router:
     allowed_origins: frozenset[str]
     sandbox: str
     runtime: Runtime
+    ui: str = "yagent"
     oracle: dict[str, str] = field(default_factory=dict)
     python: str = sys.executable
     backends: dict[str, Backend] = field(default_factory=dict)
@@ -389,6 +395,16 @@ def upstream_target(method: str, raw_path: str) -> str:
     return raw_path
 
 
+def _index(index: Path, employee: str) -> web.Response | None:
+    """``index`` with the employee marker the screen uses to clear another employee's browser storage."""
+    if not index.is_file():
+        return None
+    marker = hashlib.sha256(employee.encode("utf-8")).hexdigest()[:16]
+    html = index.read_text(encoding="utf-8").replace(
+        "</head>", f'<meta name="yield-employee" content="{marker}"></head>', 1)
+    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 def _unauthenticated() -> web.Response:
     return web.json_response({"error": "unauthenticated", "detail": f"{COOKIE} cookie missing or invalid"},
                              status=401)
@@ -405,15 +421,17 @@ async def handle(request: web.Request) -> web.StreamResponse:
         return web.json_response({"error": "forbidden", "detail": "origin not allowed"}, status=403)
     if request.path.rstrip("/") == "/api/pty" or request.path.startswith("/api/pty/"):
         return web.json_response({"error": "forbidden", "detail": "PTY is disabled"}, status=403)
+    if not is_ws and yagent_ui.owns(request.path):
+        return await yagent_ui.handle(request, router, employee)
     if not is_ws and request.method in {"GET", "HEAD"}:
-        if request.path in {"/", "/index.html"}:
-            index = UI_DIST / "index.html"
-            if index.is_file():
-                marker = hashlib.sha256(employee.encode("utf-8")).hexdigest()[:16]
-                html = index.read_text(encoding="utf-8").replace(
-                    "</head>", f'<meta name="yield-employee" content="{marker}"></head>', 1)
-                return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
+        if request.path in {"/", "/index.html", "/legacy", "/legacy/"}:
+            dist = yagent_ui.DIST if router.ui == "yagent" and not request.path.startswith("/legacy") else UI_DIST
+            page = _index(dist / "index.html", employee)
+            if page is not None:
+                return page
             log.warning("Yield UI dist is missing; falling back to the original dashboard")
+        elif router.ui == "yagent" and (asset := yagent_ui.static_asset(request.path, yagent_ui.DIST)) is not None:
+            return asset
         elif request.path.startswith("/yield-ui/"):
             relative = request.path.removeprefix("/yield-ui/")
             root = UI_DIST.resolve()
@@ -511,6 +529,9 @@ def main() -> None:
     parser.add_argument("--sandbox", default=os.environ.get("YIELD_SANDBOX", "auto"),
                         help="auto (Seatbelt on macOS, bwrap on Linux), seatbelt, bwrap, or none: an unconfined "
                              "local test, the only way to start on Windows (env YIELD_SANDBOX)")
+    parser.add_argument("--ui", choices=UI_CHOICES, default=os.environ.get("YIELD_UI", "yagent"),
+                        help="screen at /: yagent (yagent_frontend) or console (web_console, also always at "
+                             "/legacy/) (env YIELD_UI)")
     shared_runtime.add_arguments(parser)
     args = parser.parse_args()
     runtime = shared_runtime.require(shared_runtime.from_args(args))
@@ -525,7 +546,7 @@ def main() -> None:
         log.info("employee sandbox: %s", sandbox)
     users_root = Path(default_users_root(os.environ, REPO)).resolve()
     router = Router(users_root=users_root, ports=args.backend_ports, oracle=oracle_env(), sandbox=sandbox,
-                    runtime=runtime,
+                    runtime=runtime, ui=args.ui,
                     allowed_origins=frozenset(o.rstrip("/") for o in args.allowed_origin))
 
     async def on_cleanup(app):

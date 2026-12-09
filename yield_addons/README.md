@@ -220,9 +220,48 @@ without writing a result. The same happens when Hermes cancels the handler corou
 while the bit is set is not published either. Background `run_tool.py` processes are separate processes and are
 not killed by /stop.
 
+## Y-Agent screen (`yagent_frontend/`)
+
+taeuk8's Y-Agent screen and Windows app, taken from `y-agent-yield-hermes` commit `d12b3f09f0` and fitted to this
+backend. Source, changes and known limits: `yagent_frontend/PROVENANCE.md`.
+
+| Path | Served by `router.py` |
+| --- | --- |
+| `/`, `/index.html` | Y-Agent screen (`yagent_frontend/harness_console/dist`), with the `yield-employee` marker |
+| `/assets/*`, `/fonts/*`, `/icons/*`, `/workflow-studio/*`, `/y-agent-*.png` | files of that dist (only when `--ui yagent`) |
+| `/legacy/` | the older web_console (`web_console/dist`, assets stay under `/yield-ui/`) |
+| `/harness/skills*`, `/harness/mcp/servers*` | `yagent_ui.py`: the screen's shapes, answered from the original `/api/skills*`, `/api/mcp/*` of the employee's dashboard |
+| `/harness/workflows/*` | `yagent_ui.py`: **mock** answers for the Workflow Studio; no agent runs |
+
+`--ui console` (or `YIELD_UI=console`) puts web_console back at `/` and stops serving the Y-Agent files; nothing
+else changes. Every path above sits behind the same `lastuser` cookie and Origin checks as the rest of the router.
+An MCP edit from the screen (`PUT /harness/mcp/servers/{name}`) re-reads the raw `mcp_servers` map and saves it whole
+with `PUT /api/mcp/servers`; an env value sent back as the redacted value it was shown keeps the stored secret,
+and an old redacted value (the secret changed elsewhere since) is refused with 409. MCP writes of one employee run one
+at a time.
+
+Build (Node 22.12+ or 20.19+; the committed `dist/` is what the router serves, so servers need no Node):
+
+```sh
+cd yield_addons/yagent_frontend/harness_console && npm ci && npm run build   # .env.production turns the workflow menu on
+npx vitest run                                                               # one known failure, see PROVENANCE.md
+```
+
+Electron shell (`yagent_frontend/desktop`) loads one URL: `YORI_APP_URL` in development, the `deploymentUrl` written at
+build time when packaged. It sets no cookie; the company proxy in front of the router must add `lastuser`.
+
+```sh
+cd yield_addons/yagent_frontend/desktop && npm ci
+YORI_APP_URL=http://127.0.0.1:9141/ npm start                                  # macOS/Linux development window
+YORI_APP_URL=https://yagent.example.internal/ npm run build:win               # Windows .exe (NSIS), run on Windows
+```
+
+`build:win` refuses an `http:` URL unless `ALLOW_HTTP_APP_URL=1`. Auto-update reads `<deploymentUrl>/desktop-updates/`.
+Run it on a Windows machine (or a CI Windows runner); cross-building NSIS from macOS needs Wine and was not tried.
+
 ## YFD-34 M0+M1: legacy chat UI
 
-The router serves the vendored chat at `/` and `/index.html`, with hashed assets under
+The router serves the vendored chat at `/legacy/` (and at `/` with `--ui console`), with hashed assets under
 `/yield-ui/`. All require the existing `lastuser` cookie. HTML is `no-store`; it includes only a
 16-character SHA-256 employee marker, never the dashboard token. Before importing the app,
 the entry point clears localStorage and sessionStorage if either employee marker differs.

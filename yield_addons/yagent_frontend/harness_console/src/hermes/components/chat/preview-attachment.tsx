@@ -1,0 +1,294 @@
+import { useArtifactFetcher } from '../../../web/artifact-presentation'
+import { artifactUrl, downloadArtifact } from '../../../web/yield-api'
+import { useStore } from '@nanostores/react'
+import { useEffect, useRef, useState } from 'react'
+
+import { useSessionView } from '@/app/chat/session-view'
+import { useI18n } from '@/i18n'
+import { isDesktopFsRemoteMode } from '@/lib/desktop-fs'
+import { Download, FolderOpen, MonitorPlay } from '@/lib/icons'
+import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
+import { downloadGatewayMediaFile, gatewayFileName, isGeneratedOutputPath } from '@/lib/media'
+import { previewName } from '@/lib/preview-targets'
+import { notifyError } from '@/store/notifications'
+import { $previewTabSources, closePreviewForSource, openPreview } from '@/store/preview'
+import { useWebPresentation } from '../../../web/presentation'
+
+/** What the Electron main process said about this target's LOCAL filesystem
+ * state (#101683). `null` keeps the stock card — remote-backend targets keep
+ * Download, and a bridge-less dev server can't classify. */
+type LocalTargetState = { path: string; type: 'directory' | 'file' } | { type: 'missing' } | null
+
+async function classifyLocalTarget(rawTarget: string, cwd?: string | null): Promise<LocalTargetState> { return null }
+
+export function PreviewAttachment({ target }: { target: string }) {
+  const web = useWebPresentation()
+  if (web) return <ArtifactDownload target={target}/>
+  return <PreviewAttachmentContent target={target}/>
+}
+
+function PreviewAttachmentContent({ target }: { target: string }) {
+  const { t } = useI18n()
+  // This link lives in one session's transcript; resolve it against THAT
+  // session's cwd, not the primary chat's.
+  const view = useSessionView()
+  const cwd = useStore(view.$cwd)
+  const storedId = useStore(view.$storedId)
+  const runtimeId = useStore(view.$runtimeId)
+  const sessionId = storedId || runtimeId
+  const openSources = useStore($previewTabSources)
+  const [opening, setOpening] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloaded, setDownloaded] = useState(false)
+  const [localTarget, setLocalTarget] = useState<LocalTargetState>(null)
+  const cwdRef = useRef(cwd)
+  const mountedRef = useRef(false)
+  const requestTokenRef = useRef(0)
+  const targetRef = useRef(target)
+  const generatedOutput = isGeneratedOutputPath(target)
+  const name = generatedOutput ? gatewayFileName(target) : previewName(target)
+  const isActive = openSources.includes(target)
+
+  cwdRef.current = cwd
+  targetRef.current = target
+
+  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+      requestTokenRef.current += 1
+    }
+  }, [])
+
+  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  useEffect(() => {
+    requestTokenRef.current += 1
+    setOpening(false)
+  }, [cwd, target])
+
+  // Classify the target against the local filesystem so the card offers the
+  // native action instead of a Download this machine already has (#101683).
+  useEffect(() => {
+    let current = true
+    setLocalTarget(null)
+
+    void classifyLocalTarget(target, cwd).then(state => {
+      if (current) {
+        setLocalTarget(state)
+      }
+    })
+
+    return () => {
+      current = false
+    }
+  }, [cwd, target])
+
+  async function openInFileManager(path: string, directory: boolean) {
+    if (opening) {
+      return
+    }
+
+    setOpening(true)
+
+    try {
+      if (directory) {
+        const result = { ok: false, error: 'Native directory capability is disabled' }
+
+        if (!result?.ok) {
+          throw new Error(result?.error || `Could not open directory: ${path}`)
+        }
+      } else {
+        const revealed = false
+
+        if (revealed === false) {
+          throw new Error(`${path} — ${t.fileMenu.revealMissing}`)
+        }
+      }
+    } catch (error) {
+      if (mountedRef.current) {
+        notifyError(error, t.preview.unavailable)
+      }
+    } finally {
+      if (mountedRef.current) {
+        setOpening(false)
+      }
+    }
+  }
+
+  async function togglePreview() {
+    if (opening) {
+      return
+    }
+
+    if (isActive) {
+      closePreviewForSource(target)
+
+      return
+    }
+
+    // The classifier already knows this path is not on this computer: report
+    // instead of running a pipeline that would fabricate a broken tab.
+    if (localTarget?.type === 'missing') {
+      notifyError(new Error(`${target} — ${t.preview.missingTarget}`), t.preview.unavailable)
+
+      return
+    }
+
+    const requestToken = ++requestTokenRef.current
+    const requestTarget = target
+    const requestCwd = cwd
+
+    setOpening(true)
+
+    try {
+      const preview = await normalizeOrLocalPreviewTarget(requestTarget, requestCwd || undefined)
+
+      if (
+        !mountedRef.current ||
+        requestTokenRef.current !== requestToken ||
+        targetRef.current !== requestTarget ||
+        cwdRef.current !== requestCwd
+      ) {
+        return
+      }
+
+      if (!preview) {
+        throw new Error(`Could not open preview target: ${requestTarget}`)
+      }
+
+      openPreview(preview)
+    } catch (error) {
+      if (
+        !mountedRef.current ||
+        requestTokenRef.current !== requestToken ||
+        targetRef.current !== requestTarget ||
+        cwdRef.current !== requestCwd
+      ) {
+        return
+      }
+
+      notifyError(error, t.preview.unavailable)
+    } finally {
+      if (mountedRef.current && requestTokenRef.current === requestToken) {
+        setOpening(false)
+      }
+    }
+  }
+
+  async function downloadFile() {
+    if (downloading) {
+      return
+    }
+
+    setDownloading(true)
+
+    try {
+      const result = await downloadGatewayMediaFile(target, sessionId ? { sessionId } : undefined)
+
+      if (mountedRef.current && result.saved) {
+        setDownloaded(true)
+        setTimeout(() => mountedRef.current && setDownloaded(false), 2000)
+      }
+    } catch (error) {
+      if (mountedRef.current) {
+        notifyError(error, t.fileMenu.downloadFailed)
+      }
+    } finally {
+      if (mountedRef.current) {
+        setDownloading(false)
+      }
+    }
+  }
+
+  // A local directory is not previewable: one native folder action — no
+  // Download, no preview button that used to open a broken text tab (#101683).
+  if (localTarget?.type === 'directory') {
+    return (
+      <div className="flex w-full max-w-160 items-center gap-2 rounded-lg border border-(--ui-stroke-tertiary) bg-card/55 px-2.5 py-1.5 text-sm">
+        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/55 text-muted-foreground/85">
+          <MonitorPlay className="size-3.5" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[0.78rem] font-medium text-foreground/90" title={target}>
+          {name}
+        </span>
+        <button
+          className="flex shrink-0 items-center gap-1 rounded-md border border-(--ui-stroke-tertiary) bg-background/40 px-2 py-1 text-[0.7rem] font-medium text-muted-foreground transition-colors hover:bg-accent/55 hover:text-foreground disabled:opacity-50"
+          disabled={opening}
+          onClick={() => void openInFileManager(localTarget.path, true)}
+          type="button"
+        >
+          <FolderOpen className="size-3" />
+          {t.fileMenu.revealFileManager}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex w-full max-w-160 items-center gap-2 rounded-lg border border-(--ui-stroke-tertiary) bg-card/55 px-2.5 py-1.5 text-sm">
+      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted/55 text-muted-foreground/85">
+        <MonitorPlay className="size-3.5" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[0.78rem] font-medium text-foreground/90" title={target}>
+        {name}
+      </span>
+      {localTarget?.type === 'file' ? (
+        // The file already exists on this machine: reveal it in the OS file
+        // manager instead of offering to download it again (#101683).
+        <button
+          className="flex shrink-0 items-center gap-1 rounded-md border border-(--ui-stroke-tertiary) bg-background/40 px-2 py-1 text-[0.7rem] font-medium text-muted-foreground transition-colors hover:bg-accent/55 hover:text-foreground disabled:opacity-50"
+          disabled={opening}
+          onClick={() => void openInFileManager(localTarget.path, false)}
+          type="button"
+        >
+          <FolderOpen className="size-3" />
+          {t.fileMenu.revealFileManager}
+        </button>
+      ) : (
+        <button
+          aria-label={t.fileMenu.download}
+          className="flex shrink-0 items-center gap-1 rounded-md border border-(--ui-stroke-tertiary) bg-background/40 px-2 py-1 text-[0.7rem] font-medium text-muted-foreground transition-colors hover:bg-accent/55 hover:text-foreground disabled:opacity-50"
+          disabled={downloading}
+          onClick={() => void downloadFile()}
+          type="button"
+        >
+          <Download className="size-3" />
+          {downloaded ? t.fileMenu.downloadSaved : t.fileMenu.download}
+        </button>
+      )}
+      {!generatedOutput && (
+        <button
+          className="shrink-0 rounded-md border border-(--ui-stroke-tertiary) bg-background/40 px-2 py-1 text-[0.7rem] font-medium text-muted-foreground transition-colors hover:bg-accent/55 hover:text-foreground disabled:opacity-50"
+          disabled={opening}
+          onClick={() => void togglePreview()}
+          type="button"
+        >
+          {opening
+            ? t.preview.opening
+            : localTarget?.type === 'missing'
+              ? t.preview.unavailable
+              : isActive
+                ? t.preview.hide
+                : t.preview.openPreview}
+        </button>
+      )}
+    </div>
+  )
+}
+
+
+function ArtifactDownload({target}:{target:string}) {
+  const fetcher=useArtifactFetcher() ?? fetch
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const url=artifactUrl(target)
+  if(!url) return <span>{gatewayFileName(target)}</span>
+  return <span><button type="button" disabled={busy} onClick={async () => {
+    setBusy(true);setError('')
+    try {await downloadArtifact({path:target},fetcher)}
+    catch(error) {setError(error instanceof Error ? error.message : '다운로드 실패')}
+    finally {setBusy(false)}
+  }}>{busy ? '다운로드 중…' : gatewayFileName(target)+' 다운로드'}</button>{error && <span role="alert">{error}</span>}</span>
+}

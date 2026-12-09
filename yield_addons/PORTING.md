@@ -287,6 +287,7 @@ dashboard로 넘기지 않습니다(`router.py:254-256`).
 | `--tools-dir` | `YIELD_TOOLS_DIR` 또는 `<repo>/.build/yield-tools` | 공용 PM 도구 저장소 |
 | `--node` | `YIELD_NODE` 또는 저장소에 PM이 설치한 node | 채팅 탭 TUI를 돌릴 node |
 | `--tui-dir` | `YIELD_TUI_DIR` 또는 `<repo>/ui-tui` | 미리 빌드된 TUI(`dist/entry.js`) |
+| `--ui` | `YIELD_UI` 또는 `yagent` | `/`에 낼 화면. `yagent`는 Y-Agent 화면, `console`은 예전 web_console. web_console은 어느 쪽이든 `/legacy/`에 있습니다 |
 
 ### 공용 런타임: 준비 → 확인 → 시작
 
@@ -593,9 +594,65 @@ curl -i http://127.0.0.1:9141/api/health                            # 401
   쓰는 연결에 cancel이 가지 않고, "열린 연결 없음"은 close가 끝났다는 뜻입니다.
 - 백그라운드 `run_tool.py` 프로세스는 별도 프로세스라 /stop으로 죽지 않습니다(원본 동작 그대로). 감시도 하지 않습니다.
 
+## Y-Agent 화면과 Windows 앱 (`yagent_frontend/`)
+
+taeuk8 레포(`y-agent-yield-hermes`, 커밋 `d12b3f09f0`)의 웹 화면과 Electron 앱을 가져와 우리 백엔드에 맞춘 것입니다.
+출처, 고친 파일, 알려진 한계는 `yield_addons/yagent_frontend/PROVENANCE.md`에 있습니다. 원본 Hermes 파일은 고치지 않았습니다.
+
+### 실행
+
+라우터를 평소처럼 띄우면 `/`에 Y-Agent 화면이 나옵니다(7장 옵션 `--ui`). 따로 띄울 서버는 없습니다.
+
+| 경로 | 내용 |
+| --- | --- |
+| `/` | Y-Agent 화면(`yagent_frontend/harness_console/dist`) |
+| `/legacy/` | 예전 web_console. 되돌리려면 `--ui console`(또는 `YIELD_UI=console`)로 `/`에 다시 올립니다 |
+| `/harness/skills*`, `/harness/mcp/servers*` | `yagent_ui.py`가 사번 dashboard의 원본 `/api/skills*`, `/api/mcp/*`로 옮김 |
+| `/harness/workflows/*` | 워크플로 스튜디오용 **모의 응답**. 실제 에이전트를 돌리지 않습니다. 화면에도 "모의 화면" 띠가 붙습니다 |
+
+쿠키(`lastuser`)와 Origin 검사는 다른 경로와 같습니다. MCP 편집 저장은 원본 `mcp_servers`를 다시 읽어 합친 뒤
+`PUT /api/mcp/servers`로 통째로 저장합니다. 화면이 가려진 값(`***` 등)을 그대로 돌려보내면 저장된 비밀값을 유지하고,
+그사이 다른 곳에서 값이 바뀌어 가림값이 달라졌으면 409로 거절합니다. 한 사번의 MCP 쓰기는 하나씩 처리합니다.
+
+### 빌드
+
+서버에는 Node가 필요 없습니다. 커밋된 `dist/`를 라우터가 그대로 냅니다. 화면을 고쳤을 때만 다시 빌드합니다.
+
+```sh
+cd yield_addons/yagent_frontend/harness_console
+npm ci
+npm run build          # .env.production의 VITE_YAGENT_WORKFLOWS=1로 워크플로 메뉴가 들어갑니다
+npx tsc --noEmit
+npx vitest run         # taeuk8 원본에서부터 실패하던 1건이 남습니다(PROVENANCE.md)
+```
+
+### Electron 앱 패키징
+
+`yagent_frontend/desktop`은 주소 하나만 띄웁니다. 개발 때는 `YORI_APP_URL`, 패키징 때는 빌드 시점의
+`YORI_APP_URL`이 `package.json`의 `deploymentUrl`로 들어갑니다. 앱은 쿠키를 넣지 않으므로 사내 프록시가
+`lastuser`를 붙여야 합니다.
+
+```sh
+cd yield_addons/yagent_frontend/desktop
+npm ci
+YORI_APP_URL=http://127.0.0.1:9141/ npm start                      # 개발 모드(macOS 확인함)
+```
+
+Windows `.exe`(NSIS 설치본)는 Windows에서 만듭니다(macOS에서 교차 빌드는 Wine이 필요해 해 보지 않았습니다).
+
+```bat
+cd yield_addons\yagent_frontend\desktop
+npm ci
+set YORI_APP_URL=https://<사내 Y-Agent 주소>/
+npm run build:win
+```
+
+결과는 `desktop\dist\`에 생깁니다(`dist/`는 git에서 제외). `http:` 주소는 `ALLOW_HTTP_APP_URL=1`을 함께 줘야
+빌드됩니다. 자동 업데이트는 `<배포 주소>/desktop-updates/`를 읽는데, 이 경로를 내주는 서버는 아직 없습니다(**미정**).
+
 ## YFD-34 M0+M1: legacy chat UI
 
-The router serves the vendored chat at `/` and `/index.html`, with hashed assets under
+The router serves the vendored chat at `/legacy/` (and at `/` with `--ui console`), with hashed assets under
 `/yield-ui/`. All require the existing `lastuser` cookie. HTML is `no-store`; it includes only a
 16-character SHA-256 employee marker, never the dashboard token. Before importing the app,
 the entry point clears localStorage and sessionStorage if either employee marker differs.
