@@ -17,10 +17,11 @@ import type { GatewayRequester } from '@/app/contrib/types'
 import type { WebHostAdapter } from '../platform/web-host'
 type WaitForIdle = (sessionId: string, stopResult: unknown) => Promise<void>
 
-export async function replaceBusyWebPrompt({ stop, request, stillSelected, submit }: {
+export async function replaceBusyWebPrompt({ stop, request, stillSelected, storedSessionId, submit }: {
   stop: (waitForIdle: WaitForIdle) => Promise<boolean>
   request: GatewayRequester
   stillSelected: () => boolean
+  storedSessionId?: string | null
   submit: () => boolean | Promise<boolean>
 }): Promise<boolean> {
   const stopped = await stop(async (sessionId, stopResult) => {
@@ -34,7 +35,8 @@ export async function replaceBusyWebPrompt({ stop, request, stillSelected, submi
     const deadline = Date.now() + 12_000
     while (stillSelected() && Date.now() < deadline) {
       const snapshot = await request<{ running?: boolean }>(
-        'session.resume', { session_id: sessionId, omit_messages: true }, 2_500
+        // session.resume finds stored keys only; the interrupt's live id answers "session not found".
+        'session.resume', { session_id: storedSessionId || sessionId, omit_messages: true }, 2_500
       )
       if (snapshot.running === false) {
         return
@@ -107,6 +109,7 @@ export function useWebSession(host: WebHostAdapter, showingSkills = false) {
         stop: actions.interruptRun,
         request: requestGateway,
         stillSelected,
+        storedSessionId: storedId,
         submit: () => actions.submitText(text, { attachments: [] })
       })
     } finally {

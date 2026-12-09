@@ -39,6 +39,7 @@ taeuk8 커밋에는 `src/hermes/app/capabilities/connectors/data/`(6개 파일)�
 | `src/web/Workflows.tsx`, `Workflows.css` | "모의 화면" 표시 띠 추가 | 워크플로 스튜디오 백엔드는 모의 응답뿐 |
 | `.env.production` | `VITE_YAGENT_WORKFLOWS=1` | 이 값이 없으면 빌드에 워크플로 메뉴가 빠짐. `npm run build`만으로 같은 dist가 나오게 |
 | 테스트 몇 개 | legacy 규약·우리 경로에 맞춤, 위치 의존 경로 수정 | `HermesWebApp.test.tsx`, `presentation.test.tsx`, `wafer-map-matrix.test.tsx`, `web-layout.test.tsx`, `busy-composer.test.tsx` |
+| `src/web/use-web-session.ts` | 답변 중 전송(interrupt) 뒤 멈춤 확인을 실행 id가 아니라 저장된 세션 키로 `session.resume` | 서버는 저장된 키만 찾아 4007 "session not found"를 주고, 새 질문이 전송되지 않았음 |
 
 그대로 둔 것: 스킬·MCP 화면은 taeuk8의 `/harness/skills`, `/harness/mcp/servers*` 모양을 씁니다. 서버
 (`yield_addons/yagent_ui.py`)가 원본 `/api/*`로 옮겨 줍니다. 워크플로 스튜디오 번들(`public/workflow-studio/`)은
@@ -46,8 +47,5 @@ taeuk8 커밋에는 `src/hermes/app/capabilities/connectors/data/`(6개 파일)�
 
 ## 알려진 한계
 
-- `busy-composer.test.tsx`의 "interrupt-and-send" 1건이 실패합니다. taeuk8 커밋에서도 실패하는 것으로, 새 컴포저가
-  서버 설정의 바쁠 때 전송 방식(`interrupt`)을 읽지 않고 `steer`로 보냅니다. 화면 동작이 바뀐 것이라 테스트만
-  고치지 않았습니다.
 - 워크플로 스튜디오는 모의입니다. `/harness/workflows/agents`, `/harness/workflows/execute-step`은 고정 답을 주고
   `/harness/workflows/hooks/*`, `/harness/workflow-demo/mock-yield`는 501입니다.

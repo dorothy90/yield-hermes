@@ -123,7 +123,7 @@ it('queues modified Enter, removes a visible row, and drains the rest in order',
 it('keeps the draft when interrupt-and-send fails, without admitting it to the queue', async () => {
   const { editor, enter, onSteer, onSubmit, setBusy } = mountComposer('interrupt')
   onSteer.mockResolvedValue(false)
-  await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('interrupt'))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'While a run is active' }).textContent).toBe('Stop and send'))
   enter('Keep these words')
   await waitFor(() => {
     expect(onSteer).toHaveBeenCalledExactlyOnceWith('Keep these words', 'interrupt')
@@ -151,6 +151,22 @@ it('waits for the existing Stop action and a server idle snapshot before submitt
   expect(submit).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(500)
   expect(await accepted).toBe(true)
+  expect(submit).toHaveBeenCalledOnce()
+})
+
+it('asks for the idle snapshot by the stored session key, not the live id the interrupt used', async () => {
+  // tui_gateway session.resume resolves stored keys only; a live id answers 4007 "session not found".
+  const request = vi.fn().mockImplementation(async (_method: string, params?: Record<string, unknown>) => {
+    if (params?.session_id !== 'stored-key') throw new Error('session not found')
+    return { running: false }
+  })
+  const submit = vi.fn().mockResolvedValue(true)
+  const stop = vi.fn(async (waitForIdle: (id: string, result: unknown) => Promise<void>) => {
+    await waitForIdle('live-id', { status: 'interrupted' })
+    return true
+  })
+  expect(await replaceBusyWebPrompt({ stop, request, stillSelected: () => true, storedSessionId: 'stored-key', submit })).toBe(true)
+  expect(request).toHaveBeenCalledExactlyOnceWith('session.resume', { session_id: 'stored-key', omit_messages: true }, 2_500)
   expect(submit).toHaveBeenCalledOnce()
 })
 
