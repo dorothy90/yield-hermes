@@ -10,6 +10,7 @@ import pytest
 from conftest import plugin_module
 
 TOOLS = {"query_db", "list_tables", "load_wafer_maps", "render_yield_table", "query_lot_history"}
+WAFER_ITEM_TOOLS = {"kanban_create", "kanban_comment", "kanban_list"}
 
 
 class RecordingContext:
@@ -20,6 +21,9 @@ class RecordingContext:
 
     def register_tool(self, name, toolset, schema, handler, **kwargs):
         self.tools[name] = dict(toolset=toolset, schema=schema, handler=handler, **kwargs)
+
+    def has_capability(self, capability):
+        return capability == "tools.override"
 
     def register_hook(self, name, callback):
         self.hooks[name] = callback
@@ -41,8 +45,9 @@ def call(ctx, name, session_id="s1", **args):
 
 
 def test_register_uses_original_plugin_surface(registered):
-    assert set(registered.tools) == TOOLS
-    for name, entry in registered.tools.items():
+    assert set(registered.tools) == TOOLS | WAFER_ITEM_TOOLS
+    for name in TOOLS:
+        entry = registered.tools[name]
         assert entry["toolset"] == "yield" and entry["is_async"] is True
         assert entry["schema"]["name"] == name and entry["schema"]["parameters"]["type"] == "object"
     assert set(registered.hooks) == {"pre_llm_call"}
@@ -201,6 +206,6 @@ def test_original_loader_enables_plugin_and_sends_tools_to_model(tmp_path):
     report = json.loads(done.stdout[done.stdout.index("{"):])
     assert report["plugin"]["enabled"] is True and report["plugin"]["error"] is None
     assert report["plugin"]["source"] == "user"
-    assert set(report["yield_toolset_tools"]) == TOOLS
-    assert set(report["yield_tools_sent_to_model"]) == TOOLS
+    assert set(report["yield_toolset_tools"]) == TOOLS | WAFER_ITEM_TOOLS
+    assert set(report["yield_tools_sent_to_model"]) == TOOLS | WAFER_ITEM_TOOLS
     assert report["system_prompt_sections"] == ["yield.background", "yield.behavior", "yield.files"]

@@ -131,6 +131,9 @@ class LoadWaferMapsInput(Contract):
         "The authoritative membership key is lot_summary.lot_id = DF_BIN_JSON.LOT_ID (exact); "
         "lot_map_coverage covers the full selection regardless of the raw map page size."
     ))
+    wafer_item_id: str | None = Field(default=None, min_length=1, max_length=100, description=(
+        "Id of a saved wafer item (kanban_create/kanban_list). Reads all of its saved LOT/wafer pairs and its "
+        "oper; omit other wafer selectors."))
     wafer_groups: list[WaferGroup] = Field(default_factory=list, max_length=100, description=(
         "For individual maps of named or remembered groups, send each label and its exact LOT/wafer pairs. "
         "Repeat the label for different lots in the same group. Wafers chosen by an earlier lookup "
@@ -192,7 +195,9 @@ class LoadWaferMapsInput(Contract):
     def valid_range(self):
         if self.lot_result_id and (self.lot_ids or self.wafer_groups):
             raise ValueError("Choose only one LOT selection source.")
-        if self.aggregate is None and not (self.lot_ids or self.wafer_groups or self.lot_result_id):
+        if self.wafer_item_id and (self.lot_result_id or self.wafer_groups or self.lot_ids or self.wf_ids or self.aggregate):
+            raise ValueError("wafer_item_id is the complete wafer selection; omit other selectors and aggregate.")
+        if self.aggregate is None and not (self.lot_ids or self.wafer_groups or self.lot_result_id or self.wafer_item_id):
             raise ValueError("lot_ids or wafer_groups or a saved selection is required for raw wafer maps; use aggregate for a cumulative map.")
         if self.wafer_groups and (self.aggregate is not None or self.lot_ids or self.wf_ids):
             raise ValueError("Use wafer_groups alone to select individual LOT/wafer pairs.")
@@ -200,7 +205,7 @@ class LoadWaferMapsInput(Contract):
         if sum((self.recent_weeks is not None, self.all_time, dated)) > 1:
             raise ValueError("Choose one period: recent_weeks, start_time/end_time, or all_time.")
         if self.recent_weeks is not None and (self.time_column != "end_tm" or
-                not (self.lot_cd and self.oper)):
+                not (self.wafer_item_id or (self.lot_cd and self.oper))):
             raise ValueError("recent_weeks requires lot_cd, oper and time_column=end_tm.")
         if self.aggregate is not None and not (self.lot_ids or self.lot_result_id):
             if not self.lot_cd or not self.oper or not (self.recent_weeks or dated or self.all_time):
@@ -763,6 +768,16 @@ async def load_wafer_maps(args, ctx):
         result.source_result_ids = [args.lot_result_id]
         result.scope["selected_lot_count"] = len(lots)
         return result
+    if args.wafer_item_id:
+        from ..wafer_items import read_item
+
+        item = read_item(args.wafer_item_id)
+        args = LoadWaferMapsInput.model_validate({
+            **args.model_dump(exclude={"wafer_item_id"}), "wafer_groups": item["wafer_groups"],
+            "oper": args.oper or item["oper"]})
+        result = await _run_maps(args, source_id)
+        result.scope["wafer_item_id"] = item["id"]
+        return result
     return await _run_maps(args, source_id)
 
 
@@ -787,6 +802,7 @@ def register(registry):
         "lot_ids/wf_ids는 특정 웨이퍼를 지정할 때의 선택 필터다. 개별 binmap은 aggregate를 생략하고 lot_ids로 "
         "원본 die 표와 측정별 DF_BIN_JSON 통과 비율을 읽는다. 명명한 개별 맵은 wafer_groups에 "
         "각 label, lot_id, wf_ids를 함께 전달하면 해당 조합의 완성된 맵을 반환한다. "
+        "저장된 wafer 아이템(불량 등)의 맵은 wafer_item_id에 그 아이템 id를 넣는다. "
         "다른 조회(query_db 등)로 고른 wafer의 맵은 wafer_groups에 고른 LOT/wafer 쌍을 그대로 넣고, 고를 때 쓴 "
         "검사(oper)와 측정 기간(start_time/end_time)을 함께 넘긴다. lot_ids로 넓히거나 기간을 빼지 않는다. "
         "이 선정 계약은 스킬·메모리에 적힌 다른 요령보다 우선한다. 결과의 wafer_selection은 요청 wafer 대비 "

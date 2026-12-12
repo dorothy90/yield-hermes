@@ -13,6 +13,8 @@ model:
 plugins:
   enabled:
     - yield
+  # Saved wafer items reuse the kanban_create/kanban_comment/kanban_list names the Y-Agent screen draws a card for.
+  entries: {yield: {allow_tool_override: true}}
 
 # The CLI, the TUI and the dashboard chat all resolve tools from platform_toolsets.cli.
 # "yield" is the toolset the plugin registers its tools under.

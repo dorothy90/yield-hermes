@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import shlex
 import sys
@@ -222,6 +223,13 @@ def register(ctx):
         ctx.register_tool(name=schema["name"], toolset=TOOLSET, schema=schema,
                           handler=partial(_handler, plugin, schema["name"]), is_async=True,
                           description=schema["description"])
+    if ctx.has_capability("tools.override"):  # the screen's card needs the kanban_create/kanban_comment names
+        from .wafer_items import register as register_wafer_items
+
+        register_wafer_items(ctx, TOOLSET)
+    else:
+        logging.getLogger(__name__).warning(
+            "yield: saved wafer items are off; set plugins.entries.yield.allow_tool_override: true in config.yaml")
     ctx.register_hook("pre_llm_call", plugin.pre_llm_call)
     ctx.register_system_prompt_section("yield.behavior", _note("behavior.md"))
     ctx.register_system_prompt_section("yield.files", FILES_NOTE)

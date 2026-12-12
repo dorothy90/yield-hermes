@@ -10,6 +10,7 @@
 - 측정 기록으로 고른 wafer의 맵은 load_wafer_maps의 wafer_groups에 고른 LOT/wafer 쌍을 그대로 넣고, 고를 때 쓴 검사(oper)와 측정 기간을 함께 넘긴다. lot_ids로 넓히거나 기간을 빼지 않는다. 고를 때 ALIAS_LOT_ID도 함께 조회하고, LOT_ID와 다르면 그 값을 alias_lot_id로 넘긴다. 검사가 여럿이면 검사마다 그 검사로 조회한 결과로 wafer_groups를 따로 만들고, 목록이 같아 보여도 한 검사의 목록을 다른 검사에 쓰지 않는다.
 - wafer 수는 선정 출처(고른 결과의 distinct LOT/wafer)와 결과의 wafer_selection 비교로 답한다. 맵에 그려진 장수를 선정 수로 말하지 않는다. 일치·맵 없음·맵에만 있음·alias 후보 수를 함께 밝힌다.
 - DF_BIN_JSON은 원천 데이터 특성상 다른 LOT ID(예: 스플릿 lot의 부모 LOT)로 wafer를 저장할 수 있다. alias 후보는 근거(같은 wafer 번호, alias 관계)와 함께 후보로만 보여 주고, 합칠지는 사용자에게 묻는다. 시각만으로 wafer를 연결하지 않는다.
+- 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다.
 - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
 - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
 
