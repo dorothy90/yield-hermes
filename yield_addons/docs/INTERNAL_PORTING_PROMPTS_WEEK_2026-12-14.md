@@ -1,0 +1,1773 @@
+# 최근 1주일 변경 사내 이식: 사내 모델에 붙여 넣을 프롬프트 (2026-12-07 ~ 2026-12-14)
+
+사람이 사내 LLM에게 그대로 붙여 넣는 프롬프트입니다. 형식은 `INTERNAL_FRONTEND_PORTING_PROMPTS.md`와 같습니다. 각 프롬프트는 `text` 블록 하나이고, `<...>` 자리만 사람이 채웁니다.
+
+이 문서는 지난 1주일 동안 원본 저장소(`yield-hermes`, 브랜치 `yield/original-plus-tools`)에 들어간 커밋 중 사내에 옮길 것만 작은 단계로 나눈 것입니다. **모든 단계는 주인의 사내 저장소(Y-agent)에 적용합니다.** 원본 저장소를 새로 clone해 고치는 것이 아닙니다. 백엔드 전체를 갱신하거나 교체하는 단계는 없습니다. 단계마다 바뀐 파일만 옮깁니다.
+
+사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P8)을 넣었습니다. 커밋 해시는 참고용입니다.
+
+## 쓰는 순서
+
+- WK-1을 처음 한 번 붙입니다. 그다음 WK-S1부터 WK-S9까지 하나씩 붙입니다.
+- 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
+- 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
+- 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
+- 기존 이식(백엔드 F-S 단계, 프론트 FW-W 단계)과 같은 세션에서 섞지 않습니다.
+
+채울 자리는 다음과 같습니다.
+
+| 자리 | 뜻 |
+| --- | --- |
+| `<사내 저장소>` | 주인의 사내 Y-agent 저장소 맨 위 폴더. `src/`(회사 FastAPI 게이트웨이), `third_party/hermes`(엔진과 yield 플러그인), 배포 설정이 들어 있음 |
+| `<HERMES 루트>` | 그 안의 엔진 폴더. 보통 `<사내 저장소>/third_party/hermes`. 사내에서 다른 이름(예: `vendor/yield-hermes`)을 쓰면 그 경로 |
+| `<설명서 경로>` | 이 문서가 든 폴더. 보통 `<HERMES 루트>/yield_addons/docs` |
+| `<사내 Y-Agent 주소>` | 화면 확인에 쓸 사내 주소. 모르면 비워 두면 사내 모델이 묻습니다 |
+
+## 커밋 분류
+
+`git log --since='7 days ago'`의 13개 커밋입니다(오래된 것부터). 분류는 Claude와 Codex가 따로 매기고 맞춰 본 결과입니다.
+
+| 커밋 | 바꾼 것 | 분류 | 이번 문서 | 이유 또는 단계 |
+| --- | --- | --- | --- | --- |
+| `9f828a03e6` | 백엔드 설명서 S6 압축 시험을 로그 판정으로, 부록 G | 테스트·문서만 | 뺌 | 설명서는 문서로 전달. 백엔드 설명서 "바뀐 점" 표에 있음 |
+| `8fc81d0259` | 백엔드 설명서를 템플릿 안 엔진 폴더 구조로, F-MOVE | 테스트·문서만 | 뺌 | 같음 |
+| `5210ad66dd` | Y-Agent 웹 화면과 Windows 앱을 가져와 백엔드에 맞춤 | 웹·앱 | 뺌 | 프론트 설명서와 FW-W0~W8이 이미 다룸. FW는 최신 `dist`(WK-S6 뒤)로 진행 |
+| `b2479aef21` | 답변 중 보낸 질문이 전송되지 않던 화면 버그 | 웹·앱 | 뺌 | 위와 같음. 최신 `dist`에 들어 있음 |
+| `0d4f183418` | 웨이퍼 bin 맵을 fail 이름(PRMT_NM)으로 색칠, 범례 | yield 플러그인 | 넣음 | WK-S2 (P1) |
+| `40ffd7b65d` | 프론트 이식 설명서와 FW 프롬프트 | 테스트·문서만 | 뺌 | 문서 |
+| `b4ed4751af` | 백엔드 S12 화면 브리지, 프론트 WD-9 정리 | 테스트·문서만 | 뺌 | 문서 |
+| `c4a9283e83` | 불량 wafer 묶음을 아이템으로 저장, `wafer_item_id`로 다시 그림 | yield 플러그인 | 넣음 | WK-S3 (P2) |
+| `44532a136f` | 엔진에서 안 쓰는 기능 대량 삭제 | 사내와 무관(일부 yield) | 일부 | 삭제는 뺌. yield 설정 템플릿 도구 목록·칸반 감시 끔, 사번 홈 `.no-bundled-skills`만 WK-S7 (P8) |
+| `3a9519541b` | 2차 대량 삭제(언어, 플러그인, CI, web, ui-tui), dashboard를 `serve`로 | 사내와 무관(일부 yield) | 뺌 | 엔진 삭제와 묶인 변경. yield 쪽(설치 extra, pytest 분리, `serve` 전환)은 백엔드 설명서 "바뀐 점" 표 S3 행이 이미 다룸 |
+| `dd74c3fc81` | 공용 런타임에 npm·uv도 설치(npx·uvx MCP) | yield 플러그인(런타임) | 넣음 | WK-S7 (P7) |
+| `aa8ed1ab34` | 맵 PNG를 lot마다 5×5 한 장, 답변 본문에 그림으로 | yield 플러그인 + 웹 | 넣음 | WK-S4 (P3), WK-S6 (P5) |
+| `c6b7c21486` | 맵 PNG 제목에 이름표·검사, 본문 맵 그림 폭을 같게 | yield 플러그인 + 웹 | 넣음 | WK-S5 (P4), WK-S6 (P6) |
+
+두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
+
+`src/`(회사 FastAPI 게이트웨이)를 고치는 단계는 없습니다. 바뀐 곳은 모두 `<HERMES 루트>/yield_addons` 안과 프론트 파드가 내주는 `dist`입니다. 배포(WK-S8)는 기존 배포 절차로 바뀐 파일이 이미지에 들어가게 하는 것뿐이고, 주인 승인 뒤에 합니다.
+
+---
+
+## WK-1. 시작 프롬프트
+
+```text
+당신은 원본 yield-hermes 저장소의 최근 1주일 변경을 주인의 사내 저장소로 옮기는 코딩 에이전트입니다.
+
+먼저 <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 를 처음부터 끝까지 읽으십시오. "커밋 분류" 표와 부록 P를 특히 보십시오.
+
+작업 위치:
+- 사내 저장소: <사내 저장소> (src/ 는 회사 FastAPI 게이트웨이, third_party/hermes 는 엔진과 yield 플러그인)
+- HERMES 루트: <HERMES 루트>
+- 진행 기록 폴더: <사내 저장소>/docs/porting/
+
+규칙:
+1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 clone하거나 내려받지 않습니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
+2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다.
+4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P8.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
+5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
+6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
+7. 모르는 값은 추측하지 않습니다. docs/porting/WEEK_QUESTIONS.md 에 WKQ-번호로 질문을 쓰고 멈춥니다.
+8. 비밀값(API 키, DB 비밀번호, 토큰, 쿠키 값, 접속 문자열, 환경변수 값)과 실제 사번은 출력하지도, 파일에 쓰지도 않습니다. 명령 결과를 기록할 때 실제 사번이 든 경로, 인증 헤더, DB 예외 원문은 가립니다. YIELD_* 값은 항목별 같음/다름만, fallback_reason 은 "조회 실패"/"행 없음" 같은 분류만 적습니다. 시험 사번은 TEST0001, TEST0002만 씁니다.
+9. 테스트를 지우거나 skip 으로 바꾸거나 기대값을 출력에 맞춰 고치지 않습니다. 패치에 든 테스트 변경은 그대로 적용합니다.
+10. Windows PowerShell 기준입니다. $PY 는 이 Windows PC 의 Hermes 환경 python.exe 절대 경로(백엔드 PROGRESS.md 의 S3 기록)이고, 세션마다 $PY 에 넣고 & $PY 로 실행합니다. py 런처를 쓰지 않습니다. curl 대신 curl.exe, npm 대신 npm.cmd 를 씁니다. Windows PC, 공용 런타임을 준비하는 곳, 실제 백엔드 파드는 서로 다른 곳입니다. 단계가 "파드에서"라고 한 확인은 Windows 에서 하지 않습니다.
+11. 진행 기록(docs/porting/WEEK_*.md)과 뽑은 패치(docs/porting/week/)는 이 작업이 만든 파일입니다. git status 에서 이 둘은 "예상한 변경"으로 봅니다.
+
+지금은 문서만 읽으십시오. 먼저 <사내 저장소>에서 git status --short 를 실행해 결과를 보관하십시오(규칙 8 대로 가림). 그다음 docs/porting/ 에 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 빈 양식으로 만들고 첫 줄에 그 결과를 적으십시오. 같은 이름 파일이 이미 있으면 덮어쓰지 말고 멈추십시오.
+그다음 이해한 내용을 다섯 줄 이하로 요약해 보고하고 멈추십시오.
+```
+
+---
+
+## 단계 프롬프트 (WK-S1~WK-S9)
+
+### WK-S1. 기준선과 이미 들어간 것 확인
+
+```text
+WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸지 않습니다.
+1. <사내 저장소>에서 git status --short 를 실행해 기록하십시오. 규칙 11 의 파일을 뺀 커밋 안 된 변경이 있으면 그 목록을 질문으로 올리고 멈추십시오.
+1-1. 부록 P 를 패치 파일로 뽑으십시오. <사내 저장소> 맨 위에서 아래 한 줄을 그대로 실행합니다(문서를 UTF-8 로 읽고, 네 개 백틱 diff 블록 안만 LF 로 저장합니다).
+   & $PY -c "import re,pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').replace(chr(13)+chr(10),chr(10)); f=chr(96)*4; o=pathlib.Path('docs/porting/week'); o.mkdir(parents=True,exist_ok=True); m=re.findall('^### (P[0-9])[.].*?\n'+f+'diff\n(.*?)^'+f+'\n', d, re.S|re.M); [open(o/(k+'.patch'),'w',encoding='utf-8',newline=chr(10)).write(v) for k,v in m]; print(sorted(k for k,_ in m))" "<설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md"
+   출력이 P1 부터 P8 까지 여덟 개인지 확인하십시오. 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
+2. <HERMES 루트>에서 플러그인 테스트를 돌려 passed/failed/skipped 수를 기록하십시오:
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider
+   이미 실패하는 테스트가 있으면 이름을 모두 적으십시오. 이후 단계는 "새 실패 0"으로 판정합니다.
+3. 아래 표시가 사내 파일에 있는지 Select-String -SimpleMatch 로 찾아 단계별로 "표시 있음/없음"을 적으십시오. 표시는 후보일 뿐입니다. 표시가 있으면 그 단계 패치를 git apply --reverse --check 로 확인해 "전체 들어감/일부만/판정 불가"로 적습니다. 건너뛰는 것은 "전체 들어감"뿐입니다. "일부만"이면 그 단계에서 규칙 5 의 손 옮기기로 빠진 hunk 만 넣습니다.
+   - WK-S2: yield_addons/plugins/yield/tools/load_wafer_maps.py 에 FAIL_COLOR_SOURCE
+   - WK-S3: yield_addons/plugins/yield/wafer_items.py 파일, load_wafer_maps.py 에 wafer_item_id
+   - WK-S4: yield_addons/plugins/yield/results.py 에 MAX_LOT_PNGS
+   - WK-S5: results.py 에 MAX_TITLE_LABEL, load_wafer_maps.py 에 map_label
+   - WK-S6: yield_addons/yagent_frontend/harness_console/src/web/web.css 에 web-inline-map-reference, artifact-presentation.tsx 에 ref.mime.startsWith('image/')
+   - WK-S7: yield_addons/prepare_runtime.py 에 "npm", yield_addons/router.py 에 .no-bundled-skills, yield_addons/config.yaml.template 에 dispatch_in_gateway
+4. 웹 화면 폴더(yield_addons/yagent_frontend/harness_console)가 없으면 WK-S6 은 "FW 미진행으로 건너뜀"으로 적으십시오.
+5. 기록을 마치고 표를 보고한 뒤 멈추십시오.
+```
+
+### WK-S2. 웨이퍼 bin 맵을 fail 이름으로 색칠 (원본 0d4f183418)
+
+```text
+WK-S2 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들어감"이라 적고 멈추십시오.
+바뀐 점(요지):
+- load_wafer_maps.py: 맵 조회 한 번에 DF_BIN_SYMBOL_CD_REGEXP 를 한 번 읽어(SELECT DISTINCT LOT_CD, OPER_DESC, PRMT_NM, PRMT_SEQ, PRB_PRMT_SYM_CD) (LOT_CD, 검사)별로 bin 코드 → fail 이름 표를 만듭니다. 검사는 "PT1H TEST"→"PT1H", "PT1C TEST"→"PT1C"로 맞춥니다. 한 코드가 여러 fail 에 있으면 PRMT_SEQ 가 가장 작은 것, 같으면 이름순입니다. 색은 테이블 전체 이름순 순위로 고정합니다. 조회가 실패하거나 대상 (LOT_CD, 검사)에 행이 없으면 예전 색(빨강=fail)으로 그리고 scope.bin_fail_colors 에 fallback 이유를 남깁니다. 새 함수: _fail_color, _load_fail_colors, fail_class. 상수: FAIL_COLOR_SOURCE, FAIL_COLOR_TESTS, PASS_LABEL, OTHER_LABEL, PASS_COLOR, OTHER_COLOR.
+- map_bin_plot.py: HTML 맵이 같은 fail_class 로 칸 색과 범례(그림에 나온 이름과 die 수), hover 의 fail 이름을 그립니다.
+- map_page_result.py: 여러 페이지 결과의 die_counts 를 합칩니다.
+- results.py: PNG 도 같은 분류와 색, 범례를 씁니다. 모델에게 보이는 scope 에서는 codes 를 빼고 실제로 나온 fail 만 남깁니다.
+- 새 테스트 tests/test_bin_fail_colors.py (6건).
+할 일:
+1. docs/porting/week/P1.patch 를 WK-1 규칙 4~5 대로 적용하십시오.
+2. & $PY -m pytest yield_addons/tests/test_bin_fail_colors.py -q -p no:cacheprovider 가 6 passed 인지 확인하십시오.
+3. & $PY -m pytest yield_addons/tests -q -p no:cacheprovider 로 WK-S1 대비 새 실패가 0 인지 확인하십시오.
+4. DF_BIN_SYMBOL_CD_REGEXP 가 사내 Oracle 에 있는지는 이 단계에서 확인하지 않습니다(없어도 예전 색으로 그립니다). WK-S9 에서 화면으로 봅니다.
+5. 결과를 WEEK_PROGRESS.md 에 적고 보고한 뒤 멈추십시오.
+```
+
+### WK-S3. 불량 wafer 묶음을 아이템으로 저장 (원본 c4a9283e83)
+
+```text
+WK-S3 을 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들어감"이라 적고 멈추십시오.
+바뀐 점(요지):
+- 새 파일 plugins/yield/wafer_items.py: 사번 HERMES_HOME 의 yield/wafer_items.db(SQLite)에 아이템(id, title, oper, LOT/wafer 쌍)을 저장합니다. 도구 이름은 화면의 카드가 그리는 kanban_create, kanban_comment, kanban_list 를 그대로 씁니다. 같은 제목이면 같은 아이템에 더하고, 다른 검사로는 같은 제목을 거절합니다. 사번마다 따로입니다.
+- plugins/yield/__init__.py: 엔진이 tools.override 를 허락할 때만 이 도구를 등록하고, 아니면 경고 로그를 남깁니다.
+- load_wafer_maps.py: wafer_item_id 인자. 주면 그 아이템의 LOT/wafer 쌍과 oper 로 그립니다. 다른 선택 인자와 함께 주면 거절합니다.
+- instructions/behavior.md: 불량 묶음 등록·조회는 kanban_* 로 하고, 다시 볼 때 wafer_item_id 를 넘기라는 한 줄.
+- config.yaml.template: plugins.entries.yield.allow_tool_override: true.
+- 테스트: tests/test_wafer_items.py(새), test_yield_plugin.py 수정.
+할 일:
+1. docs/porting/week/P2.patch 를 적용하십시오.
+2. 사번 config.yaml 을 만드는 곳을 찾으십시오. 원본 router.py 는 사번 config.yaml 이 없을 때만 템플릿에서 만듭니다. 그래서 템플릿을 고쳐도 이미 있는 사번의 config.yaml 에는 들어가지 않습니다.
+   - 새 사번: 템플릿(yield_addons/config.yaml.template)과 사내 게이트웨이·배포 설정 중 실제로 쓰는 곳을 적으십시오. 게이트웨이나 배포 설정이면 파일 이름과 줄을 적고, plugins.entries.yield.allow_tool_override: true 를 넣을지 질문으로 올리십시오.
+   - 이미 있는 사번: 이 값이 들어가는 길이 없으면 "기존 사번 미반영"과 필요한 방법(예: 값 한 줄 추가)을 질문으로 올리고 멈추십시오. 기존 config.yaml 전체를 덮어쓰거나 실제 사번 홈을 직접 고치지 마십시오.
+3. & $PY -m pytest yield_addons/tests/test_wafer_items.py yield_addons/tests/test_yield_plugin.py -q -p no:cacheprovider 를 실행하십시오.
+4. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
+5. 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S4. 맵 PNG 를 lot마다 5×5 한 장으로 (원본 aa8ed1ab34, 백엔드)
+
+```text
+WK-S4 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들어감"이라 적고 멈추십시오. WK-S2 가 먼저 들어가 있어야 합니다(results.py 의 같은 함수를 고칩니다).
+바뀐 점(요지):
+- results.py render_wafer_pngs: die 맵 PNG 를 lot마다 한 장, 5칸×5줄(max_cols=5)로 그립니다. 파일 이름 wafer_binmaps_NN_<LOT>.png, 제목 "<LOT> wafer bin maps by fail name" 또는 "<LOT> wafer bin maps (red = fail)". 범례는 lot마다 셉니다.
+- 상한: MAX_LOT_PNGS = 12 (lot 12장까지, 넘으면 마지막 제목에 "(PNG 12/14 lots)"), MAX_LOT_WAFERS = 25 (lot 하나에 25장을 넘으면 WF 번호가 낮은 25장, 제목에 "(25/27 wafers)"). 나머지는 die CSV 와 HTML 맵에 있습니다.
+- 제목이 가운데 칸 이름과 겹치지 않게 위쪽 여백(tight_layout rect)을 주고, 제목이 길면 그림 폭을 넓힙니다.
+- 누적 맵 PNG(wafer_cummap.png), artifact_ref 형식, API 는 그대로입니다.
+- 테스트: tests/test_wafer_png_per_lot.py(새, 4건), test_run_tool.py 와 test_yield_plugin.py 의 기대 파일 이름·제목 수정.
+할 일:
+1. docs/porting/week/P3.patch 를 적용하십시오.
+2. & $PY -m pytest yield_addons/tests/test_wafer_png_per_lot.py -q -p no:cacheprovider 가 4 passed 인지 확인하십시오.
+3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
+4. 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S5. 맵 PNG 제목에 이름표와 검사 (원본 c6b7c21486, 백엔드)
+
+```text
+WK-S5 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들어감"이라 적고 멈추십시오. WK-S3, WK-S4 가 먼저 들어가 있어야 합니다.
+바뀐 점(요지):
+- load_wafer_maps.py: 선택 인자 map_label(1~100자). wafer_item_id 로 부르고 map_label 이 없으면 아이템 이름을 씁니다.
+- results.py: 결과 scope["filters"] 의 map_label 과 oper 를 읽어 PNG 제목 앞에 "<이름표> · <검사> · " 를 붙입니다. 검사는 FAIL_COLOR_TESTS 로 PT1H/PT1C 로 줄이고, 모르는 값은 원문을 씁니다. 이름표에 같은 검사가 영숫자 경계로 이미 있으면(대소문자 무시) 검사를 다시 붙이지 않습니다. 이름표는 40자(MAX_TITLE_LABEL)까지, 넘으면 39자 + "…". 둘 다 없으면 제목은 예전 그대로입니다.
+- results.py _render_panels: 한글이 든 제목은 설치된 한글 글꼴(HANGUL_FONTS: Malgun Gothic, Apple SD Gothic Neo, AppleGothic, NanumGothic, Nanum Gothic, Noto Sans CJK KR, Noto Sans KR)을 DejaVu Sans 뒤 대체 글꼴로 써서 그립니다. 한글 글꼴이 없으면 이름표를 뺀 제목(plain_title)을 그려 □ 가 나오지 않게 합니다. 파일 제목(갤러리 이름, alt)은 이름표를 그대로 가집니다. suptitle 에 parse_math=False 를 줍니다.
+- instructions/behavior.md 13행 끝: wafer_item_id 없이 같은 LOT 의 맵을 불량마다 따로 부를 때는 map_label 에 불량 이름을 넣으라는 한 줄.
+- 테스트: tests/test_wafer_png_titles.py(새, 7건), test_wafer_items.py 끝 1건, test_run_tool.py 와 test_yield_plugin.py 의 기대 제목에 "PT1H · " 가 붙음.
+할 일:
+1. docs/porting/week/P4.patch 를 적용하십시오.
+2. & $PY -m pytest yield_addons/tests/test_wafer_png_titles.py yield_addons/tests/test_wafer_items.py -q -p no:cacheprovider 를 실행하십시오.
+3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
+4. 한글 글꼴은 Windows PC 가 아니라 실제 백엔드 파드(또는 같은 이미지)의 Python 으로 확인합니다. 파드에 들어갈 수 있으면 그 안에서: python -c "from matplotlib import font_manager as f; print(sorted({x.name for x in f.fontManager.ttflist}))"
+   출력에 HANGUL_FONTS 의 이름이 정확히 하나라도 있으면 "있음"입니다. 없으면 기능은 그대로 동작하고 PNG 그림 안 제목에서만 한글 이름표가 빠집니다(갤러리 이름과 alt 에는 남음). 이미지에 글꼴을 넣을지는 배포 결정이므로 질문(WKQ)으로 올리고, 이 단계는 끝내십시오. 파드에 들어갈 수 없으면 "판정 불가"로 적습니다.
+5. 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S6. 답변 본문에 맵 PNG 그림, 같은 폭 (원본 aa8ed1ab34, c6b7c21486, 화면)
+
+```text
+WK-S6 을 하십시오. WK-S1 에서 "전체 들어감"이었거나 웹 화면 폴더가 없으면 그대로 적고 멈추십시오.
+이 단계는 프론트(React 파드가 내주는 화면)의 원본 소스와 빌드 결과를 바꿉니다. 프론트 설명서 FW 규칙 6("src 를 고치지 않고 dist 를 덮어쓰지 않음")의 예외로, 이 단계에 한해 P5·P6 이 고치는 harness_console/src/web 아래 소스 2개와 테스트 3개, 그리고 harness_console/dist 만 바꿉니다. 회사 src/ 와 다른 React 프로젝트는 고치지 않습니다. 먼저 프론트 파드 이미지가 실제로 이 harness_console/dist 를 쓰는지 배포 설정(Dockerfile 의 COPY)에서 확인하십시오. 다른 dist 를 쓰면 질문으로 올리고 멈추십시오.
+바뀐 점(요지):
+- src/web/artifact-presentation.tsx: 답변 본문의 맵 참조가 image/* 이면 그 자리에 그림(<img>)을 그리고 "갤러리에서 보기" 버튼을 그대로 둡니다. HTML·matrix 링크는 예전처럼 버튼만입니다. 갤러리, 다운로드는 그대로입니다.
+- src/web/web.css: .web-inline-map-reference 안의 맵 PNG 만, 이미지 틀(처음 그릴 때는 4:3, 크기를 안 뒤에는 실제 비율)을 풀고 폭 상한 min(100%, var(--image-preview-max-width)), 높이 자동으로 둡니다. 같은 크기 PNG 가 521px/391px 로 다르게 보이던 문제를 고칩니다. 원본 PNG 보다 키우지는 않습니다.
+- 테스트: artifact-presentation.test.tsx, session-html-artifacts.test.tsx 수정, web-layout.test.tsx 끝 1건.
+할 일:
+1. docs/porting/week/P5.patch, P6.patch 를 차례로 적용하십시오.
+2. FRONTEND_DECISIONS.md 에서 WD-1(사내 npm 미러) 답을 찾으십시오.
+   - 미러가 있으면: harness_console 에서 npm.cmd ci 를 한 뒤, 패치 전 상태(git stash 로 잠시 되돌림)와 패치 후 상태에서 각각 .\node_modules\.bin\vitest.cmd run 을 돌려 실패 목록을 비교하십시오(새 실패 0 이 통과). 그다음 npm.cmd run build 로 dist 를 다시 만드십시오(이 단계에 한해 허락).
+   - 미러가 없으면: 내가 반입한 원본 dist 폴더(원본 커밋 c6b7c21486 시점)로 바꿉니다. 바꾸기 전에 지금 dist 를 docs/porting/week/dist-backup 으로 복사해 두고, git log 로 사내에서 dist 를 따로 고친 커밋이 있는지 확인하십시오. 있으면 바꾸지 말고 질문으로 올리십시오. 반입본이 없어도 질문으로 올리고 멈추십시오. 이때 vitest 는 "미실시(npm 미러 없음)"로 적습니다.
+3. 새 dist 의 index.html 이 가리키는 /assets/ 파일이 모두 있는지, assets 안 CSS 한 개에 web-inline-map-reference 가 들어 있는지 확인하십시오.
+4. 프론트 파드 배포는 WK-S8 에서 합니다. 이 단계에서는 하지 않습니다.
+5. 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S7. 공용 런타임과 설정 템플릿 (원본 dd74c3fc81, 44532a136f 의 yield 부분)
+
+```text
+WK-S7 을 하십시오. P7, P8 마다 WK-S1 에서 "전체 들어감"이었으면 그 패치는 건너뜁니다. P8 은 P2(WK-S3) 뒤에 적용합니다.
+바뀐 점(요지):
+- P7 yield_addons/prepare_runtime.py: PM 으로 node 만 받던 것을 npm(node 포함)과 uv 도 받습니다. 사번 환경은 설치가 꺼져 있어(HERMES_DISABLE_LAZY_INSTALLS=1) npx·uvx 로 띄우는 MCP 서버가 이 npm·uv 를 씁니다. 이미 준비한 공용 저장소는 한 번 다시 돌려야 합니다.
+- P8 yield_addons/config.yaml.template: platform_toolsets 의 cli 와 api_server 를 [terminal, file, code_execution, clarify, todo, skills, session_search, yield] 로 명시하고(브라우저, 웹, tts, 이미지, 메모리, cron, 위임 도구는 끔), kanban.dispatch_in_gateway: false, kanban.notify_in_gateway: false 를 넣습니다. disabled_toolsets 에 kanban 을 넣지 않습니다(yield 의 kanban_* 도구까지 꺼집니다).
+- P8 yield_addons/router.py: 사번 홈을 만들 때 .hermes/.no-bundled-skills 파일을 만들어 필수 스킬만 깔리게 합니다.
+할 일:
+1. docs/porting/week/P7.patch, P8.patch 를 적용하십시오. 사내가 router.py 를 쓰지 않고 게이트웨이(src/)가 사번 홈을 만들면 router.py hunk 는 적용하되, 게이트웨이 쪽 반영은 하지 말고 그 위치를 질문으로 올리십시오. config.yaml 을 게이트웨이나 배포 설정이 만들면 WK-S3 2번과 같이 질문으로 올리십시오.
+2. 공용 런타임 다시 준비는 Windows PC 가 아니라 공용 런타임을 준비하는 곳(실제 OS·아키텍처, 보통 백엔드 이미지 빌드)에서 합니다. 먼저 그곳에서 PM 이 npm·uv 를 어디서 받는지(사내 미러, 반입 캐시)를 백엔드 PROGRESS.md 의 S3 기록에서 확인하십시오. 기록이 없거나 외부 다운로드가 필요하면 실행하지 말고 질문으로 올리십시오. 확인되면 S3 기록과 같은 인자로 prepare_runtime.py 를 다시 돌리고, 준비된 저장소에서 node, npm, npx, uv, uvx 의 경로와 버전(--version)을 적으십시오. YIELD_* 값은 이전 기록과 같음/다름만 적습니다. 실제 반영은 WK-S8 배포로 합니다.
+3. & $PY -m pytest yield_addons/tests -q -p no:cacheprovider 로 새 실패가 0 인지 확인하십시오.
+4. 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S8. 배포 반영 (주인 승인 뒤)
+
+```text
+WK-S8 을 하십시오. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오.
+2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
+3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
+4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적고 보고하십시오.
+하지 말 것: 기존 백엔드 이식 절차(F-S 단계)를 처음부터 다시 돌리기, third_party/hermes 전체 복사·교체, 회사 src/ 수정, 기존 배포 설정 덮어쓰기, 이미지·매니페스트에 비밀값 넣기.
+```
+
+### WK-S9. 화면으로 확인
+
+```text
+WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니다. WK-S8 배포가 끝나 있어야 합니다. 아니면 멈추십시오.
+화면 시험은 내가 준비한 시험 계정으로 합니다. 브라우저를 직접 쓸 수 없으면 아래 항목과 방법을 나에게 주고 멈추십시오. 나는 결과를 WEEK_PROGRESS.md 에 적습니다.
+항목마다 통과 / 실패 / 검증 불가 / 정상 대체 동작 중 하나로 적습니다.
+1. fail 이름 색: DF_BIN_SYMBOL_CD_REGEXP 에 그 LOT_CD·검사 행이 있고 fail die 가 있는 lot 하나의 PT1H 맵을 물어봅니다. PNG 제목이 "... by fail name" 이고 범례에 fail 이름(die 수)이 있으면 통과. "(red = fail)" 이면 bin_fail_colors.fallback_reason 의 분류(조회 실패/행 없음)를 적고 "정상 대체 동작"으로 판정합니다.
+2. lot마다 PNG: wafer 가 25장 안팎인 lot 2개 이상의 맵을 물어봅니다. lot마다 그림이 한 장씩 답변 본문에 보이고, 그림마다 "갤러리에서 보기" 버튼이 있으면 통과.
+3. 같은 폭: 2번 화면에서 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다.
+   [...document.querySelectorAll('.web-inline-map-reference img')].map(i => [i.naturalWidth, i.naturalHeight, Math.round(i.getBoundingClientRect().width)])
+   naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 min(원본 폭, 본문 폭, 640px)입니다. 새로고침 뒤에 한 번 더 봅니다.
+4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목은 파드에 한글 글꼴이 있으면 같은 문구, 없으면 "PT1H · <LOT> ..."(이름표 빠짐)가 정상입니다(WK-S5 4번 결과와 맞춰 봅니다).
+5. 사번 격리: TEST0001, TEST0002 가 서로 다른 이름의 아이템을 하나씩 등록합니다. 양쪽에서 kanban_list 호출이 성공하고, 자기 아이템은 보이고 상대 아이템은 보이지 않아야 통과입니다. 호출 자체가 실패하면 실패입니다.
+항목마다 통과/실패와 근거(캡처 파일 이름 또는 출력 핵심 줄)를 적고, 결과표를 보고하십시오. 화면이나 백엔드 코드를 고쳐서 통과시키지 마십시오.
+```
+
+---
+
+## WK-0. 이어서 하기(새 세션) 프롬프트
+
+```text
+당신은 원본 yield-hermes 의 최근 1주일 변경을 사내 저장소로 옮기는 작업을 이어받습니다.
+
+1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
+2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
+3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오.
+
+작업 위치:
+- 사내 저장소: <사내 저장소>
+- HERMES 루트: <HERMES 루트>
+
+WK-1 의 규칙 1~11 은 그대로 지킵니다.
+```
+
+---
+
+## 부록 P. 패치 원문
+
+아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
+
+### P1. fail 이름 색 (WK-S2)
+
+원본 커밋 `0d4f183418` (2026-12-09). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/plugins/yield/results.py b/yield_addons/plugins/yield/results.py
+index 59f678df11..fe3f6e4e6e 100644
+--- a/yield_addons/plugins/yield/results.py
++++ b/yield_addons/plugins/yield/results.py
+@@ -9,6 +9,7 @@ from __future__ import annotations
+ 
+ import csv
+ import json
++from collections import Counter
+ import os
+ import re
+ import shutil
+@@ -225,12 +226,31 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+     tables = {t.table_id for t in obs.tables if t.total_rows}
+     refs = []
+     if "wafer_map_dies" in tables:
++        from .tools.load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
++
++        fail_colors = obs.scope.get("bin_fail_colors") or {}
++        applied = fail_colors.get("status") == "applied"
+         panels: dict[str, list[tuple[int, int, float]]] = {}
+         for row in _read_jsonl(directory / "wafer_map_dies.jsonl"):
+             key = f"{row['lot_id']} / WF {row['wf_id']}"
+             if key in panels or len(panels) < MAX_PNG_PANELS:
+-                panels.setdefault(key, []).append((row["row"], row["col"], 0.0 if row["bin"] == PASS_BIN * 2 else 1.0))
+-        refs.append(_render_panels(directory / "wafer_binmaps.png", "Wafer bin maps (red = fail)", panels))
++                value = fail_class(row, fail_colors["codes"]) if applied else (
++                    0.0 if row["bin"] == PASS_BIN * 2 else 1.0)
++                panels.setdefault(key, []).append((row["row"], row["col"], value))
++        legend = None
++        if applied:
++            # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
++            fails = fail_colors["fails"]
++            counts = Counter(cell[2] for cells in panels.values() for cell in cells)
++            names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
++            names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
++            colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
++            english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
++            legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
++            index = {n: i for i, n in enumerate(names)}
++            panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
++        title = "Wafer bin maps by fail name" if applied else "Wafer bin maps (red = fail)"
++        refs.append(_render_panels(directory / "wafer_binmaps.png", title, panels, legend))
+     if "wafer_map_cells" in tables:
+         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
+                   for g in _read_jsonl(directory / "wafer_map_groups.jsonl")} if "wafer_map_groups" in tables else {}
+@@ -244,17 +264,24 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+     return refs
+ 
+ 
+-def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]]) -> PublicFile:
++def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]],
++                   legend: list[tuple[str, str]] | None = None) -> PublicFile:
+     import math
+ 
+     import numpy as np
+     from matplotlib.backends.backend_agg import FigureCanvasAgg
++    from matplotlib.colors import ListedColormap
+     from matplotlib.figure import Figure
++    from matplotlib.patches import Patch
+ 
+     count = max(len(panels), 1)
+     cols = min(count, 6)
+     rows = math.ceil(count / cols)
+-    figure = Figure(figsize=(2.6 * cols, 2.8 * rows), dpi=110)
++    legend_rows = math.ceil(len(legend) / 3) if legend else 0
++    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0), 2.8 * rows + 0.22 * legend_rows), dpi=110)
++    shading = dict(cmap="RdYlGn_r", vmin=0, vmax=1)
++    if legend:
++        shading = dict(cmap=ListedColormap([color for _, color in legend]), vmin=-0.5, vmax=len(legend) - 0.5)
+     FigureCanvasAgg(figure)
+     for index, (label, cells) in enumerate(panels.items()):
+         axis = figure.add_subplot(rows, cols, index + 1)
+@@ -263,12 +290,15 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
+         grid = np.full((max(r) - min(r) + 1, max(c) - min(c) + 1), np.nan)
+         for row, col, value in cells:
+             grid[row - min(r), col - min(c)] = value
+-        axis.imshow(grid, cmap="RdYlGn_r", vmin=0, vmax=1, interpolation="nearest")
++        axis.imshow(grid, interpolation="nearest", **shading)
+         axis.set_title(label, fontsize=8)
+         axis.set_xticks([])
+         axis.set_yticks([])
+     figure.suptitle(title, fontsize=10)
+-    figure.tight_layout()
++    if legend:
++        figure.legend(handles=[Patch(color=color, label=label) for label, color in legend],
++                      loc="lower center", ncol=3, fontsize=7, frameon=False)
++    figure.tight_layout(rect=(0, 0.22 * legend_rows / figure.get_figheight(), 1, 1))
+     figure.savefig(path, format="png")
+     return PublicFile(title, "image/png", "wafer-map", path)
+ 
+@@ -316,6 +346,11 @@ def model_view(obs: Observation, csv_paths: dict[str, Path], entries: list[dict]
+     the map/report artifact markdown. CSV downloads stay out of ``artifact_refs`` so the model pastes maps."""
+     scope = dict(obs.scope)
+     scope.pop("table_projections", None)
++    if "bin_fail_colors" in scope:  # the code lists are for the PNG renderer, not the model
++        colors = {k: v for k, v in scope["bin_fail_colors"].items() if k != "codes"}
++        counts = colors.get("die_counts", {})
++        colors["fails"] = {name: fail for name, fail in colors["fails"].items() if name in counts}
++        scope["bin_fail_colors"] = colors
+     csv_ids = csv_artifact_ids(entries)
+     tables = []
+     for ref in obs.tables:
+diff --git a/yield_addons/plugins/yield/tools/load_wafer_maps.py b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+index 03f57b8e1d..65ed51e952 100644
+--- a/yield_addons/plugins/yield/tools/load_wafer_maps.py
++++ b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+@@ -493,6 +493,58 @@ def _load_symbol_patterns(cursor, rows: list[dict]) -> dict:
+     return result
+ 
+ 
++FAIL_COLOR_SOURCE = "DF_BIN_SYMBOL_CD_REGEXP"
++FAIL_COLOR_TESTS = {"PT1H TEST": "PT1H", "PT1C TEST": "PT1C"}
++PASS_LABEL, OTHER_LABEL = "통과", "기타/미분류"
++PASS_COLOR, OTHER_COLOR = "#c7d8ce", "#9e9e9e"
++
++
++def _fail_color(rank: int) -> str:
++    # Golden-angle hues give each table-wide name rank its own color, the same in every map.
++    import colorsys
++
++    red, green, blue = colorsys.hls_to_rgb((rank * 0.381966) % 1, (0.42, 0.55, 0.32)[rank % 3], 0.7)
++    return f"#{round(red * 255):02x}{round(green * 255):02x}{round(blue * 255):02x}"
++
++
++def _load_fail_colors(cursor, pairs) -> dict:
++    """Code → fail name (lowest PRMT_SEQ wins) per (LOT_CD, test) for the bin map colors, or why it falls back."""
++    colors = dict(source=FAIL_COLOR_SOURCE, status="fallback", fallback_reason=None, fails={}, codes={})
++    try:
++        cursor.execute("SELECT DISTINCT LOT_CD, OPER_DESC, PRMT_NM, PRMT_SEQ, PRB_PRMT_SYM_CD "
++                       f"FROM {FAIL_COLOR_SOURCE}")
++        rows = cursor.fetchall()
++    except Exception as exc:
++        return dict(colors, fallback_reason=f"{FAIL_COLOR_SOURCE} 조회 실패: {str(exc).splitlines()[0][:200]}")
++    lists = {}
++    for lot_cd, oper, name, seq, codes in rows:
++        seq0, members = lists.setdefault((str(lot_cd), str(oper)), {}).get(str(name), (int(seq), set()))
++        members |= set(_text(codes).split(",")) if codes else set()
++        lists[str(lot_cd), str(oper)][str(name)] = (min(seq0, int(seq)), members)
++    ranks = {name: rank for rank, name in enumerate(sorted({str(row[2]) for row in rows}))}
++    missing = []
++    for lot_cd, test in sorted(pair for pair in pairs if all(pair)):
++        fails = lists.get((str(lot_cd), FAIL_COLOR_TESTS.get(str(test), str(test))))
++        if not fails:
++            missing.append(f"{lot_cd} {test}")
++            continue
++        by_code = colors["codes"][f"{lot_cd}|{test}"] = {}
++        for name, (seq, members) in sorted(fails.items(), key=lambda item: (item[1][0], item[0])):
++            for code in members:
++                by_code.setdefault(code, name)
++            known = colors["fails"].get(name)
++            colors["fails"][name] = dict(seq=min(seq, known["seq"]) if known else seq, color=_fail_color(ranks[name]))
++    if missing:
++        return dict(colors, fails={}, codes={}, fallback_reason=f"{FAIL_COLOR_SOURCE}에 행 없음: {', '.join(missing)}")
++    return dict(colors, status="applied") if colors["codes"] else dict(colors, fallback_reason="LOT_CD·검사 없음")
++
++
++def fail_class(die: dict, codes: dict) -> str:
++    if die["bin"] == PASS_BIN * 2:
++        return PASS_LABEL
++    return codes.get(f"{die['lot_cd']}|{die['oper']}", {}).get(die["bin"], OTHER_LABEL)
++
++
+ @contextmanager
+ def _open_map_source(args):
+     where, binds = _filters(args)
+@@ -544,6 +596,7 @@ def _open_map_source(args):
+             patterns = _load_symbol_patterns(cursor, [{"lot_cd": prod, "oper": oper} for prod, oper in pairs])
+         except Exception:
+             patterns = {}
++        found["fail_colors"] = _load_fail_colors(cursor, pairs)
+         sql = (
+             "SELECT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC AS OPER, START_TM, END_TM, MAP_VAL_JSON "
+             f"FROM DF_BIN_JSON WHERE {where} ORDER BY LOT_ID, WF_ID, {args.time_column.upper()}, START_TM, ROWID"
+@@ -593,6 +646,11 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
+     }
+     filters = args.model_dump(mode="json")
+     artifacts, evidence_tables = [], []
++    fail_colors = found["fail_colors"]
++    if fail_colors["status"] == "applied":
++        counts = Counter(fail_class(die, fail_colors["codes"]) for die in normalized.die_rows)
++        counts.pop(PASS_LABEL, None)
++        fail_colors = dict(fail_colors, die_counts=dict(counts))
+     wafer_groups = filters["wafer_groups"]
+     selection, selection_rows = found.get("wafer_selection") or (None, [])
+     if args.wafer_groups:
+@@ -606,7 +664,7 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
+         from .map_bin_plot import grouped_binmaps
+ 
+         artifact, evidence_tables = grouped_binmaps(normalized.die_rows, wafer_groups, source_id,
+-                                                   added_groups=added_groups)
++                                                   added_groups=added_groups, fail_colors=fail_colors)
+         artifacts.append(artifact)
+     if selection is not None:
+         evidence_tables.append(ResultTable(
+@@ -647,7 +705,8 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
+         artifacts=artifacts,
+         summary=map_summary(args, facts),
+         scope={"wafer_maps": facts, "filters": filters,
+-               "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins},
++               "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins,
++               "bin_fail_colors": fail_colors},
+         status=status,
+     )
+ 
+diff --git a/yield_addons/plugins/yield/tools/map_bin_plot.py b/yield_addons/plugins/yield/tools/map_bin_plot.py
+index 593601f329..0089f54394 100644
+--- a/yield_addons/plugins/yield/tools/map_bin_plot.py
++++ b/yield_addons/plugins/yield/tools/map_bin_plot.py
+@@ -1,5 +1,5 @@
+ """Render individual DF_BIN_JSON measurements with their original coordinates and bin symbols."""
+-from collections import defaultdict
++from collections import Counter, defaultdict
+ from html import escape
+ from itertools import groupby
+ import json
+@@ -12,9 +12,10 @@ from ..domain.bin_mapping import PASS_BIN
+ from .types import WAFER_MAP_CONTRACT_VERSION
+ from .types import ResultTable
+ from .map_aggregate_plot import _coordinate_axis
++from .load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
+ 
+ 
+-def _trace(dies, label):
++def _trace(dies, label, classes=None):
+     x = _coordinate_axis(die['col'] for die in dies)
+     y = _coordinate_axis(die['row'] for die in dies)
+     xi = {coordinate: i for i, coordinate in enumerate(x)}
+@@ -26,13 +27,31 @@ def _trace(dies, label):
+         left, right = die['left_bin'], die['right_bin']
+         z[row][col] = int(left != PASS_BIN) + 2 * int(right != PASS_BIN)
+         bins[row][col] = [left, right]
++        if classes is not None:
++            name = classes['name'](die)
++            z[row][col] = classes['index'][name]
++            bins[row][col].append(name)
++    hover = '좌측 BIN %{customdata[0]} · 우측 BIN %{customdata[1]}' + ('' if classes is None else '<br>%{customdata[2]}')
+     meta = {k: dies[0][k] for k in ('lot_id', 'wf_id', 'oper', 'measurement_id', 'start_tm', 'end_tm')}
+     return go.Heatmap(x=x, y=y, z=z, customdata=bins, meta=dict(label=label, **meta),
+         coloraxis='coloraxis', hoverongaps=False,
+-        hovertemplate='행 %{y} · 열 %{x}<br>좌측 BIN %{customdata[0]} · 우측 BIN %{customdata[1]}<extra></extra>')
++        hovertemplate='행 %{y} · 열 %{x}<br>' + hover + '<extra></extra>')
+ 
+ 
+-def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
++def _fail_classes(panels, fail_colors):
++    """One shared category index for the figure: pass, then the fails drawn here by PRMT_SEQ, then unclassified."""
++    if not fail_colors or fail_colors['status'] != 'applied':
++        return None
++    fails, codes = fail_colors['fails'], fail_colors['codes']
++    counts = Counter(fail_class(die, codes) for selected in panels.values() for dies in selected.values() for die in dies)
++    names = sorted((name for name in counts if name in fails), key=lambda name: (fails[name]['seq'], name))
++    names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
++    colors = {**{name: fails[name]['color'] for name in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
++    return dict(name=lambda die: fail_class(die, codes), index={name: i for i, name in enumerate(names)},
++                colors=[colors[name] for name in names], ticktext=[f'{name} ({counts[name]})' for name in names])
++
++
++def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None, fail_colors=None):
+     measurements = defaultdict(list)
+     for _, rows in groupby(die_rows, key=itemgetter('measurement_id')):
+         dies = list(rows)
+@@ -47,6 +66,7 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
+     is_saved_item = added_groups is not None
+     added = {(group['lot_id'], wf) for group in (added_groups or []) for wf in group['wf_ids']}
+     columns = min(3 if is_saved_item else 2, max(len(selected) for selected in panels.values()))
++    classes = _fail_classes(panels, fail_colors)
+     titles, traces, members, manifest = [], [], [], []
+     for label, selected in panels.items():
+         if not selected:
+@@ -55,7 +75,7 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
+         for identity, dies in selected.items():
+             d = dies[0]
+             position = len(titles)
+-            traces.append((position // columns + 1, position % columns + 1, _trace(dies, label)))
++            traces.append((position // columns + 1, position % columns + 1, _trace(dies, label, classes)))
+             title = f"{escape(label)} · {escape(d['lot_id'])} #{d['wf_id']}"
+             if is_saved_item:
+                 title = f"{escape(d['lot_id'])} · W{int(d['wf_id']):02d}"
+@@ -75,7 +95,11 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
+     for row, col, trace in traces:
+         figure.add_trace(trace, row=row, col=col)
+     colors = ['#c7d8ce', '#e69443', '#697bd1', '#b14559']
+-    scale = [(position, color) for i, color in enumerate(colors) for position in (i/4, (i+1)/4)]
++    ticktext = ['통과', '좌측 불량', '우측 불량', '양측 불량']
++    if classes is not None:
++        colors, ticktext = classes['colors'], classes['ticktext']
++    n = len(colors)
++    scale = [(position, color) for i, color in enumerate(colors) for position in (i/n, (i+1)/n)]
+     figure.update_xaxes(constrain='domain', showgrid=False, zeroline=False)
+     figure.for_each_yaxis(lambda axis: axis.update(scaleanchor=axis.anchor, scaleratio=1,
+         autorange='reversed', constrain='domain', showgrid=False, zeroline=False))
+@@ -85,9 +109,9 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None):
+         wafer_count = len({(m['lot_id'], m['wf_id']) for m in members})
+         title = f"{groups[0]['label']} · {title} · {wafer_count}장"
+     figure.update_layout(title=escape(title), template='plotly_white', autosize=True, height=120 + rows * 320,
+-        margin=dict(l=40, r=30, t=95, b=35), coloraxis=dict(cmin=-0.5, cmax=3.5, colorscale=scale,
+-            colorbar=dict(tickvals=[0, 1, 2, 3], ticktext=['통과', '좌측 불량', '우측 불량', '양측 불량'],
+-                          thickness=12, len=min(1, 0.9 / rows))))
++        margin=dict(l=40, r=30, t=95, b=35), coloraxis=dict(cmin=-0.5, cmax=n - 0.5, colorscale=scale,
++            colorbar=dict(tickvals=list(range(n)), ticktext=ticktext,
++                          thickness=12, len=min(1, max(0.9, n * 0.05) / rows))))
+     report_height = """document.body.style.margin = '0';
+         const height = document.getElementById('{plot_id}').offsetHeight;
+         window.parent.postMessage({type: 'yield-table-height', height}, '*');"""
+diff --git a/yield_addons/plugins/yield/tools/map_page_result.py b/yield_addons/plugins/yield/tools/map_page_result.py
+index adbcf57bc3..4e1426104a 100644
+--- a/yield_addons/plugins/yield/tools/map_page_result.py
++++ b/yield_addons/plugins/yield/tools/map_page_result.py
+@@ -87,7 +87,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
+     directory = Path(spool_dir)
+     die_path = directory / "dies.jsonl"
+     digest = hashlib.sha256()
+-    bins, measurements_by_lot = Counter(), Counter()
++    bins, measurements_by_lot, fail_counts = Counter(), Counter(), Counter()
+     wafers_by_lot = defaultdict(set)
+     row_range = col_range = None
+     members, manifests, artifacts = [], {}, []
+@@ -112,6 +112,7 @@ def finalize_map_pages(pages, args, *, spool_dir):
+             duplicates += facts["duplicate_measurement_count"]
+             total_dies += facts["die_count"]
+             bins.update(page.scope["bin_value_counts"])
++            fail_counts.update(page.scope["bin_fail_colors"].get("die_counts", {}))
+             row_range = _union_range(row_range, facts["row_range"])
+             col_range = _union_range(col_range, facts["col_range"])
+             measurement_preview.extend(page.scope["map_measurements"]["preview_rows"][:10-len(measurement_preview)])
+@@ -159,6 +160,8 @@ def finalize_map_pages(pages, args, *, spool_dir):
+         facts.update(scan_error=scan_error, truncation_reason="scan_error")
+ 
+     scope = dict(last.scope, wafer_maps=facts, bin_value_counts=dict(sorted(bins.items())))
++    if "die_counts" in scope["bin_fail_colors"]:
++        scope["bin_fail_colors"] = dict(scope["bin_fail_colors"], die_counts=dict(fail_counts))
+     observed = sum(measurements_by_lot.values())
+     scope["map_measurements"] = dict(scope["map_measurements"], measurement_count=observed,
+                                      preview_rows=measurement_preview, truncated=observed > len(measurement_preview))
+diff --git a/yield_addons/tests/test_bin_fail_colors.py b/yield_addons/tests/test_bin_fail_colors.py
+new file mode 100644
+index 0000000000..2191824870
+--- /dev/null
++++ b/yield_addons/tests/test_bin_fail_colors.py
+@@ -0,0 +1,96 @@
++"""Wafer bin maps (HTML and PNG) color each die by the DF_BIN_SYMBOL_CD_REGEXP fail its left+right code is listed under."""
++import json
++import sqlite3
++from pathlib import Path
++
++from test_yield_plugin import call, registered  # registered is a fixture
++
++GROUPS = [{"label": "A", "lot_id": "LOTA", "wf_ids": [1, 2]}]  # fake maps: 3 fail dies, all coded 'AB'
++
++
++def _fail_table(tmp_path, rows):
++    with sqlite3.connect(tmp_path / "oracle.db") as db:
++        db.execute("CREATE TABLE DF_BIN_SYMBOL_CD_REGEXP (fab, lot_cd, oper_desc, prmt_nm, prmt_seq, prb_prmt_sym_cd)")
++        db.executemany("INSERT INTO DF_BIN_SYMBOL_CD_REGEXP VALUES (?, ?, ?, ?, ?, ?)", rows)
++
++
++def _maps(registered):
++    result = call(registered, "load_wafer_maps", oper="PT1H TEST", wafer_groups=GROUPS)
++    assert result["status"] == "success", result
++    html = next(ref for ref in result["artifact_refs"] if ref["mime"] == "text/html")
++    png = next(ref for ref in result["artifact_refs"] if ref["mime"] == "image/png")
++    directory = Path(result["result_dir"])
++    return result, (directory / html["filename"]).read_text(encoding="utf-8"), directory / png["filename"]
++
++
++def _ticktext(html):
++    start = html.index('"ticktext":') + len('"ticktext":')
++    return json.JSONDecoder().raw_decode(html[start:].lstrip())[0]
++
++
++def _png_colors(path):
++    from matplotlib.image import imread
++
++    pixels = imread(path)[..., :3].reshape(-1, 3)
++    return {"#{:02x}{:02x}{:02x}".format(*(round(v * 255) for v in pixel)) for pixel in pixels}
++
++
++def test_die_takes_the_lowest_prmt_seq_fail_listing_its_code(registered, workdir, tmp_path):
++    _fail_table(tmp_path, [
++        ("M14", "4SS", "PT1H", "LATE(A)", 9, "A?,AB"),
++        ("M16", "4SS", "PT1H", "LATE(A)", 9, "A?,AB"),
++        ("M14", "4SS", "PT1H", "EARLY(B)", 3, "?B,AB"),
++        ("M14", "4SS", "PT1H", "UNSEEN(C)", 4, None),
++    ])
++    result, html, png = _maps(registered)
++    colors = result["scope"]["bin_fail_colors"]
++    assert colors["status"] == "applied" and colors["die_counts"] == {"EARLY(B)": 3}
++    assert list(colors["fails"]) == ["EARLY(B)"] and "codes" not in colors
++    assert _ticktext(html) == ["통과 (47)", "EARLY(B) (3)"]
++    assert '"EARLY(B)"' in html  # hover carries the fail name next to the left/right bins
++    assert colors["fails"]["EARLY(B)"]["color"] in _png_colors(png)
++
++
++def test_code_on_no_list_is_gray_unclassified_and_counted(registered, workdir, tmp_path):
++    _fail_table(tmp_path, [("M14", "4SS", "PT1H", "EARLY(B)", 3, "?B,BB")])
++    result, html, png = _maps(registered)
++    assert result["scope"]["bin_fail_colors"]["die_counts"] == {"기타/미분류": 3}
++    assert _ticktext(html) == ["통과 (47)", "기타/미분류 (3)"]
++    assert "#9e9e9e" in _png_colors(png)
++
++
++def test_same_fail_name_keeps_its_color_across_lot_codes(registered, workdir, tmp_path):
++    _fail_table(tmp_path, [
++        ("M14", "4SS", "PT1H", "EARLY(B)", 3, "AB"),
++        ("M14", "5TT", "PT1H", "EARLY(B)", 40, "AB"),
++        ("M14", "5TT", "PT1H", "OTHER(Z)", 1, "AB"),
++    ])
++    first = _maps(registered)[0]["scope"]["bin_fail_colors"]["fails"]["EARLY(B)"]["color"]
++    with sqlite3.connect(tmp_path / "oracle.db") as db:
++        db.execute("UPDATE DF_BIN_JSON SET lot_cd = '5TT'")
++    second = _maps(registered)[0]["scope"]["bin_fail_colors"]
++    assert second["die_counts"] == {"OTHER(Z)": 3}  # 5TT lists 'AB' under OTHER(Z) first
++    assert first not in {fail["color"] for name, fail in second["fails"].items() if name != "EARLY(B)"}
++
++
++def test_missing_table_falls_back_to_the_left_right_colors_and_says_so(registered, workdir, tmp_path):
++    result, html, png = _maps(registered)
++    colors = result["scope"]["bin_fail_colors"]
++    assert colors["status"] == "fallback" and "DF_BIN_SYMBOL_CD_REGEXP" in colors["fallback_reason"]
++    assert _ticktext(html) == ["통과", "좌측 불량", "우측 불량", "양측 불량"]
++    assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
++
++
++def test_lot_code_without_rows_falls_back_and_names_it(registered, workdir, tmp_path):
++    _fail_table(tmp_path, [("M14", "5TT", "PT1H", "EARLY(B)", 3, "AB")])
++    result, html, _ = _maps(registered)
++    colors = result["scope"]["bin_fail_colors"]
++    assert colors["status"] == "fallback" and "4SS PT1H TEST" in colors["fallback_reason"]
++    assert _ticktext(html) == ["통과", "좌측 불량", "우측 불량", "양측 불량"]
++
++
++def test_paged_result_sums_fail_counts_over_every_page(registered, workdir, tmp_path):
++    _fail_table(tmp_path, [("M14", "4SS", "PT1H", "EARLY(B)", 3, "AB")])
++    result = call(registered, "load_wafer_maps", oper="PT1H TEST", wafer_groups=GROUPS, max_measurements=1)
++    assert result["scope"]["wafer_maps"]["page_count"] == 2, result["scope"]["wafer_maps"]
++    assert result["scope"]["bin_fail_colors"]["die_counts"] == {"EARLY(B)": 3}
+````
+
+### P2. wafer 아이템 (WK-S3)
+
+원본 커밋 `c4a9283e83` (2026-12-12). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/config.yaml.template b/yield_addons/config.yaml.template
+index 49a4723f5e..51e2ea2646 100644
+--- a/yield_addons/config.yaml.template
++++ b/yield_addons/config.yaml.template
+@@ -13,6 +13,8 @@ model:
+ plugins:
+   enabled:
+     - yield
++  # Saved wafer items reuse the kanban_create/kanban_comment/kanban_list names the Y-Agent screen draws a card for.
++  entries: {yield: {allow_tool_override: true}}
+ 
+ # The CLI, the TUI and the dashboard chat all resolve tools from platform_toolsets.cli.
+ # "yield" is the toolset the plugin registers its tools under.
+diff --git a/yield_addons/plugins/yield/__init__.py b/yield_addons/plugins/yield/__init__.py
+index efcdecb76e..d55fa99037 100644
+--- a/yield_addons/plugins/yield/__init__.py
++++ b/yield_addons/plugins/yield/__init__.py
+@@ -8,6 +8,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import json
++import logging
+ import os
+ import shlex
+ import sys
+@@ -222,6 +223,13 @@ def register(ctx):
+         ctx.register_tool(name=schema["name"], toolset=TOOLSET, schema=schema,
+                           handler=partial(_handler, plugin, schema["name"]), is_async=True,
+                           description=schema["description"])
++    if ctx.has_capability("tools.override"):  # the screen's card needs the kanban_create/kanban_comment names
++        from .wafer_items import register as register_wafer_items
++
++        register_wafer_items(ctx, TOOLSET)
++    else:
++        logging.getLogger(__name__).warning(
++            "yield: saved wafer items are off; set plugins.entries.yield.allow_tool_override: true in config.yaml")
+     ctx.register_hook("pre_llm_call", plugin.pre_llm_call)
+     ctx.register_system_prompt_section("yield.behavior", _note("behavior.md"))
+     ctx.register_system_prompt_section("yield.files", FILES_NOTE)
+diff --git a/yield_addons/plugins/yield/instructions/behavior.md b/yield_addons/plugins/yield/instructions/behavior.md
+index 410e5311fb..930b6cc569 100644
+--- a/yield_addons/plugins/yield/instructions/behavior.md
++++ b/yield_addons/plugins/yield/instructions/behavior.md
+@@ -10,6 +10,7 @@
+ - 측정 기록으로 고른 wafer의 맵은 load_wafer_maps의 wafer_groups에 고른 LOT/wafer 쌍을 그대로 넣고, 고를 때 쓴 검사(oper)와 측정 기간을 함께 넘긴다. lot_ids로 넓히거나 기간을 빼지 않는다. 고를 때 ALIAS_LOT_ID도 함께 조회하고, LOT_ID와 다르면 그 값을 alias_lot_id로 넘긴다. 검사가 여럿이면 검사마다 그 검사로 조회한 결과로 wafer_groups를 따로 만들고, 목록이 같아 보여도 한 검사의 목록을 다른 검사에 쓰지 않는다.
+ - wafer 수는 선정 출처(고른 결과의 distinct LOT/wafer)와 결과의 wafer_selection 비교로 답한다. 맵에 그려진 장수를 선정 수로 말하지 않는다. 일치·맵 없음·맵에만 있음·alias 후보 수를 함께 밝힌다.
+ - DF_BIN_JSON은 원천 데이터 특성상 다른 LOT ID(예: 스플릿 lot의 부모 LOT)로 wafer를 저장할 수 있다. alias 후보는 근거(같은 wafer 번호, alias 관계)와 함께 후보로만 보여 주고, 합칠지는 사용자에게 묻는다. 시각만으로 wafer를 연결하지 않는다.
++- 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다.
+ - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
+ - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
+ 
+diff --git a/yield_addons/plugins/yield/tools/load_wafer_maps.py b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+index 65ed51e952..0a41fc9e65 100644
+--- a/yield_addons/plugins/yield/tools/load_wafer_maps.py
++++ b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+@@ -131,6 +131,9 @@ class LoadWaferMapsInput(Contract):
+         "The authoritative membership key is lot_summary.lot_id = DF_BIN_JSON.LOT_ID (exact); "
+         "lot_map_coverage covers the full selection regardless of the raw map page size."
+     ))
++    wafer_item_id: str | None = Field(default=None, min_length=1, max_length=100, description=(
++        "Id of a saved wafer item (kanban_create/kanban_list). Reads all of its saved LOT/wafer pairs and its "
++        "oper; omit other wafer selectors."))
+     wafer_groups: list[WaferGroup] = Field(default_factory=list, max_length=100, description=(
+         "For individual maps of named or remembered groups, send each label and its exact LOT/wafer pairs. "
+         "Repeat the label for different lots in the same group. Wafers chosen by an earlier lookup "
+@@ -192,7 +195,9 @@ class LoadWaferMapsInput(Contract):
+     def valid_range(self):
+         if self.lot_result_id and (self.lot_ids or self.wafer_groups):
+             raise ValueError("Choose only one LOT selection source.")
+-        if self.aggregate is None and not (self.lot_ids or self.wafer_groups or self.lot_result_id):
++        if self.wafer_item_id and (self.lot_result_id or self.wafer_groups or self.lot_ids or self.wf_ids or self.aggregate):
++            raise ValueError("wafer_item_id is the complete wafer selection; omit other selectors and aggregate.")
++        if self.aggregate is None and not (self.lot_ids or self.wafer_groups or self.lot_result_id or self.wafer_item_id):
+             raise ValueError("lot_ids or wafer_groups or a saved selection is required for raw wafer maps; use aggregate for a cumulative map.")
+         if self.wafer_groups and (self.aggregate is not None or self.lot_ids or self.wf_ids):
+             raise ValueError("Use wafer_groups alone to select individual LOT/wafer pairs.")
+@@ -200,7 +205,7 @@ class LoadWaferMapsInput(Contract):
+         if sum((self.recent_weeks is not None, self.all_time, dated)) > 1:
+             raise ValueError("Choose one period: recent_weeks, start_time/end_time, or all_time.")
+         if self.recent_weeks is not None and (self.time_column != "end_tm" or
+-                not (self.lot_cd and self.oper)):
++                not (self.wafer_item_id or (self.lot_cd and self.oper))):
+             raise ValueError("recent_weeks requires lot_cd, oper and time_column=end_tm.")
+         if self.aggregate is not None and not (self.lot_ids or self.lot_result_id):
+             if not self.lot_cd or not self.oper or not (self.recent_weeks or dated or self.all_time):
+@@ -763,6 +768,16 @@ async def load_wafer_maps(args, ctx):
+         result.source_result_ids = [args.lot_result_id]
+         result.scope["selected_lot_count"] = len(lots)
+         return result
++    if args.wafer_item_id:
++        from ..wafer_items import read_item
++
++        item = read_item(args.wafer_item_id)
++        args = LoadWaferMapsInput.model_validate({
++            **args.model_dump(exclude={"wafer_item_id"}), "wafer_groups": item["wafer_groups"],
++            "oper": args.oper or item["oper"]})
++        result = await _run_maps(args, source_id)
++        result.scope["wafer_item_id"] = item["id"]
++        return result
+     return await _run_maps(args, source_id)
+ 
+ 
+@@ -787,6 +802,7 @@ def register(registry):
+         "lot_ids/wf_ids는 특정 웨이퍼를 지정할 때의 선택 필터다. 개별 binmap은 aggregate를 생략하고 lot_ids로 "
+         "원본 die 표와 측정별 DF_BIN_JSON 통과 비율을 읽는다. 명명한 개별 맵은 wafer_groups에 "
+         "각 label, lot_id, wf_ids를 함께 전달하면 해당 조합의 완성된 맵을 반환한다. "
++        "저장된 wafer 아이템(불량 등)의 맵은 wafer_item_id에 그 아이템 id를 넣는다. "
+         "다른 조회(query_db 등)로 고른 wafer의 맵은 wafer_groups에 고른 LOT/wafer 쌍을 그대로 넣고, 고를 때 쓴 "
+         "검사(oper)와 측정 기간(start_time/end_time)을 함께 넘긴다. lot_ids로 넓히거나 기간을 빼지 않는다. "
+         "이 선정 계약은 스킬·메모리에 적힌 다른 요령보다 우선한다. 결과의 wafer_selection은 요청 wafer 대비 "
+diff --git a/yield_addons/plugins/yield/wafer_items.py b/yield_addons/plugins/yield/wafer_items.py
+new file mode 100644
+index 0000000000..b0e875853d
+--- /dev/null
++++ b/yield_addons/plugins/yield/wafer_items.py
+@@ -0,0 +1,147 @@
++"""Saved LOT/wafer items (불량 등 사용자가 이름 붙인 wafer 묶음), ported from yield-agent's web_kanban.
++
++Each employee's dashboard runs with its own HERMES_HOME (router.py), so the store under get_hermes_home()
++is that employee's alone. The tools keep the kanban_create/kanban_comment/kanban_list names because the
++Y-Agent screen draws a wafer card from those results (yagent_frontend/.../wafer-item-card.tsx).
++"""
++from __future__ import annotations
++
++import json
++import sqlite3
++import uuid
++from contextlib import closing
++from functools import partial
++from pathlib import Path
++from typing import Annotated
++
++from pydantic import Field, ValidationError
++
++from .tools.types import Contract
++
++
++class Pair(Contract):
++    """The exact LOT/wafer pairs are the item; the product needs no saving (a LOT ID once landed there)."""
++
++    lot_id: str = Field(min_length=1, max_length=100, description="Exact DF_BIN_JSON.LOT_ID.")
++    wf_ids: list[Annotated[int, Field(strict=True, ge=0)]] = Field(min_length=1, max_length=100)
++
++
++class Create(Contract):
++    title: str = Field(min_length=1, max_length=100, description="Item name, e.g. 불량 or the name the user gave.")
++    wafer_groups: list[Pair] = Field(min_length=1, max_length=100)
++    oper: str | None = Field(default=None, min_length=1, max_length=100,
++                             description="Exact DF_BIN_JSON.OPER_DET_DESC the wafers were viewed with, if known.")
++
++
++class Comment(Contract):
++    task_id: str = Field(min_length=1, max_length=100)
++    wafer_groups: list[Pair] = Field(min_length=1, max_length=100)
++
++
++class ListItems(Contract):
++    title: str | None = Field(default=None, description="Exact item name, if known.")
++
++
++TOOLS = {
++    "kanban_create": (Create, "Save a named group of exact LOT/wafer pairs (e.g. wafers the user calls 불량) as a "
++                      "personal item that stays available in later chats. An existing item with the same title gets "
++                      "the wafers added. Pass oper when known."),
++    "kanban_comment": (Comment, "Add exact LOT/wafer pairs to a saved item by its id."),
++    "kanban_list": (ListItems, "Find saved wafer items across chats: id, title, wafer count, oper. "
++                    "Show an item's maps with load_wafer_maps(wafer_item_id=id)."),
++}
++
++
++def store_path() -> Path:
++    from hermes_constants import get_hermes_home
++
++    return get_hermes_home() / "yield" / "wafer_items.db"
++
++
++def _connect():
++    path = store_path()
++    path.parent.mkdir(parents=True, exist_ok=True)
++    conn = sqlite3.connect(path)
++    conn.row_factory = sqlite3.Row
++    conn.executescript(
++        "CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, title TEXT NOT NULL, title_key TEXT UNIQUE NOT NULL,"
++        " oper TEXT);"
++        "CREATE TABLE IF NOT EXISTS members (item_id TEXT NOT NULL, lot_id TEXT NOT NULL, wf_id INTEGER NOT NULL,"
++        " seq INTEGER PRIMARY KEY AUTOINCREMENT, UNIQUE (item_id, lot_id, wf_id));")
++    return conn
++
++
++def _groups(title, pairs):
++    by_lot: dict[str, list[int]] = {}
++    for lot, wf in pairs:
++        by_lot.setdefault(lot, []).append(wf)
++    return [dict(label=title, lot_id=lot, wf_ids=wfs) for lot, wfs in by_lot.items()]
++
++
++def _item(conn, item_id, added=()):
++    row = conn.execute("SELECT id, title, oper FROM items WHERE id=?", (item_id,)).fetchone()
++    if row is None:
++        raise LookupError(f"No saved wafer item {item_id!r}.")
++    pairs = [(r["lot_id"], r["wf_id"]) for r in
++             conn.execute("SELECT lot_id, wf_id FROM members WHERE item_id=? ORDER BY seq", (item_id,))]
++    return dict(id=row["id"], title=row["title"], oper=row["oper"], wafer_count=len(pairs),
++                wafer_groups=_groups(row["title"], pairs), added_wafer_groups=_groups(row["title"], added))
++
++
++def read_item(item_id: str) -> dict:
++    if not store_path().is_file():
++        raise LookupError(f"No saved wafer item {item_id!r}.")
++    with closing(_connect()) as conn:
++        return _item(conn, item_id)
++
++
++def _add(conn, item_id, groups):
++    added = []
++    for group in groups:
++        for wf in group.wf_ids:
++            if conn.execute("INSERT OR IGNORE INTO members (item_id, lot_id, wf_id) VALUES (?, ?, ?)",
++                            (item_id, group.lot_id, wf)).rowcount:
++                added.append((group.lot_id, wf))
++    return _item(conn, item_id, added)
++
++
++def _create(conn, cmd: Create):
++    key = cmd.title.strip().casefold()
++    row = conn.execute("SELECT id, oper FROM items WHERE title_key=?", (key,)).fetchone()
++    if row is None:
++        item_id = "t_" + uuid.uuid4().hex[:8]
++        conn.execute("INSERT INTO items VALUES (?, ?, ?, ?)", (item_id, cmd.title.strip(), key, cmd.oper))
++    else:
++        item_id = row["id"]
++        if cmd.oper is not None and row["oper"] is not None and cmd.oper != row["oper"]:
++            raise ValueError(f"Item {cmd.title!r} is saved with oper={row['oper']!r}; use another title.")
++        conn.execute("UPDATE items SET oper=COALESCE(oper, ?) WHERE id=?", (cmd.oper, item_id))
++    return _add(conn, item_id, cmd.wafer_groups)
++
++
++def _list(conn, cmd: ListItems):
++    where, binds = ("WHERE title_key=?", (cmd.title.strip().casefold(),)) if cmd.title else ("", ())
++    items = [_item(conn, row["id"]) for row in conn.execute(f"SELECT id FROM items {where} ORDER BY rowid DESC", binds)]
++    return dict(status="success", items=[{k: v for k, v in item.items() if k != "added_wafer_groups"} for item in items])
++
++
++def handle(name, args, **_):
++    model, _ = TOOLS[name]
++    try:
++        cmd = model.model_validate(args)
++        with closing(_connect()) as conn, conn:
++            if isinstance(cmd, ListItems):
++                result = _list(conn, cmd)
++            else:
++                item = _create(conn, cmd) if isinstance(cmd, Create) else _add(conn, _item(conn, cmd.task_id)["id"], cmd.wafer_groups)
++                result = dict(status="success", task_id=item["id"], wafer_item=item)
++    except (ValidationError, ValueError, LookupError) as exc:
++        result = dict(status="error", error=str(exc))
++    return json.dumps(result, ensure_ascii=False)
++
++
++def register(ctx, toolset):
++    for name, (model, description) in TOOLS.items():
++        schema = dict(name=name, description=description, parameters=model.model_json_schema())
++        ctx.register_tool(name=name, toolset=toolset, schema=schema, handler=partial(handle, name),
++                          description=description, override=True)
+diff --git a/yield_addons/tests/test_wafer_items.py b/yield_addons/tests/test_wafer_items.py
+new file mode 100644
+index 0000000000..53158df5fa
+--- /dev/null
++++ b/yield_addons/tests/test_wafer_items.py
+@@ -0,0 +1,87 @@
++"""Saved wafer items: what the model registers, what the Y-Agent card reads, and the maps it brings back per employee."""
++import json
++
++import pytest
++
++from conftest import load_plugin, plugin_module
++from test_yield_plugin import RecordingContext, call, registered
++
++A, B = "E2001", "E2002"
++
++
++@pytest.fixture
++def employee(tmp_path, monkeypatch, workdir):
++    def act_as(number):
++        monkeypatch.setenv("HERMES_HOME", str(tmp_path / number / ".hermes"))
++    act_as(A)
++    return act_as
++
++
++def item_call(ctx, name, **args):
++    return json.loads(ctx.tools[name]["handler"](args, task_id=None, session_id="s1"))
++
++
++def card(result):
++    """The checks wafer-item-card.tsx savedItem() makes before it draws a card."""
++    item = result["wafer_item"]
++    assert result["status"] == "success"
++    assert isinstance(item["id"], str) and isinstance(item["title"], str)
++    assert item["wafer_count"] == sum(len(g["wf_ids"]) for g in item["wafer_groups"])
++    return {g["lot_id"]: g["wf_ids"] for g in item["wafer_groups"]}, {g["lot_id"]: g["wf_ids"] for g in item["added_wafer_groups"]}
++
++
++def test_register_then_add_gives_the_screen_card(registered, employee):
++    first = item_call(registered, "kanban_create", title="불량", oper="PT1H TEST",
++                      wafer_groups=[{"lot_id": "LOTA", "wf_ids": [1, 2]}])
++    assert card(first) == ({"LOTA": [1, 2]}, {"LOTA": [1, 2]})
++    more = item_call(registered, "kanban_comment", task_id=first["task_id"],
++                     wafer_groups=[{"lot_id": "LOTA", "wf_ids": [2]}, {"lot_id": "LOTB", "wf_ids": [1]}])
++    assert card(more) == ({"LOTA": [1, 2], "LOTB": [1]}, {"LOTB": [1]})
++    again = item_call(registered, "kanban_create", title=" 불량 ", wafer_groups=[{"lot_id": "LOTB", "wf_ids": [1]}])
++    assert again["task_id"] == first["task_id"] and card(again)[1] == {}
++
++
++def test_title_keeps_one_test_scope(registered, employee):
++    item_call(registered, "kanban_create", title="불량", oper="PT1H TEST", wafer_groups=[{"lot_id": "LOTA", "wf_ids": [1]}])
++    clash = item_call(registered, "kanban_create", title="불량", oper="OTHER", wafer_groups=[{"lot_id": "LOTA", "wf_ids": [2]}])
++    assert clash["status"] == "error" and "PT1H TEST" in clash["error"]
++
++
++def test_items_are_per_employee(registered, employee):
++    saved = item_call(registered, "kanban_create", title="불량", wafer_groups=[{"lot_id": "LOTA", "wf_ids": [1]}])
++    assert [i["id"] for i in item_call(registered, "kanban_list")["items"]] == [saved["task_id"]]
++    employee(B)
++    assert item_call(registered, "kanban_list")["items"] == []
++    assert item_call(registered, "kanban_comment", task_id=saved["task_id"],
++                     wafer_groups=[{"lot_id": "LOTA", "wf_ids": [2]}])["status"] == "error"
++    assert call(registered, "load_wafer_maps", wafer_item_id=saved["task_id"])["status"] == "error"
++
++
++def test_saved_item_brings_back_its_maps(registered, employee):
++    saved = item_call(registered, "kanban_create", title="불량", oper="PT1H TEST",
++                      wafer_groups=[{"lot_id": "LOTA", "wf_ids": [1, 2]}])
++    found = item_call(registered, "kanban_list", title="불량")["items"][0]
++    result = call(registered, "load_wafer_maps", session_id="other-chat", wafer_item_id=found["id"])
++    assert result["status"] == "success", result
++    assert result["scope"]["wafer_item_id"] == saved["task_id"]
++    assert result["scope"]["filters"]["oper"] == "PT1H TEST"
++    assert any(ref.endswith(".png") for ref in json.dumps(result["artifact_refs"]).split('"'))
++
++
++def test_wafer_item_id_is_the_whole_selection(registered, employee):
++    result = call(registered, "load_wafer_maps", wafer_item_id="t_x", lot_ids=["LOTA"])
++    assert result["status"] == "error" and "wafer_item_id" in result["error"]
++
++
++def test_without_override_consent_the_plugin_still_loads(fake_db):
++    class NoConsent(RecordingContext):
++        def has_capability(self, capability):
++            return False
++    ctx = NoConsent()
++    load_plugin().register(ctx)
++    assert "load_wafer_maps" in ctx.tools and "kanban_create" not in ctx.tools
++
++
++def test_saved_item_takes_recent_weeks_without_repeating_its_scope(fake_db):
++    maps = plugin_module("tools.load_wafer_maps")
++    assert maps.LoadWaferMapsInput(wafer_item_id="t_1", recent_weeks=2).recent_weeks == 2
+diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
+index a2faa313e1..5c6157238d 100644
+--- a/yield_addons/tests/test_yield_plugin.py
++++ b/yield_addons/tests/test_yield_plugin.py
+@@ -10,6 +10,7 @@ import pytest
+ from conftest import plugin_module
+ 
+ TOOLS = {"query_db", "list_tables", "load_wafer_maps", "render_yield_table", "query_lot_history"}
++WAFER_ITEM_TOOLS = {"kanban_create", "kanban_comment", "kanban_list"}
+ 
+ 
+ class RecordingContext:
+@@ -21,6 +22,9 @@ class RecordingContext:
+     def register_tool(self, name, toolset, schema, handler, **kwargs):
+         self.tools[name] = dict(toolset=toolset, schema=schema, handler=handler, **kwargs)
+ 
++    def has_capability(self, capability):
++        return capability == "tools.override"
++
+     def register_hook(self, name, callback):
+         self.hooks[name] = callback
+ 
+@@ -41,8 +45,9 @@ def call(ctx, name, session_id="s1", **args):
+ 
+ 
+ def test_register_uses_original_plugin_surface(registered):
+-    assert set(registered.tools) == TOOLS
+-    for name, entry in registered.tools.items():
++    assert set(registered.tools) == TOOLS | WAFER_ITEM_TOOLS
++    for name in TOOLS:
++        entry = registered.tools[name]
+         assert entry["toolset"] == "yield" and entry["is_async"] is True
+         assert entry["schema"]["name"] == name and entry["schema"]["parameters"]["type"] == "object"
+     assert set(registered.hooks) == {"pre_llm_call"}
+@@ -201,6 +206,6 @@ def test_original_loader_enables_plugin_and_sends_tools_to_model(tmp_path):
+     report = json.loads(done.stdout[done.stdout.index("{"):])
+     assert report["plugin"]["enabled"] is True and report["plugin"]["error"] is None
+     assert report["plugin"]["source"] == "user"
+-    assert set(report["yield_toolset_tools"]) == TOOLS
+-    assert set(report["yield_tools_sent_to_model"]) == TOOLS
++    assert set(report["yield_toolset_tools"]) == TOOLS | WAFER_ITEM_TOOLS
++    assert set(report["yield_tools_sent_to_model"]) == TOOLS | WAFER_ITEM_TOOLS
+     assert report["system_prompt_sections"] == ["yield.background", "yield.behavior", "yield.files"]
+````
+
+### P3. lot마다 PNG 한 장, 백엔드 (WK-S4)
+
+원본 커밋 `aa8ed1ab34` (2026-12-14). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/plugins/yield/results.py b/yield_addons/plugins/yield/results.py
+index fe3f6e4e6e..1040ee7d47 100644
+--- a/yield_addons/plugins/yield/results.py
++++ b/yield_addons/plugins/yield/results.py
+@@ -25,6 +25,8 @@ from .tools.types import ResultTable, StreamedResultTable
+ 
+ RESULTS_DIRNAME = "yield_results"
+ MAX_PNG_PANELS = 24
++MAX_LOT_WAFERS = 25  # one raw bin map PNG per lot, 5x5
++MAX_LOT_PNGS = 12
+ MANIFEST = "artifacts.json"
+ MANIFEST_VERSION = 1
+ API_PREFIX = "/api/plugins/yield"
+@@ -230,27 +232,36 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+ 
+         fail_colors = obs.scope.get("bin_fail_colors") or {}
+         applied = fail_colors.get("status") == "applied"
+-        panels: dict[str, list[tuple[int, int, float]]] = {}
++        lots: dict[str, dict[int, list[tuple[int, int, Any]]]] = {}
++        all_lots = set()
+         for row in _read_jsonl(directory / "wafer_map_dies.jsonl"):
+-            key = f"{row['lot_id']} / WF {row['wf_id']}"
+-            if key in panels or len(panels) < MAX_PNG_PANELS:
++            all_lots.add(row["lot_id"])
++            if row["lot_id"] in lots or len(lots) < MAX_LOT_PNGS:
+                 value = fail_class(row, fail_colors["codes"]) if applied else (
+                     0.0 if row["bin"] == PASS_BIN * 2 else 1.0)
+-                panels.setdefault(key, []).append((row["row"], row["col"], value))
+-        legend = None
+-        if applied:
+-            # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
+-            fails = fail_colors["fails"]
+-            counts = Counter(cell[2] for cells in panels.values() for cell in cells)
+-            names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
+-            names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
+-            colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
+-            english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
+-            legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
+-            index = {n: i for i, n in enumerate(names)}
+-            panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
+-        title = "Wafer bin maps by fail name" if applied else "Wafer bin maps (red = fail)"
+-        refs.append(_render_panels(directory / "wafer_binmaps.png", title, panels, legend))
++                lots.setdefault(row["lot_id"], {}).setdefault(row["wf_id"], []).append((row["row"], row["col"], value))
++        for number, (lot, wafers) in enumerate(lots.items(), 1):
++            shown = sorted(wafers)[:MAX_LOT_WAFERS]
++            panels = {f"{lot} / WF {wf}": wafers[wf] for wf in shown}
++            legend = None
++            if applied:
++                # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
++                fails = fail_colors["fails"]
++                counts = Counter(cell[2] for cells in panels.values() for cell in cells)
++                names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
++                names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
++                colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
++                english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
++                legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
++                index = {n: i for i, n in enumerate(names)}
++                panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
++            title = f"{lot} wafer bin maps by fail name" if applied else f"{lot} wafer bin maps (red = fail)"
++            if len(wafers) > len(shown):
++                title += f" ({len(shown)}/{len(wafers)} wafers)"
++            if number == len(lots) and len(all_lots) > len(lots):
++                title += f" (PNG {len(lots)}/{len(all_lots)} lots)"
++            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", title, panels,
++                                       legend, max_cols=5))
+     if "wafer_map_cells" in tables:
+         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
+                   for g in _read_jsonl(directory / "wafer_map_groups.jsonl")} if "wafer_map_groups" in tables else {}
+@@ -265,7 +276,7 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+ 
+ 
+ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]],
+-                   legend: list[tuple[str, str]] | None = None) -> PublicFile:
++                   legend: list[tuple[str, str]] | None = None, max_cols: int = 6) -> PublicFile:
+     import math
+ 
+     import numpy as np
+@@ -275,10 +286,11 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
+     from matplotlib.patches import Patch
+ 
+     count = max(len(panels), 1)
+-    cols = min(count, 6)
++    cols = min(count, max_cols)
+     rows = math.ceil(count / cols)
+     legend_rows = math.ceil(len(legend) / 3) if legend else 0
+-    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0), 2.8 * rows + 0.22 * legend_rows), dpi=110)
++    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0, 0.1 * len(title)), 2.8 * rows + 0.22 * legend_rows),
++                    dpi=110)
+     shading = dict(cmap="RdYlGn_r", vmin=0, vmax=1)
+     if legend:
+         shading = dict(cmap=ListedColormap([color for _, color in legend]), vmin=-0.5, vmax=len(legend) - 0.5)
+@@ -298,7 +310,7 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
+     if legend:
+         figure.legend(handles=[Patch(color=color, label=label) for label, color in legend],
+                       loc="lower center", ncol=3, fontsize=7, frameon=False)
+-    figure.tight_layout(rect=(0, 0.22 * legend_rows / figure.get_figheight(), 1, 1))
++    figure.tight_layout(rect=(0, 0.22 * legend_rows / figure.get_figheight(), 1, 1 - 0.3 / figure.get_figheight()))
+     figure.savefig(path, format="png")
+     return PublicFile(title, "image/png", "wafer-map", path)
+ 
+diff --git a/yield_addons/tests/test_run_tool.py b/yield_addons/tests/test_run_tool.py
+index be4b2ce9f4..741cc4925b 100644
+--- a/yield_addons/tests/test_run_tool.py
++++ b/yield_addons/tests/test_run_tool.py
+@@ -59,9 +59,9 @@ def test_defaults_come_from_session_env_and_cwd(runner, registered, workdir, mon
+     assert meta["status"] == "success" and meta["tool"] == "load_wafer_maps"
+     result_dir = Path(meta["result_dir"])
+     assert result_dir == (workdir / "yield_results" / meta["result_id"]).resolve()
+-    assert (result_dir / "wafer_binmaps.png").is_file()
++    assert (result_dir / "wafer_binmaps_01_LOTA.png").is_file()
+     href = f"/api/plugins/yield/artifacts/{meta['result_id']}.01?session_id=s1"
+-    assert f"![Wafer bin maps (red = fail)]({href})" in out.splitlines()
++    assert f"![LOTA wafer bin maps (red = fail)]({href})" in out.splitlines()
+     assert "- Normalized wafer map dies (wafer_map_dies): 75 rows, wafer_map_dies.csv" in out
+     assert (result_dir / "wafer_map_dies.csv").is_file()
+     assert (result_dir / "background_report.txt").read_text(encoding="utf-8") == out
+diff --git a/yield_addons/tests/test_wafer_png_per_lot.py b/yield_addons/tests/test_wafer_png_per_lot.py
+new file mode 100644
+index 0000000000..65e3b52f86
+--- /dev/null
++++ b/yield_addons/tests/test_wafer_png_per_lot.py
+@@ -0,0 +1,64 @@
++"""Raw die bin maps publish one 5x5 PNG per lot, so a full 25-wafer lot draws every wafer."""
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++from conftest import plugin_module
++
++
++def _dies(lots: dict[str, list[int]]) -> list[dict]:
++    return [{"measurement_id": f"{lot}-{wf}", "lot_id": lot, "wf_id": wf, "row": r, "col": c,
++             "bin": "11" if (r, c) != (0, 0) else "AB"}
++            for lot, wafers in lots.items() for wf in wafers for r in range(2) for c in range(2)]
++
++
++def _publish(tmp_path: Path, lots: dict[str, list[int]]) -> list[dict]:
++    results = plugin_module("results")
++    types = plugin_module("tools.types")
++    table = types.ResultTable(table_id="wafer_map_dies", title="dies", rows=_dies(lots), complete=True)
++    result = SimpleNamespace(status="success", summary="maps", scope={}, source_result_ids=[], tables=[table],
++                             artifacts=[])
++    view = results.publish(results.LocalResultStore(tmp_path), session_id="s1", run_id="r1",
++                           tool_name="load_wafer_maps", result=result, result_id="a" * 32)
++    pngs = [ref for ref in view["artifact_refs"] if ref["mime"] == "image/png"]
++    for ref in pngs:
++        assert (Path(view["result_dir"]) / ref["filename"]).read_bytes()[:4] == b"\x89PNG"
++        assert ref["markdown"] == f"![{ref['title']}]({ref['href']})"
++    return pngs
++
++
++def _size(tmp_path, ref):
++    from matplotlib.image import imread
++
++    return imread(Path(tmp_path) / ("a" * 32) / ref["filename"]).shape[:2]
++
++
++def test_one_lot_of_25_wafers_is_one_png_with_every_wafer(tmp_path):
++    pngs = _publish(tmp_path, {"LOTA": list(range(1, 26))})
++    assert [ref["title"] for ref in pngs] == ["LOTA wafer bin maps (red = fail)"]
++    height, width = _size(tmp_path, pngs[0])
++    assert height > width  # 5 columns x 5 rows plus the title, not 6 x 4
++
++
++def test_four_lots_are_four_pngs_in_lot_order(tmp_path):
++    lots = {lot: list(range(1, 26)) for lot in ["LOTD", "LOTA", "LOTC", "LOTB"]}
++    pngs = _publish(tmp_path, lots)
++    assert [ref["title"] for ref in pngs] == [f"{lot} wafer bin maps (red = fail)" for lot in lots]
++    assert [ref["artifact_id"] for ref in pngs] == [f"{'a' * 32}.{n:02d}" for n in range(1, 5)]
++    assert len({ref["filename"] for ref in pngs}) == 4
++
++
++def test_lot_over_25_wafers_draws_the_lowest_25_and_says_so(tmp_path):
++    pngs = _publish(tmp_path, {"LOTA": list(range(27, 0, -1))})
++    assert [ref["title"] for ref in pngs] == ["LOTA wafer bin maps (red = fail) (25/27 wafers)"]
++
++
++def test_lots_past_the_png_cap_are_named_on_the_last_png(tmp_path):
++    lots = {f"LOT{n:02d}": [1] for n in range(1, 15)}
++    pngs = _publish(tmp_path, lots)
++    assert len(pngs) == 12
++    assert pngs[-1]["title"] == "LOT12 wafer bin maps (red = fail) (PNG 12/14 lots)"
++    assert all("PNG" not in ref["title"] for ref in pngs[:-1])
++    _, width = _size(tmp_path, pngs[-1])
++    assert width >= 0.1 * len(pngs[-1]["title"]) * 110  # one panel, but wide enough for its title
+diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
+index 5c6157238d..72d0de3bb2 100644
+--- a/yield_addons/tests/test_yield_plugin.py
++++ b/yield_addons/tests/test_yield_plugin.py
+@@ -95,7 +95,8 @@ def test_lot_history_then_wafer_maps_by_result_id(registered, workdir):
+     dies = next(t for t in maps["tables"] if t["table_id"] == "wafer_map_dies")
+     assert dies["total_rows"] == 75  # 3 wafers x 25 dies
+     pngs = [ref for ref in maps["artifact_refs"] if ref["mime"] == "image/png"]
+-    assert len(pngs) == 1 and pngs[0]["artifact_id"] == f"{maps['result_id']}.01" and pngs[0]["kind"] == "wafer-map"
++    assert [ref["title"] for ref in pngs] == ["LOTA wafer bin maps (red = fail)", "LOTB wafer bin maps (red = fail)"]
++    assert pngs[0]["artifact_id"] == f"{maps['result_id']}.01" and pngs[0]["kind"] == "wafer-map"
+     png = Path(maps["result_dir"]) / pngs[0]["filename"]
+     assert png.is_relative_to(workdir) and png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+     assert pngs[0]["markdown"] == f"![{pngs[0]['title']}]({pngs[0]['href']})"
+````
+
+### P4. 맵 PNG 제목 이름표, 백엔드 (WK-S5)
+
+원본 커밋 `c6b7c21486` (2026-12-14). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/plugins/yield/instructions/behavior.md b/yield_addons/plugins/yield/instructions/behavior.md
+index 930b6cc569..2753a75384 100644
+--- a/yield_addons/plugins/yield/instructions/behavior.md
++++ b/yield_addons/plugins/yield/instructions/behavior.md
+@@ -10,7 +10,7 @@
+ - 측정 기록으로 고른 wafer의 맵은 load_wafer_maps의 wafer_groups에 고른 LOT/wafer 쌍을 그대로 넣고, 고를 때 쓴 검사(oper)와 측정 기간을 함께 넘긴다. lot_ids로 넓히거나 기간을 빼지 않는다. 고를 때 ALIAS_LOT_ID도 함께 조회하고, LOT_ID와 다르면 그 값을 alias_lot_id로 넘긴다. 검사가 여럿이면 검사마다 그 검사로 조회한 결과로 wafer_groups를 따로 만들고, 목록이 같아 보여도 한 검사의 목록을 다른 검사에 쓰지 않는다.
+ - wafer 수는 선정 출처(고른 결과의 distinct LOT/wafer)와 결과의 wafer_selection 비교로 답한다. 맵에 그려진 장수를 선정 수로 말하지 않는다. 일치·맵 없음·맵에만 있음·alias 후보 수를 함께 밝힌다.
+ - DF_BIN_JSON은 원천 데이터 특성상 다른 LOT ID(예: 스플릿 lot의 부모 LOT)로 wafer를 저장할 수 있다. alias 후보는 근거(같은 wafer 번호, alias 관계)와 함께 후보로만 보여 주고, 합칠지는 사용자에게 묻는다. 시각만으로 wafer를 연결하지 않는다.
+-- 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다.
++- 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다. wafer_item_id 없이 같은 LOT의 맵을 불량마다 따로 부를 때는 map_label에 불량 이름을 넣는다(검사는 oper로 제목에 붙는다).
+ - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
+ - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
+ 
+diff --git a/yield_addons/plugins/yield/results.py b/yield_addons/plugins/yield/results.py
+index 1040ee7d47..c10170f762 100644
+--- a/yield_addons/plugins/yield/results.py
++++ b/yield_addons/plugins/yield/results.py
+@@ -15,6 +15,7 @@ import re
+ import shutil
+ import uuid
+ from dataclasses import dataclass, field
++from functools import lru_cache
+ from pathlib import Path
+ from types import SimpleNamespace
+ from typing import Any
+@@ -27,6 +28,7 @@ RESULTS_DIRNAME = "yield_results"
+ MAX_PNG_PANELS = 24
+ MAX_LOT_WAFERS = 25  # one raw bin map PNG per lot, 5x5
+ MAX_LOT_PNGS = 12
++MAX_TITLE_LABEL = 40
+ MANIFEST = "artifacts.json"
+ MANIFEST_VERSION = 1
+ API_PREFIX = "/api/plugins/yield"
+@@ -228,8 +230,19 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+     tables = {t.table_id for t in obs.tables if t.total_rows}
+     refs = []
+     if "wafer_map_dies" in tables:
+-        from .tools.load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
+-
++        from .tools.load_wafer_maps import (FAIL_COLOR_TESTS, OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL,
++                                            fail_class)
++
++        # Maps of one lot called for different fails or tests are told apart by the call's map_label and test.
++        filters = obs.scope.get("filters") or {}
++        label, oper = filters.get("map_label"), filters.get("oper")
++        if label and len(label) > MAX_TITLE_LABEL:
++            label = label[:MAX_TITLE_LABEL - 1] + "…"
++        test = FAIL_COLOR_TESTS.get(oper, oper)
++        plain_lead = f"{test} · " if test else ""
++        named = test and label and re.search(rf"(?<![A-Za-z0-9]){re.escape(test)}(?![A-Za-z0-9])", label,
++                                   re.IGNORECASE)
++        lead = f"{label} · {'' if named else plain_lead}" if label else plain_lead
+         fail_colors = obs.scope.get("bin_fail_colors") or {}
+         applied = fail_colors.get("status") == "applied"
+         lots: dict[str, dict[int, list[tuple[int, int, Any]]]] = {}
+@@ -260,8 +273,8 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+                 title += f" ({len(shown)}/{len(wafers)} wafers)"
+             if number == len(lots) and len(all_lots) > len(lots):
+                 title += f" (PNG {len(lots)}/{len(all_lots)} lots)"
+-            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", title, panels,
+-                                       legend, max_cols=5))
++            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", lead + title,
++                                       panels, legend, max_cols=5, plain_title=plain_lead + title))
+     if "wafer_map_cells" in tables:
+         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
+                   for g in _read_jsonl(directory / "wafer_map_groups.jsonl")} if "wafer_map_groups" in tables else {}
+@@ -275,8 +288,27 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+     return refs
+ 
+ 
++HANGUL_FONTS = ("Malgun Gothic", "Apple SD Gothic Neo", "AppleGothic", "NanumGothic", "Nanum Gothic",
++                "Noto Sans CJK KR", "Noto Sans KR")
++
++
++def _wide(char: str) -> bool:
++    # From Hangul Jamo up: glyphs DejaVu Sans lacks, drawn about twice as wide as Latin.
++    return ord(char) >= 0x1100
++
++
++@lru_cache(maxsize=1)
++def _hangul_font() -> str | None:
++    from matplotlib import font_manager
++
++    installed = {font.name for font in font_manager.fontManager.ttflist}
++    return next((name for name in HANGUL_FONTS if name in installed), None)
++
++
+ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]],
+-                   legend: list[tuple[str, str]] | None = None, max_cols: int = 6) -> PublicFile:
++                   legend: list[tuple[str, str]] | None = None, max_cols: int = 6,
++                   plain_title: str | None = None) -> PublicFile:
++    """``title`` names the file; without a Hangul font a title with Hangul is drawn as ``plain_title``, not boxes."""
+     import math
+ 
+     import numpy as np
+@@ -289,7 +321,11 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
+     cols = min(count, max_cols)
+     rows = math.ceil(count / cols)
+     legend_rows = math.ceil(len(legend) / 3) if legend else 0
+-    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0, 0.1 * len(title)), 2.8 * rows + 0.22 * legend_rows),
++    wide = any(_wide(char) for char in title)
++    font = _hangul_font() if wide else None
++    drawn = title if not wide or font else (plain_title or title)
++    width = sum(2 if _wide(char) else 1 for char in drawn)
++    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0, 0.1 * width), 2.8 * rows + 0.22 * legend_rows),
+                     dpi=110)
+     shading = dict(cmap="RdYlGn_r", vmin=0, vmax=1)
+     if legend:
+@@ -306,7 +342,7 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
+         axis.set_title(label, fontsize=8)
+         axis.set_xticks([])
+         axis.set_yticks([])
+-    figure.suptitle(title, fontsize=10)
++    figure.suptitle(drawn, fontsize=10, parse_math=False, **({"fontfamily": ["DejaVu Sans", font]} if font else {}))
+     if legend:
+         figure.legend(handles=[Patch(color=color, label=label) for label, color in legend],
+                       loc="lower center", ncol=3, fontsize=7, frameon=False)
+diff --git a/yield_addons/plugins/yield/tools/load_wafer_maps.py b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+index 0a41fc9e65..8c2781504a 100644
+--- a/yield_addons/plugins/yield/tools/load_wafer_maps.py
++++ b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+@@ -156,6 +156,9 @@ class LoadWaferMapsInput(Contract):
+         "Show individual wafer charts when passing explicit lot_ids. With lot_result_id or wafer_groups "
+         "charts are already included. Data-only calls can omit this."
+     ))
++    map_label: str | None = Field(default=None, min_length=1, max_length=100, description=(
++        "Short name put in front of the map image titles, e.g. the fail name, so separate calls for the same "
++        "lot can be told apart. The test (oper) is added on its own; a wafer_item_id call defaults to the item title."))
+     lot_cd: str | None = Field(default=None, min_length=1, max_length=100)
+     wf_ids: list[int] = Field(default_factory=list, max_length=100)
+     oper: str | None = Field(default=None, min_length=1, max_length=100, description=(
+@@ -774,7 +777,7 @@ async def load_wafer_maps(args, ctx):
+         item = read_item(args.wafer_item_id)
+         args = LoadWaferMapsInput.model_validate({
+             **args.model_dump(exclude={"wafer_item_id"}), "wafer_groups": item["wafer_groups"],
+-            "oper": args.oper or item["oper"]})
++            "oper": args.oper or item["oper"], "map_label": args.map_label or item["title"]})
+         result = await _run_maps(args, source_id)
+         result.scope["wafer_item_id"] = item["id"]
+         return result
+diff --git a/yield_addons/tests/test_run_tool.py b/yield_addons/tests/test_run_tool.py
+index 741cc4925b..1c7ab12cb0 100644
+--- a/yield_addons/tests/test_run_tool.py
++++ b/yield_addons/tests/test_run_tool.py
+@@ -61,7 +61,7 @@ def test_defaults_come_from_session_env_and_cwd(runner, registered, workdir, mon
+     assert result_dir == (workdir / "yield_results" / meta["result_id"]).resolve()
+     assert (result_dir / "wafer_binmaps_01_LOTA.png").is_file()
+     href = f"/api/plugins/yield/artifacts/{meta['result_id']}.01?session_id=s1"
+-    assert f"![LOTA wafer bin maps (red = fail)]({href})" in out.splitlines()
++    assert f"![PT1H · LOTA wafer bin maps (red = fail)]({href})" in out.splitlines()
+     assert "- Normalized wafer map dies (wafer_map_dies): 75 rows, wafer_map_dies.csv" in out
+     assert (result_dir / "wafer_map_dies.csv").is_file()
+     assert (result_dir / "background_report.txt").read_text(encoding="utf-8") == out
+diff --git a/yield_addons/tests/test_wafer_items.py b/yield_addons/tests/test_wafer_items.py
+index 53158df5fa..19266edab4 100644
+--- a/yield_addons/tests/test_wafer_items.py
++++ b/yield_addons/tests/test_wafer_items.py
+@@ -85,3 +85,14 @@ def test_without_override_consent_the_plugin_still_loads(fake_db):
+ def test_saved_item_takes_recent_weeks_without_repeating_its_scope(fake_db):
+     maps = plugin_module("tools.load_wafer_maps")
+     assert maps.LoadWaferMapsInput(wafer_item_id="t_1", recent_weeks=2).recent_weeks == 2
++
++
++def test_saved_item_maps_are_titled_by_item_and_test(registered, employee):
++    for title, wafers in (("엣지 링", [1]), ("스팟", [2])):
++        item_call(registered, "kanban_create", title=title, oper="PT1H TEST",
++                  wafer_groups=[{"lot_id": "LOTA", "wf_ids": wafers}])
++    items = {i["title"]: i["id"] for i in item_call(registered, "kanban_list")["items"]}
++    titles = [[ref["title"] for ref in call(registered, "load_wafer_maps", wafer_item_id=items[name])["artifact_refs"]
++               if ref["mime"] == "image/png"] for name in ("엣지 링", "스팟")]
++    assert titles == [["엣지 링 · PT1H · LOTA wafer bin maps (red = fail)"],
++                      ["스팟 · PT1H · LOTA wafer bin maps (red = fail)"]]
+diff --git a/yield_addons/tests/test_wafer_png_titles.py b/yield_addons/tests/test_wafer_png_titles.py
+new file mode 100644
+index 0000000000..0c201eec07
+--- /dev/null
++++ b/yield_addons/tests/test_wafer_png_titles.py
+@@ -0,0 +1,69 @@
++"""Map PNGs of one lot from separate calls carry the call's map_label and test, so they can be told apart."""
++from pathlib import Path
++from types import SimpleNamespace
++
++from conftest import plugin_module
++
++
++def _titles(tmp_path: Path, filters: dict) -> list[str]:
++    results = plugin_module("results")
++    types = plugin_module("tools.types")
++    dies = [{"measurement_id": f"SYN-{wf}", "lot_id": "SYN432V", "wf_id": wf, "row": r, "col": c,
++             "bin": "11" if (r, c) != (0, 0) else "AB"} for wf in (2, 12) for r in range(2) for c in range(2)]
++    table = types.ResultTable(table_id="wafer_map_dies", title="dies", rows=dies, complete=True)
++    result = SimpleNamespace(status="success", summary="maps", scope={"filters": filters}, source_result_ids=[],
++                             tables=[table], artifacts=[])
++    view = results.publish(results.LocalResultStore(tmp_path), session_id="s1", run_id="r1",
++                           tool_name="load_wafer_maps", result=result, result_id="a" * 32)
++    pngs = [ref for ref in view["artifact_refs"] if ref["mime"] == "image/png"]
++    for ref in pngs:
++        assert ref["markdown"] == f"![{results._label(ref['title'])}]({ref['href']})"
++    return [ref["title"] for ref in pngs]
++
++
++def test_without_label_or_test_the_title_is_unchanged(tmp_path):
++    assert _titles(tmp_path, {}) == ["SYN432V wafer bin maps (red = fail)"]
++
++
++def test_the_test_of_the_call_leads_the_title(tmp_path):
++    assert _titles(tmp_path, {"oper": "PT1C TEST"}) == ["PT1C · SYN432V wafer bin maps (red = fail)"]
++    assert _titles(tmp_path / "x", {"oper": "FT2 TEST"}) == ["FT2 TEST · SYN432V wafer bin maps (red = fail)"]
++
++
++def test_label_and_test_lead_the_title(tmp_path):
++    titles = [_titles(tmp_path / name, {"map_label": name, "oper": "PT1H TEST"}) for name in ("센터 스팟", "엣지 링")]
++    assert titles == [["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"],
++                      ["엣지 링 · PT1H · SYN432V wafer bin maps (red = fail)"]]
++
++
++def test_a_label_that_names_the_test_does_not_repeat_it(tmp_path):
++    assert _titles(tmp_path, {"map_label": "센터 스팟 · PT1H", "oper": "PT1H TEST"}) == [
++        "센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
++
++
++def test_without_a_hangul_font_the_png_draws_no_boxes(tmp_path, monkeypatch):
++    results = plugin_module("results")
++    drawn = []
++    monkeypatch.setattr(results, "_hangul_font", lambda: None)
++    monkeypatch.setattr("matplotlib.figure.Figure.suptitle", lambda self, text, **kw: drawn.append(text))
++    assert _titles(tmp_path, {"map_label": "센터 스팟", "oper": "PT1H TEST"}) == [
++        "센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
++    assert drawn == ["PT1H · SYN432V wafer bin maps (red = fail)"]
++
++
++def test_without_a_hangul_font_a_latin_label_is_still_drawn(tmp_path, monkeypatch):
++    results = plugin_module("results")
++    drawn = []
++    monkeypatch.setattr(results, "_hangul_font", lambda: None)
++    monkeypatch.setattr("matplotlib.figure.Figure.suptitle", lambda self, text, **kw: drawn.append(text))
++    _titles(tmp_path, {"map_label": "EDGE RING", "oper": "PT1H TEST"})
++    assert drawn == ["EDGE RING · PT1H · SYN432V wafer bin maps (red = fail)"]
++
++
++def test_odd_labels_still_publish_a_png(tmp_path):
++    assert _titles(tmp_path, {"map_label": "$x_{ 불량", "oper": "PT1H TEST"}) == [
++        "$x_{ 불량 · PT1H · SYN432V wafer bin maps (red = fail)"]
++    assert _titles(tmp_path / "ring", {"map_label": "pt1h_RING불량", "oper": "PT1H TEST"}) == [
++        "pt1h_RING불량 · SYN432V wafer bin maps (red = fail)"]
++    long = "가" * 60
++    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
+diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
+index 72d0de3bb2..6a210ba865 100644
+--- a/yield_addons/tests/test_yield_plugin.py
++++ b/yield_addons/tests/test_yield_plugin.py
+@@ -95,7 +95,8 @@ def test_lot_history_then_wafer_maps_by_result_id(registered, workdir):
+     dies = next(t for t in maps["tables"] if t["table_id"] == "wafer_map_dies")
+     assert dies["total_rows"] == 75  # 3 wafers x 25 dies
+     pngs = [ref for ref in maps["artifact_refs"] if ref["mime"] == "image/png"]
+-    assert [ref["title"] for ref in pngs] == ["LOTA wafer bin maps (red = fail)", "LOTB wafer bin maps (red = fail)"]
++    assert [ref["title"] for ref in pngs] == ["PT1H · LOTA wafer bin maps (red = fail)",
++                                              "PT1H · LOTB wafer bin maps (red = fail)"]
+     assert pngs[0]["artifact_id"] == f"{maps['result_id']}.01" and pngs[0]["kind"] == "wafer-map"
+     png = Path(maps["result_dir"]) / pngs[0]["filename"]
+     assert png.is_relative_to(workdir) and png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+````
+
+### P5. 본문에 PNG 그림, 화면 (WK-S6)
+
+원본 커밋 `aa8ed1ab34` (2026-12-14). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.test.tsx b/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.test.tsx
+index b97c52c0c7..05e730c9ab 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.test.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.test.tsx
+@@ -21,7 +21,7 @@ const gateway={on:()=>()=>{}} as unknown as HermesGateway
+ function wrapper(fetcher:typeof fetch,children:React.ReactNode,client=new QueryClient({defaultOptions:{queries:{retry:false}}})) {
+  return <QueryClientProvider client={client}><ArtifactPresentationProvider fetcher={fetcher}><WebPresentationProvider><ThreadRuntime messages={[]}>{children}</ThreadRuntime></WebPresentationProvider></ArtifactPresentationProvider></QueryClientProvider>
+ }
+-it('renders one result canvas across PNG, HTML, inline chat and repeated listing, using only the injected fetcher',async()=>{
++it('draws the map PNG inline beside its gallery jump, keeps HTML a jump, and renders one result canvas across PNG, HTML, inline chat and repeated listing, using only the injected fetcher',async()=>{
+  const globalFetch=vi.fn().mockRejectedValue(Error('global fetch forbidden'));vi.stubGlobal('fetch',globalFetch)
+  const fetcher=vi.fn().mockImplementation(async(path:string,init?:RequestInit)=>{
+   if(init?.method==='HEAD') return new Response(null,{headers:{'Content-Type':'text/html'}})
+@@ -35,8 +35,10 @@ it('renders one result canvas across PNG, HTML, inline chat and repeated listing
+  const view=render(tree)
+  await waitFor(()=>expect(view.container.querySelectorAll('canvas')).toHaveLength(1))
+  const inline=screen.getByTestId('inline')
+- await waitFor(()=>expect(inline.querySelector('img,iframe,canvas')).toBeNull())
+- expect(await within(inline).findByRole('button',{name:'Map PNG · 갤러리에서 보기'})).toBeTruthy()
++ const pngButton=await within(inline).findByRole('button',{name:'Map PNG · 갤러리에서 보기'})
++ expect(pngButton.parentElement!.querySelector('img')!.getAttribute('src')).toBe(href('01'))
++ expect(inline.querySelectorAll('img')).toHaveLength(1)
++ expect(inline.querySelector('iframe,canvas')).toBeNull()
+  expect(within(inline).getByRole('button',{name:'Map HTML · 갤러리에서 보기'})).toBeTruthy()
+  expect(within(inline).queryByText(/Partial map/)).toBeNull()
+  expect(within(inline).queryByLabelText('데이터 범위')).toBeNull()
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.tsx b/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.tsx
+index 41aca48218..eee9483249 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/artifact-presentation.tsx
+@@ -9,7 +9,7 @@ export function ArtifactPresentationProvider({fetcher,children}:PropsWithChildre
+ }
+ export const summaryKey=(sid:string,rid:string) => [employeeKey(),sid,rid,'summary'] as const
+ 
+-/** The session gallery owns map visuals and status; transcript refs only jump to their gallery card. */
++/** Map PNGs draw in place with a jump to their gallery card; HTML maps stay a jump only (the gallery owns status, HTML and downloads). */
+ export function ArtifactPresentation({src,title,children}:{src:string;title:string;children:ReactNode}) {
+   const fetcher=useArtifactFetcher()
+   const url=artifactUrl(src)
+@@ -28,6 +28,7 @@ function OwnedArtifact({src,title,fetcher,children}:{src:string;title:string;fet
+   const ref=result?.artifact_refs.find(ref => ref.artifact_id===aid && validArtifactRef(ref,result))
+   if(!result?.is_wafer_map || !ref || !['wafer-map','matrix'].includes(ref.kind)) return children
+   return <span className="web-inline-map-reference">
++    {ref.mime.startsWith('image/') && children}
+     <button type="button" onClick={() => {
+       const card=document.getElementById('yield-result-'+rid)
+       card?.scrollIntoView({block:'start',behavior:'smooth'})
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/session-html-artifacts.test.tsx b/yield_addons/yagent_frontend/harness_console/src/web/session-html-artifacts.test.tsx
+index 9962d8db36..c1db807326 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/session-html-artifacts.test.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/session-html-artifacts.test.tsx
+@@ -87,6 +87,7 @@ it('attaches the existing matrix bridge to the opened frame and rejects other se
+ it('scrolls and focuses the result card from the inline gallery control',async()=>{
+  setup([matrix],true)
+  const button=await screen.findByRole('button',{name:'Inline matrix · 갤러리에서 보기'})
++ expect(button.parentElement!.querySelector('img')!.getAttribute('alt')).toBe('Inline matrix')
+  const card=document.getElementById('yield-result-'+matrixId)!
+  const scroll=vi.fn()
+  Object.defineProperty(card,'scrollIntoView',{configurable:true,value:scroll})
+````
+
+### P6. 본문 맵 그림 폭, 화면 (WK-S6)
+
+원본 커밋 `c6b7c21486` (2026-12-14). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/web-layout.test.tsx b/yield_addons/yagent_frontend/harness_console/src/web/web-layout.test.tsx
+index 74977f0295..11fb2ff793 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/web-layout.test.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/web-layout.test.tsx
+@@ -47,3 +47,15 @@ it('fits the iframe to chat and leaves horizontal scrolling inside the document'
+  expect(getComputedStyle(document.querySelector('iframe')!).minWidth).not.toBe('1400px')
+  expect(getComputedStyle(document.querySelector('.web-report-scroll')!).overflowX).toBe('hidden')
+ })
++
++it('gives every map PNG in an answer the same width cap, whatever frame the image hook drew', () => {
++ const style=document.createElement('style');style.textContent=`.absolute { position:absolute } ${css}`;document.head.append(style)
++ const image=(frame:string) => `<span data-slot="aui_markdown-image" style="${frame}"><span data-slot="aui_zoomable-image" class="absolute"><img alt="map"/></span></span>`
++ document.body.innerHTML=`<main class="hermes-web"><span class="web-inline-map-reference">${image('aspect-ratio:1.333;width:640px')}${image('aspect-ratio:0.814;width:521px')}</span>${image('aspect-ratio:1.333;width:640px')}</main>`
++ const [cold,warm,other]=[...document.querySelectorAll('[data-slot="aui_markdown-image"]')].map(frame => getComputedStyle(frame))
++ expect([cold.width,warm.width,cold.aspectRatio,warm.aspectRatio]).toEqual(['auto','auto','auto','auto'])
++ expect(other.width).toBe('640px')
++ const boxes=[...document.querySelectorAll('.web-inline-map-reference [data-slot="aui_zoomable-image"]')].map(box => getComputedStyle(box))
++ expect(boxes.map(box => [box.position,box.maxWidth])).toEqual(Array(2).fill(['relative','min(100%, var(--image-preview-max-width))']))
++ expect(getComputedStyle(document.querySelector('.web-inline-map-reference img')!).maxHeight).toBe('none')
++})
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/web.css b/yield_addons/yagent_frontend/harness_console/src/web/web.css
+index c24e45af23..b4a29f4952 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/web.css
++++ b/yield_addons/yagent_frontend/harness_console/src/web/web.css
+@@ -94,6 +94,10 @@ body:has(.hermes-web) ::-webkit-scrollbar-thumb:hover { background:var(--yagent-
+ .hermes-web .web-tool-state { margin-left:auto; white-space:nowrap; color:#6f6f6f; }
+ .hermes-web .web-tool-legacy-header { display:none; }
+ .hermes-web [data-slot="aui_assistant-message-content"] img { max-width:100%; border-radius:12px; }
++/* Map PNGs in an answer share one width: drop the image frame (4:3 before the size is known, the real ratio after), so its height cap no longer decides the width. */
++.hermes-web .web-inline-map-reference [data-slot="aui_markdown-image"] { width:auto !important; aspect-ratio:auto !important; }
++.hermes-web .web-inline-map-reference [data-slot="aui_zoomable-image"] { position:relative; height:auto; max-width:min(100%, var(--image-preview-max-width)); }
++.hermes-web .web-inline-map-reference [data-slot="aui_zoomable-image"] img { max-height:none; }
+ @keyframes yagent-card-enter {
+   from { opacity:0; transform:translateY(6px); }
+   to { opacity:1; transform:translateY(0); }
+````
+
+### P7. 공용 런타임 npm·uv (WK-S7)
+
+원본 커밋 `dd74c3fc81` (2026-12-13)의 설치 반복문만, 사내에 없는 `3a9519541b`(TUI 빌드 제거) 이전 파일에 맞춘 것입니다. 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/prepare_runtime.py b/yield_addons/prepare_runtime.py
+index c517640..1332802 100644
+--- a/yield_addons/prepare_runtime.py
++++ b/yield_addons/prepare_runtime.py
+@@ -59,8 +59,9 @@ def main() -> None:
+     sys.path.insert(0, str(REPO))
+     from pm import ensure
+ 
+-    print(f"node -> {tools_dir}", flush=True)
+-    ensure("node", explicit=True)
++    for package in ("npm", "uv"):  # npm pulls in node; employees cannot install, stdio MCP npx/uvx use these
++        print(f"{package} -> {tools_dir}", flush=True)
++        ensure(package, explicit=True)
+     runtime = shared_runtime.from_args(args)
+     if runtime.node is None:
+         raise SystemExit(f"PM reports no node in {tools_dir} after installing it")
+````
+
+### P8. 설정 템플릿 도구 목록과 칸반 감시 끔, 사번 홈 기본 스킬 (WK-S7)
+
+원본 커밋 `44532a136f` (2026-12-13). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/config.yaml.template b/yield_addons/config.yaml.template
+index 51e2ea2646..cfc191a4a0 100644
+--- a/yield_addons/config.yaml.template
++++ b/yield_addons/config.yaml.template
+@@ -16,10 +16,12 @@ plugins:
+   # Saved wafer items reuse the kanban_create/kanban_comment/kanban_list names the Y-Agent screen draws a card for.
+   entries: {yield: {allow_tool_override: true}}
+ 
+-# The CLI, the TUI and the dashboard chat all resolve tools from platform_toolsets.cli.
+-# "yield" is the toolset the plugin registers its tools under.
++# The CLI, the TUI and the dashboard chat resolve tools from platform_toolsets.cli; /v1/runs from
++# platform_toolsets.api_server. Only what the Y-Agent screen uses: browser, web, tts, image, memory,
++# cron and delegation tools stay off. "yield" is the toolset the plugin registers its tools under.
+ platform_toolsets:
+-  cli: [hermes-cli, yield]
++  cli: [terminal, file, code_execution, clarify, todo, skills, session_search, yield]
++  api_server: [terminal, file, code_execution, clarify, todo, skills, session_search, yield]
+ 
+ # Tool Search hides every plugin tool behind tool_search/tool_describe/tool_call. "off" sends the
+ # yield tools to the model directly, as the old engine did (eager tools). Quoted: bare off is a YAML boolean.
+@@ -34,3 +36,9 @@ auxiliary:
+     enabled: false
+ curator:
+   enabled: false
++
++# The original kanban board is unused (wafer items live in the yield plugin), so its gateway
++# watchers stay off. Not disabled_toolsets: [kanban], which would also drop the yield kanban_* tools.
++kanban:
++  dispatch_in_gateway: false
++  notify_in_gateway: false
+diff --git a/yield_addons/router.py b/yield_addons/router.py
+index 626a921137..d6967a2efa 100644
+--- a/yield_addons/router.py
++++ b/yield_addons/router.py
+@@ -259,6 +259,8 @@ class Router:
+         home = workspace / ".hermes"
+         (home / "plugins").mkdir(parents=True, exist_ok=True)
+         (home / "tmp").mkdir(exist_ok=True)
++        # Bundled skills (apple, social media, ...) are not plant work; seed only the essential one.
++        (home / ".no-bundled-skills").touch(exist_ok=True)
+         config = home / "config.yaml"
+         fresh = not config.exists()
+         if fresh:
+````
+
