@@ -4,7 +4,7 @@
 
 이 문서는 지난 1주일 동안 원본 저장소(`yield-hermes`, 브랜치 `yield/original-plus-tools`)에 들어간 커밋 중 사내에 옮길 것만 작은 단계로 나눈 것입니다. **모든 단계는 주인의 사내 저장소(Y-agent)에 적용합니다.** 원본 저장소를 새로 clone해 고치는 것이 아닙니다. 백엔드 전체를 갱신하거나 교체하는 단계는 없습니다. 단계마다 바뀐 파일만 옮깁니다.
 
-사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P9)을 넣었습니다. 커밋 해시는 참고용입니다.
+사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P10)을 넣었습니다. 커밋 해시는 참고용입니다.
 
 ## 쓰는 순서
 
@@ -25,7 +25,7 @@
 
 ## 커밋 분류
 
-`git log --since='7 days ago'`의 13개 커밋입니다(오래된 것부터). 분류는 Claude와 Codex가 따로 매기고 맞춰 본 결과입니다.
+`git log --since='7 days ago'`의 13개 커밋입니다(오래된 것부터). 맨 아래 `bf8e9fc46f`는 이 문서를 처음 쓴 뒤 더한 수정입니다. 분류는 Claude와 Codex가 따로 매기고 맞춰 본 결과입니다.
 
 | 커밋 | 바꾼 것 | 분류 | 이번 문서 | 이유 또는 단계 |
 | --- | --- | --- | --- | --- |
@@ -43,6 +43,7 @@
 | `aa8ed1ab34` | 맵 PNG를 lot마다 5×5 한 장, 답변 본문에 그림으로 | yield 플러그인 + 웹 | 넣음 | WK-S4 (P3), WK-S6 (P5) |
 | `c6b7c21486` | 맵 PNG 제목에 이름표·검사, 본문 맵 그림 폭을 같게 | yield 플러그인 + 웹 | 넣음 | WK-S5 (P4), WK-S6 (P6) |
 | `0a94e017e1` | 한글 글꼴(나눔고딕, OFL)을 플러그인에 넣어 PNG 제목 이름표를 항상 그림 | yield 플러그인 | 넣음 | WK-S5 (P9 + 글꼴 파일 반입) |
+| `bf8e9fc46f` | 분해형(NFD) 한글 이름표를 조합형(NFC)으로 바꿔 PNG 제목에 □ 대신 글자를 그림 | yield 플러그인 | 넣음 | WK-S5 (P10) |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
 
@@ -66,7 +67,7 @@
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 clone하거나 내려받지 않습니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다.
 3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다.
-4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P9.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
+4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P10.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
 7. 모르는 값은 추측하지 않습니다. docs/porting/WEEK_QUESTIONS.md 에 WKQ-번호로 질문을 쓰고 멈춥니다.
@@ -89,8 +90,8 @@
 WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸지 않습니다.
 1. <사내 저장소>에서 git status --short 를 실행해 기록하십시오. 규칙 11 의 파일을 뺀 커밋 안 된 변경이 있으면 그 목록을 질문으로 올리고 멈추십시오.
 1-1. 부록 P 를 패치 파일로 뽑으십시오. <사내 저장소> 맨 위에서 아래 한 줄을 그대로 실행합니다(문서를 UTF-8 로 읽고, 네 개 백틱 diff 블록 안만 LF 로 저장합니다).
-   & $PY -c "import re,pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').replace(chr(13)+chr(10),chr(10)); f=chr(96)*4; o=pathlib.Path('docs/porting/week'); o.mkdir(parents=True,exist_ok=True); m=re.findall('^### (P[0-9])[.].*?\n'+f+'diff\n(.*?)^'+f+'\n', d, re.S|re.M); [open(o/(k+'.patch'),'w',encoding='utf-8',newline=chr(10)).write(v) for k,v in m]; print(sorted(k for k,_ in m))" "<설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md"
-   출력이 P1 부터 P9 까지 아홉 개인지 확인하십시오. 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
+   & $PY -c "import re,pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').replace(chr(13)+chr(10),chr(10)); f=chr(96)*4; o=pathlib.Path('docs/porting/week'); o.mkdir(parents=True,exist_ok=True); m=re.findall('^### (P[0-9]+)[.].*?\n'+f+'diff\n(.*?)^'+f+'\n', d, re.S|re.M); [open(o/(k+'.patch'),'w',encoding='utf-8',newline=chr(10)).write(v) for k,v in m]; print(sorted(k for k,_ in m))" "<설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md"
+   출력이 P1 부터 P10 까지 열 개인지 확인하십시오. 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
 2. <HERMES 루트>에서 플러그인 테스트를 돌려 passed/failed/skipped 수를 기록하십시오:
    & $PY -m pytest yield_addons/tests -q -p no:cacheprovider
    이미 실패하는 테스트가 있으면 이름을 모두 적으십시오. 이후 단계는 "새 실패 0"으로 판정합니다.
@@ -98,7 +99,7 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
    - WK-S2: yield_addons/plugins/yield/tools/load_wafer_maps.py 에 FAIL_COLOR_SOURCE
    - WK-S3: yield_addons/plugins/yield/wafer_items.py 파일, load_wafer_maps.py 에 wafer_item_id
    - WK-S4: yield_addons/plugins/yield/results.py 에 MAX_LOT_PNGS
-   - WK-S5: results.py 에 MAX_TITLE_LABEL, load_wafer_maps.py 에 map_label (P9 는 results.py 에 BUNDLED_HANGUL_FONT)
+   - WK-S5: results.py 에 MAX_TITLE_LABEL, load_wafer_maps.py 에 map_label (P9 는 results.py 에 BUNDLED_HANGUL_FONT, P10 은 results.py 에 unicodedata.normalize("NFC"))
    - WK-S6: yield_addons/yagent_frontend/harness_console/src/web/web.css 에 web-inline-map-reference, artifact-presentation.tsx 에 ref.mime.startsWith('image/')
    - WK-S7: yield_addons/prepare_runtime.py 에 "npm", yield_addons/router.py 에 .no-bundled-skills, yield_addons/config.yaml.template 에 dispatch_in_gateway
 4. 웹 화면 폴더(yield_addons/yagent_frontend/harness_console)가 없으면 WK-S6 은 "FW 미진행으로 건너뜀"으로 적으십시오.
@@ -164,7 +165,7 @@ WK-S4 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들�
 ### WK-S5. 맵 PNG 제목에 이름표와 검사 (원본 c6b7c21486, 백엔드)
 
 ```text
-WK-S5 를 하십시오. WK-S1 에서 P4 와 P9 가 모두 "전체 들어감"이어도 4번의 글꼴 파일 확인(존재, 크기, SHA-256, fonts/OFL.txt)은 하고, 통과하면 "이미 들어감"이라 적고 멈추십시오. WK-S3, WK-S4 가 먼저 들어가 있어야 합니다.
+WK-S5 를 하십시오. WK-S1 에서 P4, P9, P10 이 모두 "전체 들어감"이어도 4번의 글꼴 파일 확인(존재, 크기, SHA-256, fonts/OFL.txt)은 하고, 통과하면 "이미 들어감"이라 적고 멈추십시오. WK-S3, WK-S4 가 먼저 들어가 있어야 합니다.
 바뀐 점(요지):
 - load_wafer_maps.py: 선택 인자 map_label(1~100자). wafer_item_id 로 부르고 map_label 이 없으면 아이템 이름을 씁니다.
 - results.py: 결과 scope["filters"] 의 map_label 과 oper 를 읽어 PNG 제목 앞에 "<이름표> · <검사> · " 를 붙입니다. 검사는 FAIL_COLOR_TESTS 로 PT1H/PT1C 로 줄이고, 모르는 값은 원문을 씁니다. 이름표에 같은 검사가 영숫자 경계로 이미 있으면(대소문자 무시) 검사를 다시 붙이지 않습니다. 이름표는 40자(MAX_TITLE_LABEL)까지, 넘으면 39자 + "…". 둘 다 없으면 제목은 예전 그대로입니다.
@@ -172,11 +173,13 @@ WK-S5 를 하십시오. WK-S1 에서 P4 와 P9 가 모두 "전체 들어감"이�
 - instructions/behavior.md 13행 끝: wafer_item_id 없이 같은 LOT 의 맵을 불량마다 따로 부를 때는 map_label 에 불량 이름을 넣으라는 한 줄.
 - 테스트: tests/test_wafer_png_titles.py(새, 7건), test_wafer_items.py 끝 1건, test_run_tool.py 와 test_yield_plugin.py 의 기대 제목에 "PT1H · " 가 붙음.
 - P9(원본 0a94e017e1): 한글 글꼴 NanumGothic-Regular.ttf(OFL)를 yield_addons/plugins/yield/fonts/ 에 두고 _hangul_font 가 fontManager.addfont 로 먼저 씁니다. 파일이 없거나 깨지면 위의 설치 글꼴 찾기와 이름표 빼기로 돌아갑니다. P9 에는 fonts/OFL.txt 와 테스트 2건(test_wafer_png_titles.py 끝)이 들어 있고, 이진 파일인 .ttf 는 패치로 못 옮깁니다.
+- P10(원본 bf8e9fc46f): render_wafer_pngs 가 map_label 을 40자로 자르기 전에 unicodedata.normalize("NFC", ...) 로 바꿉니다(표준 라이브러리만). macOS 파일 이름 등에서 온 분해형 한글은 U+1100대 자모로 들어오고, 나눔고딕과 DejaVu Sans 모두 그 글리프가 없어 □ 로 그려졌습니다. 아이템 이름 기본값도 같은 map_label 로 들어오므로 함께 고쳐집니다. 갤러리 이름과 alt 도 NFC 가 됩니다. 파일 이름은 lot 로만 만들어 바뀌지 않습니다. 테스트 1건(test_wafer_png_titles.py 끝)이 들어 있습니다.
 할 일:
 1. docs/porting/week/P4.patch 를 적용하십시오.
 2. & $PY -m pytest yield_addons/tests/test_wafer_png_titles.py yield_addons/tests/test_wafer_items.py -q -p no:cacheprovider 를 실행하십시오.
 3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
 4. 글꼴 파일(P9): 직접 내려받지 않습니다(규칙 1). <HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf 가 없으면 "주인이 원본 커밋 0a94e017e1 의 같은 경로 파일(google/fonts 저장소 ofl/nanumgothic 의 공개 배포본과 같은 파일)을 사내 반입 절차로 넣어 달라"는 질문(WKQ)을 쓰고 멈추십시오. 파일이 있으면 Get-FileHash -Algorithm SHA256 로 확인합니다. 크기 2054744 바이트, SHA-256 76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31 이 아니면 멈추고 질문하십시오. 맞으면 P9.patch 를 적용하고(P4 뒤), git check-ignore 로 .ttf 가 무시되지 않는지 본 뒤 2·3번 테스트를 다시 돌립니다. 이 파일은 yield_addons 안에 있어 WK-S8 이미지에 함께 들어가야 합니다.
+4-1. P10: P9 뒤에 docs/porting/week/P10.patch 를 적용하십시오(4번에서 멈췄으면 P10 도 그 답 뒤로 미룹니다). 확인은 & $PY -m pytest yield_addons/tests/test_wafer_png_titles.py -q -p no:cacheprovider -k decomposed 가 1 passed 인지, 그리고 3번 전체 테스트의 새 실패가 0 인지입니다.
 5. 결과를 기록하고 보고한 뒤 멈추십시오.
 ```
 
@@ -236,7 +239,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 3. 같은 폭: 2번 화면에서 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다.
    [...document.querySelectorAll('.web-inline-map-reference img')].map(i => [i.naturalWidth, i.naturalHeight, Math.round(i.getBoundingClientRect().width)])
    naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 min(원본 폭, 본문 폭, 640px)입니다. 새로고침 뒤에 한 번 더 봅니다.
-4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목도 같은 문구여야 합니다(P9 글꼴 동봉). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모)를 질문으로 올리십시오.
+4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목도 같은 문구여야 합니다(P9 글꼴 동봉). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모. P10 이 들어갔으면 고쳐졌어야 하므로 WK-S5 4-1 이 통과했는지도 적음)를 질문으로 올리십시오.
 5. 사번 격리: TEST0001, TEST0002 가 서로 다른 이름의 아이템을 하나씩 등록합니다. 양쪽에서 kanban_list 호출이 성공하고, 자기 아이템은 보이고 상대 아이템은 보이지 않아야 통과입니다. 호출 자체가 실패하면 실패입니다.
 항목마다 통과/실패와 근거(캡처 파일 이름 또는 출력 핵심 줄)를 적고, 결과표를 보고하십시오. 화면이나 백엔드 코드를 고쳐서 통과시키지 마십시오.
 ```
@@ -264,7 +267,7 @@ WK-1 의 규칙 1~11 은 그대로 지킵니다.
 
 ## 부록 P. 패치 원문
 
-아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
+아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤, P10 은 P9 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
 
 ### P1. fail 이름 색 (WK-S2)
 
@@ -1959,4 +1962,55 @@ index 0c201eec07..9ba490b71e 100644
 +    (tmp_path / "broken.ttf").write_bytes(b"not a font")
 +    for font in ("broken.ttf", "missing.ttf"):
 +        assert _draw_without_host_fonts(tmp_path, str(tmp_path / font)) == ["PT1H · SYN432V", "[]"]
+````
+
+### P10. 분해형 한글 이름표를 조합형으로, 백엔드 (WK-S5)
+
+원본 커밋 `bf8e9fc46f` (2026-12-14). 경로는 HERMES 루트 기준입니다. P9 뒤에 적용합니다(테스트 파일 문맥이 P9 끝에 이어짐).
+
+````diff
+diff --git a/yield_addons/plugins/yield/results.py b/yield_addons/plugins/yield/results.py
+index 937b8c3910..2d1598016e 100644
+--- a/yield_addons/plugins/yield/results.py
++++ b/yield_addons/plugins/yield/results.py
+@@ -13,6 +13,7 @@ from collections import Counter
+ import os
+ import re
+ import shutil
++import unicodedata
+ import uuid
+ from dataclasses import dataclass, field
+ from functools import lru_cache
+@@ -236,6 +237,8 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+         # Maps of one lot called for different fails or tests are told apart by the call's map_label and test.
+         filters = obs.scope.get("filters") or {}
+         label, oper = filters.get("map_label"), filters.get("oper")
++        # Decomposed Hangul (NFD, e.g. from a macOS file name) has jamo no font here draws: compose before cutting.
++        label = label and unicodedata.normalize("NFC", label)
+         if label and len(label) > MAX_TITLE_LABEL:
+             label = label[:MAX_TITLE_LABEL - 1] + "…"
+         test = FAIL_COLOR_TESTS.get(oper, oper)
+diff --git a/yield_addons/tests/test_wafer_png_titles.py b/yield_addons/tests/test_wafer_png_titles.py
+index 9ba490b71e..726ebe10ba 100644
+--- a/yield_addons/tests/test_wafer_png_titles.py
++++ b/yield_addons/tests/test_wafer_png_titles.py
+@@ -114,3 +114,18 @@ def test_a_missing_or_broken_bundled_font_drops_the_label_instead_of_drawing_box
+     (tmp_path / "broken.ttf").write_bytes(b"not a font")
+     for font in ("broken.ttf", "missing.ttf"):
+         assert _draw_without_host_fonts(tmp_path, str(tmp_path / font)) == ["PT1H · SYN432V", "[]"]
++
++
++def test_a_decomposed_hangul_label_is_titled_and_drawn_composed(tmp_path):
++    import unicodedata
++    import warnings
++
++    decomposed = unicodedata.normalize("NFD", "센터 스팟")
++    assert decomposed != "센터 스팟"
++    with warnings.catch_warnings(record=True) as caught:
++        warnings.simplefilter("always")
++        titles = _titles(tmp_path, {"map_label": decomposed, "oper": "PT1H TEST"})
++    assert titles == ["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
++    assert [str(w.message) for w in caught if "missing from font" in str(w.message)] == []
++    long = unicodedata.normalize("NFD", "가" * 60)
++    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
 ````
