@@ -290,6 +290,8 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
 
 HANGUL_FONTS = ("Malgun Gothic", "Apple SD Gothic Neo", "AppleGothic", "NanumGothic", "Nanum Gothic",
                 "Noto Sans CJK KR", "Noto Sans KR")
+# Shipped with the plugin (OFL, see fonts/OFL.txt) because a pod may have no Hangul font installed.
+BUNDLED_HANGUL_FONT = Path(__file__).parent / "fonts" / "NanumGothic-Regular.ttf"
 
 
 def _wide(char: str) -> bool:
@@ -301,6 +303,11 @@ def _wide(char: str) -> bool:
 def _hangul_font() -> str | None:
     from matplotlib import font_manager
 
+    try:
+        font_manager.fontManager.addfont(BUNDLED_HANGUL_FONT)
+        return font_manager.FontProperties(fname=BUNDLED_HANGUL_FONT).get_name()
+    except (OSError, RuntimeError):
+        pass
     installed = {font.name for font in font_manager.fontManager.ttflist}
     return next((name for name in HANGUL_FONTS if name in installed), None)
 

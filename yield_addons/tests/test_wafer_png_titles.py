@@ -67,3 +67,50 @@ def test_odd_labels_still_publish_a_png(tmp_path):
         "pt1h_RING불량 · SYN432V wafer bin maps (red = fail)"]
     long = "가" * 60
     assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
+
+
+HIDE_SYSTEM_FONTS = """
+import sys, warnings
+from pathlib import Path
+import matplotlib, matplotlib.figure
+from matplotlib import font_manager
+bundled = Path(matplotlib.get_data_path()).resolve()
+font_manager.fontManager.ttflist = [f for f in font_manager.fontManager.ttflist
+                                    if Path(f.fname).resolve().is_relative_to(bundled)]
+sys.path.insert(0, sys.argv[1])
+from conftest import plugin_module
+results = plugin_module("results")
+if len(sys.argv) > 3:
+    results.BUNDLED_HANGUL_FONT = Path(sys.argv[3])
+drawn = []
+suptitle = matplotlib.figure.Figure.suptitle
+matplotlib.figure.Figure.suptitle = lambda self, text, **kw: (drawn.append(text), suptitle(self, text, **kw))[1]
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    results._render_panels(Path(sys.argv[2]), "센터 스팟 · PT1H · SYN432V", {"W2": [(0, 0, 0.5)]},
+                           plain_title="PT1H · SYN432V")
+print(drawn[0])
+print([str(w.message) for w in caught if "missing from font" in str(w.message)])
+"""
+
+
+def _draw_without_host_fonts(tmp_path: Path, *font: str) -> list[str]:
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "MPLCONFIGDIR": str(tmp_path / "mpl")}
+    done = subprocess.run([sys.executable, "-c", HIDE_SYSTEM_FONTS, str(Path(__file__).parent), str(tmp_path / "m.png"),
+                           *font], env=env, capture_output=True, text=True, timeout=120, check=False)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.splitlines()
+
+
+def test_the_bundled_font_draws_a_hangul_label_where_the_host_has_no_hangul_font(tmp_path):
+    assert _draw_without_host_fonts(tmp_path) == ["센터 스팟 · PT1H · SYN432V", "[]"]
+
+
+def test_a_missing_or_broken_bundled_font_drops_the_label_instead_of_drawing_boxes(tmp_path):
+    (tmp_path / "broken.ttf").write_bytes(b"not a font")
+    for font in ("broken.ttf", "missing.ttf"):
+        assert _draw_without_host_fonts(tmp_path, str(tmp_path / font)) == ["PT1H · SYN432V", "[]"]
