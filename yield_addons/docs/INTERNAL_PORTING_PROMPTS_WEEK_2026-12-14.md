@@ -4,7 +4,7 @@
 
 이 문서는 지난 1주일 동안 원본 저장소(`yield-hermes`, 브랜치 `yield/original-plus-tools`)에 들어간 커밋 중 사내에 옮길 것만 작은 단계로 나눈 것입니다. **모든 단계는 주인의 사내 저장소(Y-agent)에 적용합니다.** 원본 저장소를 새로 clone해 고치는 것이 아닙니다. 백엔드 전체를 갱신하거나 교체하는 단계는 없습니다. 단계마다 바뀐 파일만 옮깁니다.
 
-사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P8)을 넣었습니다. 커밋 해시는 참고용입니다.
+사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P9)을 넣었습니다. 커밋 해시는 참고용입니다.
 
 ## 쓰는 순서
 
@@ -42,6 +42,7 @@
 | `dd74c3fc81` | 공용 런타임에 npm·uv도 설치(npx·uvx MCP) | yield 플러그인(런타임) | 넣음 | WK-S7 (P7) |
 | `aa8ed1ab34` | 맵 PNG를 lot마다 5×5 한 장, 답변 본문에 그림으로 | yield 플러그인 + 웹 | 넣음 | WK-S4 (P3), WK-S6 (P5) |
 | `c6b7c21486` | 맵 PNG 제목에 이름표·검사, 본문 맵 그림 폭을 같게 | yield 플러그인 + 웹 | 넣음 | WK-S5 (P4), WK-S6 (P6) |
+| `0a94e017e1` | 한글 글꼴(나눔고딕, OFL)을 플러그인에 넣어 PNG 제목 이름표를 항상 그림 | yield 플러그인 | 넣음 | WK-S5 (P9 + 글꼴 파일 반입) |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
 
@@ -65,7 +66,7 @@
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 clone하거나 내려받지 않습니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다.
 3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다.
-4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P8.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
+4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P9.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
 7. 모르는 값은 추측하지 않습니다. docs/porting/WEEK_QUESTIONS.md 에 WKQ-번호로 질문을 쓰고 멈춥니다.
@@ -89,7 +90,7 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
 1. <사내 저장소>에서 git status --short 를 실행해 기록하십시오. 규칙 11 의 파일을 뺀 커밋 안 된 변경이 있으면 그 목록을 질문으로 올리고 멈추십시오.
 1-1. 부록 P 를 패치 파일로 뽑으십시오. <사내 저장소> 맨 위에서 아래 한 줄을 그대로 실행합니다(문서를 UTF-8 로 읽고, 네 개 백틱 diff 블록 안만 LF 로 저장합니다).
    & $PY -c "import re,pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').replace(chr(13)+chr(10),chr(10)); f=chr(96)*4; o=pathlib.Path('docs/porting/week'); o.mkdir(parents=True,exist_ok=True); m=re.findall('^### (P[0-9])[.].*?\n'+f+'diff\n(.*?)^'+f+'\n', d, re.S|re.M); [open(o/(k+'.patch'),'w',encoding='utf-8',newline=chr(10)).write(v) for k,v in m]; print(sorted(k for k,_ in m))" "<설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md"
-   출력이 P1 부터 P8 까지 여덟 개인지 확인하십시오. 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
+   출력이 P1 부터 P9 까지 아홉 개인지 확인하십시오. 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
 2. <HERMES 루트>에서 플러그인 테스트를 돌려 passed/failed/skipped 수를 기록하십시오:
    & $PY -m pytest yield_addons/tests -q -p no:cacheprovider
    이미 실패하는 테스트가 있으면 이름을 모두 적으십시오. 이후 단계는 "새 실패 0"으로 판정합니다.
@@ -97,7 +98,7 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
    - WK-S2: yield_addons/plugins/yield/tools/load_wafer_maps.py 에 FAIL_COLOR_SOURCE
    - WK-S3: yield_addons/plugins/yield/wafer_items.py 파일, load_wafer_maps.py 에 wafer_item_id
    - WK-S4: yield_addons/plugins/yield/results.py 에 MAX_LOT_PNGS
-   - WK-S5: results.py 에 MAX_TITLE_LABEL, load_wafer_maps.py 에 map_label
+   - WK-S5: results.py 에 MAX_TITLE_LABEL, load_wafer_maps.py 에 map_label (P9 는 results.py 에 BUNDLED_HANGUL_FONT)
    - WK-S6: yield_addons/yagent_frontend/harness_console/src/web/web.css 에 web-inline-map-reference, artifact-presentation.tsx 에 ref.mime.startsWith('image/')
    - WK-S7: yield_addons/prepare_runtime.py 에 "npm", yield_addons/router.py 에 .no-bundled-skills, yield_addons/config.yaml.template 에 dispatch_in_gateway
 4. 웹 화면 폴더(yield_addons/yagent_frontend/harness_console)가 없으면 WK-S6 은 "FW 미진행으로 건너뜀"으로 적으십시오.
@@ -163,19 +164,19 @@ WK-S4 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들�
 ### WK-S5. 맵 PNG 제목에 이름표와 검사 (원본 c6b7c21486, 백엔드)
 
 ```text
-WK-S5 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들어감"이라 적고 멈추십시오. WK-S3, WK-S4 가 먼저 들어가 있어야 합니다.
+WK-S5 를 하십시오. WK-S1 에서 P4 와 P9 가 모두 "전체 들어감"이어도 4번의 글꼴 파일 확인(존재, 크기, SHA-256, fonts/OFL.txt)은 하고, 통과하면 "이미 들어감"이라 적고 멈추십시오. WK-S3, WK-S4 가 먼저 들어가 있어야 합니다.
 바뀐 점(요지):
 - load_wafer_maps.py: 선택 인자 map_label(1~100자). wafer_item_id 로 부르고 map_label 이 없으면 아이템 이름을 씁니다.
 - results.py: 결과 scope["filters"] 의 map_label 과 oper 를 읽어 PNG 제목 앞에 "<이름표> · <검사> · " 를 붙입니다. 검사는 FAIL_COLOR_TESTS 로 PT1H/PT1C 로 줄이고, 모르는 값은 원문을 씁니다. 이름표에 같은 검사가 영숫자 경계로 이미 있으면(대소문자 무시) 검사를 다시 붙이지 않습니다. 이름표는 40자(MAX_TITLE_LABEL)까지, 넘으면 39자 + "…". 둘 다 없으면 제목은 예전 그대로입니다.
 - results.py _render_panels: 한글이 든 제목은 설치된 한글 글꼴(HANGUL_FONTS: Malgun Gothic, Apple SD Gothic Neo, AppleGothic, NanumGothic, Nanum Gothic, Noto Sans CJK KR, Noto Sans KR)을 DejaVu Sans 뒤 대체 글꼴로 써서 그립니다. 한글 글꼴이 없으면 이름표를 뺀 제목(plain_title)을 그려 □ 가 나오지 않게 합니다. 파일 제목(갤러리 이름, alt)은 이름표를 그대로 가집니다. suptitle 에 parse_math=False 를 줍니다.
 - instructions/behavior.md 13행 끝: wafer_item_id 없이 같은 LOT 의 맵을 불량마다 따로 부를 때는 map_label 에 불량 이름을 넣으라는 한 줄.
 - 테스트: tests/test_wafer_png_titles.py(새, 7건), test_wafer_items.py 끝 1건, test_run_tool.py 와 test_yield_plugin.py 의 기대 제목에 "PT1H · " 가 붙음.
+- P9(원본 0a94e017e1): 한글 글꼴 NanumGothic-Regular.ttf(OFL)를 yield_addons/plugins/yield/fonts/ 에 두고 _hangul_font 가 fontManager.addfont 로 먼저 씁니다. 파일이 없거나 깨지면 위의 설치 글꼴 찾기와 이름표 빼기로 돌아갑니다. P9 에는 fonts/OFL.txt 와 테스트 2건(test_wafer_png_titles.py 끝)이 들어 있고, 이진 파일인 .ttf 는 패치로 못 옮깁니다.
 할 일:
 1. docs/porting/week/P4.patch 를 적용하십시오.
 2. & $PY -m pytest yield_addons/tests/test_wafer_png_titles.py yield_addons/tests/test_wafer_items.py -q -p no:cacheprovider 를 실행하십시오.
 3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
-4. 한글 글꼴은 Windows PC 가 아니라 실제 백엔드 파드(또는 같은 이미지)의 Python 으로 확인합니다. 파드에 들어갈 수 있으면 그 안에서: python -c "from matplotlib import font_manager as f; print(sorted({x.name for x in f.fontManager.ttflist}))"
-   출력에 HANGUL_FONTS 의 이름이 정확히 하나라도 있으면 "있음"입니다. 없으면 기능은 그대로 동작하고 PNG 그림 안 제목에서만 한글 이름표가 빠집니다(갤러리 이름과 alt 에는 남음). 이미지에 글꼴을 넣을지는 배포 결정이므로 질문(WKQ)으로 올리고, 이 단계는 끝내십시오. 파드에 들어갈 수 없으면 "판정 불가"로 적습니다.
+4. 글꼴 파일(P9): 직접 내려받지 않습니다(규칙 1). <HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf 가 없으면 "주인이 원본 커밋 0a94e017e1 의 같은 경로 파일(google/fonts 저장소 ofl/nanumgothic 의 공개 배포본과 같은 파일)을 사내 반입 절차로 넣어 달라"는 질문(WKQ)을 쓰고 멈추십시오. 파일이 있으면 Get-FileHash -Algorithm SHA256 로 확인합니다. 크기 2054744 바이트, SHA-256 76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31 이 아니면 멈추고 질문하십시오. 맞으면 P9.patch 를 적용하고(P4 뒤), git check-ignore 로 .ttf 가 무시되지 않는지 본 뒤 2·3번 테스트를 다시 돌립니다. 이 파일은 yield_addons 안에 있어 WK-S8 이미지에 함께 들어가야 합니다.
 5. 결과를 기록하고 보고한 뒤 멈추십시오.
 ```
 
@@ -220,7 +221,7 @@ WK-S8 을 하십시오. 이 단계는 바뀐 파일이 실제 이미지에 들�
 1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
-4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적고 보고하십시오.
+4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하고(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음), 보고하십시오.
 하지 말 것: 기존 백엔드 이식 절차(F-S 단계)를 처음부터 다시 돌리기, third_party/hermes 전체 복사·교체, 회사 src/ 수정, 기존 배포 설정 덮어쓰기, 이미지·매니페스트에 비밀값 넣기.
 ```
 
@@ -235,7 +236,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 3. 같은 폭: 2번 화면에서 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다.
    [...document.querySelectorAll('.web-inline-map-reference img')].map(i => [i.naturalWidth, i.naturalHeight, Math.round(i.getBoundingClientRect().width)])
    naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 min(원본 폭, 본문 폭, 640px)입니다. 새로고침 뒤에 한 번 더 봅니다.
-4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목은 파드에 한글 글꼴이 있으면 같은 문구, 없으면 "PT1H · <LOT> ..."(이름표 빠짐)가 정상입니다(WK-S5 4번 결과와 맞춰 봅니다).
+4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목도 같은 문구여야 합니다(P9 글꼴 동봉). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모)를 질문으로 올리십시오.
 5. 사번 격리: TEST0001, TEST0002 가 서로 다른 이름의 아이템을 하나씩 등록합니다. 양쪽에서 kanban_list 호출이 성공하고, 자기 아이템은 보이고 상대 아이템은 보이지 않아야 통과입니다. 호출 자체가 실패하면 실패입니다.
 항목마다 통과/실패와 근거(캡처 파일 이름 또는 출력 핵심 줄)를 적고, 결과표를 보고하십시오. 화면이나 백엔드 코드를 고쳐서 통과시키지 마십시오.
 ```
@@ -263,7 +264,7 @@ WK-1 의 규칙 1~11 은 그대로 지킵니다.
 
 ## 부록 P. 패치 원문
 
-아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
+아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
 
 ### P1. fail 이름 색 (WK-S2)
 
@@ -1771,3 +1772,191 @@ index 626a921137..d6967a2efa 100644
          if fresh:
 ````
 
+### P9. 동봉 한글 글꼴, 백엔드 (WK-S5)
+
+원본 커밋 `0a94e017e1` (2026-12-14)의 텍스트 파일만입니다. `fonts/NanumGothic-Regular.ttf`(2,054,744 B, SHA-256 `76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31`)는 이진 파일이라 빠져 있고 WK-S5 4번대로 따로 반입합니다. 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/plugins/yield/fonts/OFL.txt b/yield_addons/plugins/yield/fonts/OFL.txt
+new file mode 100644
+index 0000000000..69ff40157d
+--- /dev/null
++++ b/yield_addons/plugins/yield/fonts/OFL.txt
+@@ -0,0 +1,96 @@
++Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
++with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver 
++NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
++NanumBrush, NanumPen, Naver NanumPen.
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++This license is copied below, and is also available with a FAQ at:
++http://scripts.sil.org/OFL
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded, 
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+diff --git a/yield_addons/plugins/yield/results.py b/yield_addons/plugins/yield/results.py
+index c10170f762..937b8c3910 100644
+--- a/yield_addons/plugins/yield/results.py
++++ b/yield_addons/plugins/yield/results.py
+@@ -290,6 +290,8 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
+ 
+ HANGUL_FONTS = ("Malgun Gothic", "Apple SD Gothic Neo", "AppleGothic", "NanumGothic", "Nanum Gothic",
+                 "Noto Sans CJK KR", "Noto Sans KR")
++# Shipped with the plugin (OFL, see fonts/OFL.txt) because a pod may have no Hangul font installed.
++BUNDLED_HANGUL_FONT = Path(__file__).parent / "fonts" / "NanumGothic-Regular.ttf"
+ 
+ 
+ def _wide(char: str) -> bool:
+@@ -301,6 +303,11 @@ def _wide(char: str) -> bool:
+ def _hangul_font() -> str | None:
+     from matplotlib import font_manager
+ 
++    try:
++        font_manager.fontManager.addfont(BUNDLED_HANGUL_FONT)
++        return font_manager.FontProperties(fname=BUNDLED_HANGUL_FONT).get_name()
++    except (OSError, RuntimeError):
++        pass
+     installed = {font.name for font in font_manager.fontManager.ttflist}
+     return next((name for name in HANGUL_FONTS if name in installed), None)
+ 
+diff --git a/yield_addons/tests/test_wafer_png_titles.py b/yield_addons/tests/test_wafer_png_titles.py
+index 0c201eec07..9ba490b71e 100644
+--- a/yield_addons/tests/test_wafer_png_titles.py
++++ b/yield_addons/tests/test_wafer_png_titles.py
+@@ -67,3 +67,50 @@ def test_odd_labels_still_publish_a_png(tmp_path):
+         "pt1h_RING불량 · SYN432V wafer bin maps (red = fail)"]
+     long = "가" * 60
+     assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
++
++
++HIDE_SYSTEM_FONTS = """
++import sys, warnings
++from pathlib import Path
++import matplotlib, matplotlib.figure
++from matplotlib import font_manager
++bundled = Path(matplotlib.get_data_path()).resolve()
++font_manager.fontManager.ttflist = [f for f in font_manager.fontManager.ttflist
++                                    if Path(f.fname).resolve().is_relative_to(bundled)]
++sys.path.insert(0, sys.argv[1])
++from conftest import plugin_module
++results = plugin_module("results")
++if len(sys.argv) > 3:
++    results.BUNDLED_HANGUL_FONT = Path(sys.argv[3])
++drawn = []
++suptitle = matplotlib.figure.Figure.suptitle
++matplotlib.figure.Figure.suptitle = lambda self, text, **kw: (drawn.append(text), suptitle(self, text, **kw))[1]
++with warnings.catch_warnings(record=True) as caught:
++    warnings.simplefilter("always")
++    results._render_panels(Path(sys.argv[2]), "센터 스팟 · PT1H · SYN432V", {"W2": [(0, 0, 0.5)]},
++                           plain_title="PT1H · SYN432V")
++print(drawn[0])
++print([str(w.message) for w in caught if "missing from font" in str(w.message)])
++"""
++
++
++def _draw_without_host_fonts(tmp_path: Path, *font: str) -> list[str]:
++    import os
++    import subprocess
++    import sys
++
++    env = {**os.environ, "MPLCONFIGDIR": str(tmp_path / "mpl")}
++    done = subprocess.run([sys.executable, "-c", HIDE_SYSTEM_FONTS, str(Path(__file__).parent), str(tmp_path / "m.png"),
++                           *font], env=env, capture_output=True, text=True, timeout=120, check=False)
++    assert done.returncode == 0, done.stderr
++    return done.stdout.splitlines()
++
++
++def test_the_bundled_font_draws_a_hangul_label_where_the_host_has_no_hangul_font(tmp_path):
++    assert _draw_without_host_fonts(tmp_path) == ["센터 스팟 · PT1H · SYN432V", "[]"]
++
++
++def test_a_missing_or_broken_bundled_font_drops_the_label_instead_of_drawing_boxes(tmp_path):
++    (tmp_path / "broken.ttf").write_bytes(b"not a font")
++    for font in ("broken.ttf", "missing.ttf"):
++        assert _draw_without_host_fonts(tmp_path, str(tmp_path / font)) == ["PT1H · SYN432V", "[]"]
+````
