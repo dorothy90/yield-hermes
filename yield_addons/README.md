@@ -67,8 +67,10 @@ python yield_addons/router.py ...        # 3. start (start_dashboard.sh runs the
 | `--node` | `YIELD_NODE` | the node PM installed in the store (asked through PM) | `HERMES_NODE` |
 | | | | `HERMES_DISABLE_LAZY_INSTALLS=1` |
 
-- `prepare_runtime.py` installs node with PM (`--home`, default `<repo>/.build/yield-prepare-home`, is the
-  operator's own HERMES_HOME). A second run downloads nothing.
+- `prepare_runtime.py` installs node, npm and uv with PM (`--home`, default `<repo>/.build/yield-prepare-home`,
+  is the operator's own HERMES_HOME). Employees cannot install (`HERMES_DISABLE_LAZY_INSTALLS=1`), so stdio MCP
+  servers launched with `npx`/`uvx` use these copies; a store prepared before npm was added needs one rerun. A
+  second run downloads nothing.
 - Prepare on the target OS/arch: PM installs that OS/arch's node. Debian/Ubuntu arm64 needs `libatomic1` for
   PM's node.
 - The router and `start_dashboard.sh` refuse to start when node is missing or `node --version` fails, or when

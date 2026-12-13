@@ -291,8 +291,9 @@ PY yield_addons/shared_runtime.py     # 2. 확인. 넘길 환경변수를 출력
 PY yield_addons/router.py ...         # 3. 시작
 ```
 
-- 준비는 운영자 전용 `HERMES_HOME`(`--home`, 기본 `<repo>/.build/yield-prepare-home`)으로 PM node를 저장소에
-  받습니다. 두 번째 실행은 아무것도 받지 않고 몇 초 안에 끝납니다. 마지막에 라우터 옵션과 `YIELD_*` 값을 출력합니다.
+- 준비는 운영자 전용 `HERMES_HOME`(`--home`, 기본 `<repo>/.build/yield-prepare-home`)으로 PM node, npm, uv를 저장소에
+  받습니다. 사번은 설치할 수 없으므로(`HERMES_DISABLE_LAZY_INSTALLS=1`) `npx`·`uvx`로 띄우는 MCP 서버는 여기서 받은
+  npm·uv를 씁니다. 이 수정 전에 준비한 저장소에는 npm이 없으니 한 번 다시 돌립니다. 두 번째 실행은 아무것도 받지 않고 몇 초 안에 끝납니다. 마지막에 라우터 옵션과 `YIELD_*` 값을 출력합니다.
 - 준비는 **실제로 돌릴 OS/아키텍처에서** 합니다. PM이 그 OS/아키텍처용 node를 받습니다. Debian/Ubuntu arm64는
   PM node용 `libatomic1`이 필요했습니다.
 - 라우터와 `start_dashboard.sh`는 node나 `<저장소>/facts.json`이 없거나 `node --version`이 실패하면 그 이유와 함께

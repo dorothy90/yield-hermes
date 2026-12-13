@@ -2,8 +2,10 @@
 
     python yield_addons/prepare_runtime.py [--tools-dir DIR] [--node FILE] [--home DIR]
 
-PM installs node into the shared store (HERMES_RUNTIME_DIR=--tools-dir), using an operator-only
+PM installs node, npm and uv into the shared store (HERMES_RUNTIME_DIR=--tools-dir), using an operator-only
 HERMES_HOME (--home, default <repo>/.build/yield-prepare-home), never an employee's or ~/.hermes.
+Employees cannot install (HERMES_DISABLE_LAZY_INSTALLS=1), and Hermes starts stdio MCP servers named
+npx/npm/node through PM's npm and uvx/uv through PM's uv, so both must already be in the store.
 Prints the router flags / env. A second run downloads nothing.
 """
 from __future__ import annotations
@@ -31,8 +33,9 @@ def main() -> None:
     sys.path.insert(0, str(REPO))
     from pm import ensure
 
-    print(f"node -> {tools_dir}", flush=True)
-    ensure("node", explicit=True)
+    for package in ("npm", "uv"):  # npm pulls in node
+        print(f"{package} -> {tools_dir}", flush=True)
+        ensure(package, explicit=True)
     runtime = shared_runtime.from_args(args)
     if runtime.node is None:
         raise SystemExit(f"PM reports no node in {tools_dir} after installing it")

@@ -38,7 +38,7 @@
 | S17 | 배포 단위가 템플릿 저장소 하나와 빌드 산출물입니다. 이미지에 `vendor/yield-hermes`를 넣고 venv와 공용 런타임은 배포 때 빌드합니다 | S9 이후 대기 | 대기 | 이번 판 |
 | 부록 B.2, C.1 | 경로 설정 기본값과 들여올 위치가 `vendor/yield-hermes`입니다 | F-MOVE 11번에서 반영합니다 | 필수, F-MOVE 안 | 이번 판 |
 | F-1, F-0, F-AUTO의 "작업 위치", F-S0, F-S3, F-S10, F-S16, F-S17 | 작업 위치가 템플릿 경로 하나와 그 안의 `vendor/yield-hermes`입니다 | F-MOVE 뒤 새 세션부터 새 원문을 붙입니다 | 필수, F-MOVE 뒤 | 이번 판 |
-| S3 할 일 3·4·5·6, S17 할 일 1·5, 2.5절, 부록 B | 설치 extra가 `--extra web --extra sms --extra mcp`입니다(메신저 SDK가 빠지고 MCP SDK가 들어감). pytest는 `requirements-yield-test.txt`로 옮겼습니다. 원본 웹 화면·TUI를 지워 dashboard는 `hermes serve`로 뜨고, 화면·TUI 빌드(S3 4번)와 `--tui-dir`가 없어졌습니다. 이미지에서 `tests/`를 뺍니다 | S3을 끝냈으면 새 `--out`으로 venv를 다시 만들고 `PY -c "import mcp"`를 확인합니다. 4번 결과물은 지워도 됩니다. 게이트웨이 설정의 `tui_dir`을 뺍니다 | 필수 | 이번 판 |
+| S3 할 일 3·4·5·6, S17 할 일 1·5, 2.5절, 부록 B | 설치 extra가 `--extra web --extra sms --extra mcp`입니다(메신저 SDK가 빠지고 MCP SDK가 들어감). pytest는 `requirements-yield-test.txt`로 옮겼습니다. 원본 웹 화면·TUI를 지워 dashboard는 `hermes serve`로 뜨고, 화면·TUI 빌드(S3 4번)와 `--tui-dir`가 없어졌습니다. 이미지에서 `tests/`를 뺍니다. 공용 런타임에 npm·uv도 설치합니다(npx·uvx MCP용) | S3을 끝냈으면 새 `--out`으로 venv를 다시 만들고 `PY -c "import mcp"`를 확인합니다. `prepare_runtime.py`를 한 번 다시 돌립니다. 4번 결과물은 지워도 됩니다. 게이트웨이 설정의 `tui_dir`을 뺍니다 | 필수 | 이번 판 |
 | F-AUTO 규칙 7 | S6 압축 판정 규칙이 붙었습니다 | F-AUTO를 쓸 때만 새 원문을 붙입니다 | 선택 | 9f828a03e6 |
 | S12 할 일 6, 7, 완료 조건, 확인 명령, 하지 말 것, F-S12, 부록 A.1, C.2, C.3, D-12 | Y-Agent 화면 브리지(`yagent_ui.py`의 `/harness/skills*`, `/harness/mcp/servers*`, `/harness/workflows/*`)를 게이트웨이로 옮기는 일과 `test_yagent_ui.py` 이식이 S12에 들어갔습니다. 화면 정적 서빙은 React pod가 맡습니다 | S9 이후 대기. S12를 시작할 때 새 F-S12를 붙입니다 | 대기 | 12월 9일 판 |
 
@@ -751,7 +751,7 @@ grep -n "승인" docs/porting/DECISIONS.md
 1. Python 버전을 확인합니다. 원본 Hermes는 Python 3.14를 기준으로 합니다(`PORTING.md:28-33`). 서버 점검은 3.11.14로도 했습니다. 회사가 허용하는 버전을 확인합니다(**미확정**, 7장 D-4). `pm.build_env`는 `--python`을 주지 않으면 PM이 고정한 Python을 씁니다. 정한 Python을 `--python <절대 경로>`로 넘깁니다(`pm/build_env.py:43`).
 2. 외부 인터넷이 막혀 있으면 아래를 모두 미리 들여와야 합니다(**미확정**, 7장 D-6). 하나라도 없으면 멈추고 묻습니다.
    - Python 패키지: 사내 PyPI 미러 또는 wheel 묶음. `pm.build_env`의 `--offline`, `--wheelhouse` 옵션은 우리가 시험하지 않았습니다(`PORTING.md:169`).
-   - PM이 받는 도구(uv, node): `prepare_runtime.py`가 PM으로 node를 설치합니다(`prepare_runtime.py:63` 근처 `ensure("node")`).
+   - PM이 받는 도구(uv, node): `prepare_runtime.py`가 PM으로 node, npm, uv를 설치합니다(`ensure(package)` 반복문).
    - npm 의존성은 없습니다. 원본 웹 화면과 TUI를 지워서 빌드할 프론트엔드가 없습니다. MCP 서버를 `npx`로 띄우면 그 패키지는 사내 npm 미러에서 받습니다(**미확정**).
 3. PM으로 환경을 만듭니다. 명령은 `PORTING.md:164-171`과 같습니다. 임시 파일은 `/tmp`가 아니라 Hermes 루트의 `build/`에 둡니다. 이 폴더는 템플릿 `.gitignore`의 `/vendor/yield-hermes/build/`로 무시됩니다(2.6절).
 
@@ -767,7 +767,7 @@ grep -n "승인" docs/porting/DECISIONS.md
    `mcp` extra가 없으면 MCP SDK가 설치되지 않아 MCP 도구가 꺼집니다(`tools/mcp_tool.py:87-94`). `requirements-yield-test.txt`는 테스트용 pytest입니다. 이 환경은 S3 완료 조건과 S16에서 테스트도 돌리므로 붙입니다. 운영 pod 이미지(S17)의 환경에는 붙이지 않습니다.
 4. 할 일 없음. 원본 웹 화면(`web/`)과 TUI(`ui-tui/`)를 지웠고, 사번별 dashboard는 화면 없는 `hermes serve`로 뜹니다(`router.py`의 `dashboard_command`). `npm ci`와 화면·TUI 빌드를 하지 않습니다. 이전 판대로 이미 만들었으면 그대로 두어도 쓰이지 않습니다.
 5. 실행 서버에는 node가 반드시 있어야 합니다. 공용 런타임 검사가 실행 가능한 node를 요구하고(`shared_runtime.py`의 `node_problem`), stdio MCP 서버(`npx` 등)를 node로 돌립니다. 회사가 실행 서버에 node를 금지하면 A안이 막힙니다. 그때는 멈추고 묻습니다(7장 D-7).
-6. 공용 런타임을 준비하고 확인합니다. 준비는 실제로 돌릴 OS와 아키텍처에서 합니다. PM이 그 OS와 아키텍처용 node를 공용 저장소에 설치합니다(`prepare_runtime.py`).
+6. 공용 런타임을 준비하고 확인합니다. 준비는 실제로 돌릴 OS와 아키텍처에서 합니다. PM이 그 OS와 아키텍처용 node, npm, uv를 공용 저장소에 설치합니다(`prepare_runtime.py`). 사번은 설치할 수 없어서 `npx`·`uvx`로 띄우는 MCP 서버가 이 npm·uv를 씁니다. 이미 준비한 저장소에 npm이 없으면 다시 돌립니다.
 
    ```sh
    PY yield_addons/prepare_runtime.py
