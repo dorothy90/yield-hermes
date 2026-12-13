@@ -13,6 +13,7 @@ from collections import Counter
 import os
 import re
 import shutil
+import unicodedata
 import uuid
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -236,6 +237,8 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
         # Maps of one lot called for different fails or tests are told apart by the call's map_label and test.
         filters = obs.scope.get("filters") or {}
         label, oper = filters.get("map_label"), filters.get("oper")
+        # Decomposed Hangul (NFD, e.g. from a macOS file name) has jamo no font here draws: compose before cutting.
+        label = label and unicodedata.normalize("NFC", label)
         if label and len(label) > MAX_TITLE_LABEL:
             label = label[:MAX_TITLE_LABEL - 1] + "…"
         test = FAIL_COLOR_TESTS.get(oper, oper)

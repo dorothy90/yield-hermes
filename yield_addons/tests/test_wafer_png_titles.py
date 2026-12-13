@@ -114,3 +114,18 @@ def test_a_missing_or_broken_bundled_font_drops_the_label_instead_of_drawing_box
     (tmp_path / "broken.ttf").write_bytes(b"not a font")
     for font in ("broken.ttf", "missing.ttf"):
         assert _draw_without_host_fonts(tmp_path, str(tmp_path / font)) == ["PT1H · SYN432V", "[]"]
+
+
+def test_a_decomposed_hangul_label_is_titled_and_drawn_composed(tmp_path):
+    import unicodedata
+    import warnings
+
+    decomposed = unicodedata.normalize("NFD", "센터 스팟")
+    assert decomposed != "센터 스팟"
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        titles = _titles(tmp_path, {"map_label": decomposed, "oper": "PT1H TEST"})
+    assert titles == ["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
+    assert [str(w.message) for w in caught if "missing from font" in str(w.message)] == []
+    long = unicodedata.normalize("NFD", "가" * 60)
+    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
