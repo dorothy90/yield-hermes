@@ -116,14 +116,14 @@ def workdir(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fake_runtime(tmp_path):
-    """A prepared shared runtime outside the repository: store with facts.json and node, prebuilt TUI."""
+    """A prepared shared runtime outside the repository: store with facts.json and node."""
     release = tmp_path.resolve() / "release"
-    store, tui = release / "tools", release / "tui"
+    store = release / "tools"
     windows = sys.platform == "win32"
     node = store / "node-x" / "bin" / ("node.cmd" if windows else "node")
-    for path in (node, store / "facts.json", tui / "dist" / "entry.js", tui / "package.json"):
+    for path in (node, store / "facts.json"):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}")
     node.write_text("@echo v0.0.0\r\n" if windows else "#!/bin/sh\necho v0.0.0\n")  # answers `node --version`
     node.chmod(0o755)
-    return {"tools_dir": store, "node": node, "tui_dir": tui}
+    return {"tools_dir": store, "node": node}

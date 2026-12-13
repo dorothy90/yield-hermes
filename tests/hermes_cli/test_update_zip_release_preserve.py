@@ -79,8 +79,9 @@ def test_guard_admits_a_real_installs_ignored_set_and_blocks_only_what_the_swap_
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     repo = Path(__file__).resolve().parents[2]
     (root / "ui-tui").mkdir()
-    for rel in (".gitignore", "ui-tui/.gitignore"):  # ui-tui/dist is ignored by the nested file
-        shutil.copy(repo / rel, root / rel)
+    shutil.copy(repo / ".gitignore", root / ".gitignore")
+    # An install made before ui-tui left this tree still carries its nested ignore (ui-tui/dist).
+    (root / "ui-tui" / ".gitignore").write_text("dist/\nnode_modules/\nsrc/*.js\ndocs/\n", encoding="utf-8")
     for tracked in ("apps/desktop/package.json", "hermes_cli/main.py", "scripts/whatsapp-bridge/index.js",
                     "ui-tui/package.json", "web/package.json", "tests-js/a.test.ts", "run_agent.py"):
         (root / tracked).parent.mkdir(parents=True, exist_ok=True)

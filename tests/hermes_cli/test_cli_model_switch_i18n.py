@@ -15,7 +15,7 @@ def overlay_locales(tmp_path, monkeypatch):
     fake = tmp_path / "locales"
     fake.mkdir()
     shutil.copy(i18n._locales_dir() / "en.yaml", fake / "en.yaml")
-    (fake / "zh.yaml").write_text(
+    (fake / "ko.yaml").write_text(
         "cli:\n  model:\n    effort_keep_current: 保持当前\n", encoding="utf-8")
     monkeypatch.setattr(i18n, "_locales_dir", lambda: fake)
     monkeypatch.delenv("HERMES_LANGUAGE", raising=False)
@@ -28,7 +28,7 @@ def test_picker_effort_rows_follow_language_at_call_time(overlay_locales, monkey
     monkeypatch.setenv("HERMES_LANGUAGE", "en")
     i18n.reset_language_cache()
     en_rows = ms._picker_reasoning_rows()
-    monkeypatch.setenv("HERMES_LANGUAGE", "zh")
+    monkeypatch.setenv("HERMES_LANGUAGE", "ko")
     i18n.reset_language_cache()
     zh_rows = ms._picker_reasoning_rows()
     # Values (identifiers) are stable; the keep-current label moved with the language.

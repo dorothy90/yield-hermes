@@ -6,6 +6,7 @@
 
 - 원본 코드: `yield-hermes` 저장소, 브랜치 `yield/original-plus-tools`, 2026-12-09 기준.
 - 화면과 앱의 출처와 우리가 고친 점: `yield_addons/yagent_frontend/PROVENANCE.md`.
+- 바뀐 점(12월 13일 판): 원본 웹 화면과 TUI를 지워 라우터의 `--tui-dir` 인자가 없어졌습니다. 라우터를 띄우는 명령에서 뺐습니다. 단계 번호와 프롬프트 이름은 그대로입니다.
 - 경로 규칙:
   - `<템플릿 루트>`는 사내 FastAPI 템플릿 저장소의 맨 위 폴더(`Y-agent/`)입니다.
   - `<HERMES 루트>`는 그 안에서 Hermes 엔진과 Yield 플러그인이 든 폴더입니다. 사내 구조에서는 `<템플릿 루트>/third_party/hermes`입니다. 백엔드 설명서가 `vendor/yield-hermes`라고 부르는 폴더와 같은 것입니다. W0에서 실제 폴더 이름을 확인하고 진행 기록에 적은 뒤 그 이름을 씁니다.
@@ -433,7 +434,7 @@ git status --short -- dist      # 출력 없음
    # 사내 LLM 키 환경 변수(S6에서 정한 이름)는 사람이 이 창에 넣습니다.
    & $PY yield_addons/router.py --port <포트> --backend-ports <포트+1>-<포트+8> `
      --sandbox none --ui yagent `
-     --tools-dir '<S3의 공용 런타임 tools 폴더>' --tui-dir '<S3의 공용 런타임 TUI 폴더>' --node '<S3의 node.exe 경로>'
+     --tools-dir '<S3의 공용 런타임 tools 폴더>' --node '<S3의 node.exe 경로>'
    ```
 
    시작 로그에 `NO SANDBOX, LOCAL TEST MODE` 경고가 보이고 오류 없이 대기하면 됩니다. 공용 런타임 인자가 틀리면 시작할 때 빠진 항목을 알려 주고 멈춥니다.

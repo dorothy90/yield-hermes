@@ -78,7 +78,7 @@ async def _client(tmp_path, ui="yagent", config=None):
     seen = []
     upstream = TestServer(_dashboard(seen, config or {"mcp_servers": {}}))
     await upstream.start_server()
-    runtime = Runtime(tools_dir=tmp_path / "tools", tui_dir=tmp_path / "tui", node=tmp_path / "tools" / "node")
+    runtime = Runtime(tools_dir=tmp_path / "tools", node=tmp_path / "tools" / "node")
     proxy = router.Router(users_root=tmp_path / "SYLDAIX", ports=[1], allowed_origins=frozenset(), sandbox="none",
                           runtime=runtime, ui=ui)
     started = []

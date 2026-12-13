@@ -1,0 +1,3 @@
+# Test-only packages for yield_addons/tests, added on top of requirements-yield.txt in a test or dev
+# environment. The pod's runtime environment does not install them. See PORTING.md.
+pytest==9.1.1

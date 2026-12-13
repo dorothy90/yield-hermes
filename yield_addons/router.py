@@ -1,7 +1,7 @@
 """Per-employee front door for the original Hermes dashboard.
 
 The company proxy sets the cookie ``lastuser`` to the employee number. This router turns that
-cookie into an identity, starts one original ``hermes dashboard`` per employee (its own HOME,
+cookie into an identity, starts one original ``hermes serve`` (the dashboard backend without its web UI) per employee (its own HOME,
 HERMES_HOME, workspace and Files root, bound to 127.0.0.1) inside an OS sandbox, and proxies HTTP
 and WebSocket traffic to it unchanged except for the dashboard's own session token.
 
@@ -12,16 +12,16 @@ explicit, unconfined local test (``--sandbox none``).
 
     python yield_addons/router.py --port 9141 --backend-ports 9142-9149 [--allowed-origin URL ...]
                                   [--sandbox auto|seatbelt|bwrap|none] [--ui yagent|console]
-                                  [--tools-dir DIR] [--node FILE] [--tui-dir DIR]
+                                  [--tools-dir DIR] [--node FILE]
 
-Every dashboard shares one node, PM tools store and prebuilt TUI (see shared_runtime.py): the router
-refuses to start until ``python yield_addons/prepare_runtime.py`` has filled them, and passes them to
-each child as HERMES_RUNTIME_DIR, HERMES_NODE, HERMES_TUI_DIR and HERMES_DISABLE_LAZY_INSTALLS=1.
+Every dashboard shares one node and PM tools store (see shared_runtime.py): the router refuses to start
+until ``python yield_addons/prepare_runtime.py`` has filled them, and passes them to each child as
+HERMES_RUNTIME_DIR, HERMES_NODE and HERMES_DISABLE_LAZY_INSTALLS=1.
 
 The screen at ``/`` is the Y-Agent screen (yagent_frontend, see yagent_ui.py) unless ``--ui console``
 (YIELD_UI=console) puts the older web_console back there; web_console is always at ``/legacy/``.
 
-Environment: YIELD_TOOLS_DIR, YIELD_NODE, YIELD_TUI_DIR (same as the flags), YIELD_USERS_ROOT (default <parent of repo>/SYLDAIX), YIELD_SANDBOX (same values as
+Environment: YIELD_TOOLS_DIR, YIELD_NODE (same as the flags), YIELD_USERS_ROOT (default <parent of repo>/SYLDAIX), YIELD_SANDBOX (same values as
 --sandbox), YIELD_ORACLE_ENV_FILE (only its ORACLE_* keys are passed on), OPENROUTER_API_KEY and the
 rest of the model environment.
 """
@@ -171,10 +171,9 @@ def outside(paths, roots: list[Path]) -> list[Path]:
 
 def dashboard_command(sandbox: str, *, python: str, port: int, workspace: Path, users_root: Path,
                       tunnel_ports: list[int], shared: Sequence[Path] = ()) -> list[str]:
-    """The original ``hermes dashboard`` command for one employee, wrapped in ``sandbox``; ``shared`` is the
-    read-only shared runtime (store, node, TUI), added where it lies outside the code and Python."""
-    dashboard = [python, "-m", "hermes_cli.main", "dashboard", "--host", "127.0.0.1", "--port", str(port),
-                 "--no-open", "--skip-build"]
+    """The original ``hermes serve`` command for one employee, wrapped in ``sandbox``; ``shared`` is the
+    read-only shared runtime (store, node), added where it lies outside the code and Python."""
+    dashboard = [python, "-m", "hermes_cli.main", "serve", "--host", "127.0.0.1", "--port", str(port)]
     readable = [REPO, Path(sys.prefix), Path(sys.base_prefix)]
     readable += outside(shared, readable)
     hidden = [p for p in [REPO / "yield_results"] if p.is_dir()]

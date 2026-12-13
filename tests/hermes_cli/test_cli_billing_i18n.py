@@ -25,11 +25,11 @@ def cli():
 
 @pytest.fixture
 def overlay_locales(tmp_path, monkeypatch):
-    """Real bundled en.yaml + a one-key ``zh`` catalog, served from a temp locales dir."""
+    """Real bundled en.yaml + a one-key ``ko`` catalog, served from a temp locales dir."""
     fake = tmp_path / "locales"
     fake.mkdir()
     shutil.copy(i18n._locales_dir() / "en.yaml", fake / "en.yaml")
-    (fake / "zh.yaml").write_text(
+    (fake / "ko.yaml").write_text(
         "cli:\n  billing:\n    choice_add_funds: 充值\n    charge_failed_card_declined: 卡被拒绝\n",
         encoding="utf-8")
     monkeypatch.setattr(i18n, "_locales_dir", lambda: fake)
@@ -47,7 +47,7 @@ def _use(monkeypatch, lang: str) -> None:
 def test_menu_choices_follow_language_switch_after_import(overlay_locales, monkeypatch):
     _use(monkeypatch, "en")
     en_label = bm._topup_menu_choices()[0][1]
-    _use(monkeypatch, "zh")
+    _use(monkeypatch, "ko")
     zh_label = bm._topup_menu_choices()[0][1]
     assert zh_label == "充值"
     assert en_label == i18n.t("cli.billing.choice_add_funds", lang="en")
@@ -60,7 +60,7 @@ def test_charge_failed_copy_resolves_per_reason_at_call_time(cli, overlay_locale
     class _State:
         portal_url = ""
 
-    _use(monkeypatch, "zh")
+    _use(monkeypatch, "ko")
     cli._billing_render_charge_failed(_State(), "card_declined")
     out = capsys.readouterr().out
     assert "卡被拒绝" in out

@@ -12,7 +12,6 @@ def test_bundled_table_matches_bundled_catalogs():
     for lang, (endonym, rtl) in BUNDLED_LANGUAGE_INFO.items():
         assert endonym.strip() and endonym != lang, lang  # a real native name, never the bare id
         assert isinstance(rtl, bool)
-    assert BUNDLED_LANGUAGE_INFO["ar"][1] is True
 
 
 def test_language_options_are_en_first_sorted_and_sourced(monkeypatch, tmp_path):
@@ -34,7 +33,7 @@ def test_describe_language_precedence():
     pack = {"endonym": "Polski", "rtl": False, "source": "plugin:hermes-lang-pl"}
     assert describe_language("pl", pack=pack, overlay=False) == {
         "id": "pl", "endonym": "Polski", "rtl": False, "source": "plugin:hermes-lang-pl"}
-    assert describe_language("ar", pack={**pack, "endonym": "Other", "rtl": False}, overlay=False)["endonym"] == "العربية"
-    assert describe_language("ar", pack={**pack, "rtl": False}, overlay=False)["rtl"] is True
+    assert describe_language("ko", pack={**pack, "endonym": "Other", "rtl": False}, overlay=False)["endonym"] == "한국어"
+    assert describe_language("ko", pack={**pack, "rtl": True}, overlay=False)["rtl"] is False
     assert describe_language("eo", pack=None, overlay=True) == {"id": "eo", "endonym": "eo", "rtl": False, "source": "overlay"}
-    assert describe_language("de", pack=None, overlay=True)["source"] == "bundled"
+    assert describe_language("ko", pack=None, overlay=True)["source"] == "bundled"

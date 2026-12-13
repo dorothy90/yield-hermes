@@ -80,7 +80,7 @@ def _drop(writer, *, reset):
 
 
 def _router_app(tmp_path, port):
-    runtime = Runtime(tools_dir=tmp_path / "tools", tui_dir=tmp_path / "tui", node=tmp_path / "tools" / "node")
+    runtime = Runtime(tools_dir=tmp_path / "tools", node=tmp_path / "tools" / "node")
     proxy = router.Router(users_root=tmp_path / "SYLDAIX", ports=[1], allowed_origins=frozenset(), sandbox="none",
                           runtime=runtime)
     backend = router.Backend(port, TOKEN, process=None)

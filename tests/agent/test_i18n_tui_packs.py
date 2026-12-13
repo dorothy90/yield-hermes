@@ -39,15 +39,15 @@ def home(tmp_path, monkeypatch):
 
 
 def test_tui_surface_serves_bundled_pack_under_overlay(home):
-    bundled = i18n_layers.parse_locale_file(LOCALES_DIR / "de.tui.yaml")
+    bundled = i18n_layers.parse_locale_file(LOCALES_DIR / "ko.tui.yaml")
     key = min(bundled)
-    served = i18n.surface_catalog("de", "tui")
+    served = i18n.surface_catalog("ko", "tui")
     assert served[key] == bundled[key]
     assert set(served) >= set(bundled)
 
-    (home / "locales" / "de.tui.yaml").write_text(yaml.safe_dump({key: "Overlay"}), encoding="utf-8")
+    (home / "locales" / "ko.tui.yaml").write_text(yaml.safe_dump({key: "Overlay"}), encoding="utf-8")
     i18n.reset_language_cache()
-    served = i18n.surface_catalog("de", "tui")
+    served = i18n.surface_catalog("ko", "tui")
     assert served[key] == "Overlay"
     assert len(served) == len(bundled)  # overlay is partial; the rest still comes from the bundled pack
 

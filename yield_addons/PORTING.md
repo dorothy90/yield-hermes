@@ -9,7 +9,7 @@
 - **추가분**: `yield_addons/` 폴더 하나뿐입니다. 이 폴더가 더하는 것은 다음과 같습니다.
   - `plugins/yield/`: 원본 플러그인 방식(`plugin.yaml`과 `register(ctx)`)으로 Oracle 수율 도구 5개를 `yield` 툴셋에
     올립니다. 도구는 `list_tables`, `query_db`, `query_lot_history`, `load_wafer_maps`, `render_yield_table`입니다.
-  - `router.py`: 사번 라우터입니다. 쿠키 `lastuser`(사번)를 보고 사번마다 원본 `hermes dashboard`를 하나씩 띄운 뒤
+  - `router.py`: 사번 라우터입니다. 쿠키 `lastuser`(사번)를 보고 사번마다 원본 `hermes serve`(화면 없는 dashboard 백엔드)를 하나씩 띄운 뒤
     HTTP와 WebSocket을 그대로 중계합니다.
   - **사번 폴더**: 사번마다 `<repo 상위>/SYLDAIX/<사번>` 폴더를 씁니다. 이 폴더가 HOME, 작업 폴더, Files 루트를
     겸합니다. 그 안의 `.hermes/`가 `HERMES_HOME`입니다.
@@ -34,29 +34,19 @@
   `python_version >= '3.14'` 조건으로 묶여 있습니다.
   - 지금까지의 서버 점검(사번 분리, Oracle 질문, Linux 컨테이너)은 모두 Python 3.11.14로 했습니다.
   - Python 3.14에서는 4장의 설치 방법으로 테스트(176 passed, 2 skipped, 2026-12-06 macOS), `check_discovery.py`,
-    `hermes_cli.main dashboard --help`까지만 확인했습니다(macOS). 3.14에서 라우터를 띄운 점검은 **미검증**입니다.
-- **Node.js와 npm**: 원본 웹 화면(`web/`)과 TUI(`ui-tui/`)를 빌드하는 데 필요합니다. 루트 `package.json`의
+    `hermes_cli.main serve --help`까지만 확인했습니다(macOS). 3.14에서 라우터를 띄운 점검은 **미검증**입니다.
+- **Node.js**: stdio MCP 서버(`npx` 등)를 돌리는 데 필요합니다. 원본 웹 화면(`web/`)과 TUI(`ui-tui/`)는
+  지웠으므로 빌드할 프론트엔드는 없습니다. node는 `prepare_runtime.py`가 PM으로 받습니다. 루트 `package.json`의
   `engines`가 허용하는 버전만 됩니다.
   - `node`: `^22.22.0 || ^24.11.0 || >=26.0.0`. Node 25는 허용되지 않습니다(`EBADENGINE`).
   - `npm`: `<11.10.0 || >=11.17.0`.
   - macOS에서 Node 24로 빌드해 성공했습니다.
 
-### 원본 화면 빌드 (원본 안내 그대로)
+### 원본 화면
 
-저장소 루트에서 다음을 실행합니다.
-
-```sh
-npm ci                     # CONTRIBUTING.md "JavaScript workspaces"
-npm run build -w web       # 결과: hermes_cli/web_dist/   (hermes_cli/main_dashboard.py:20 안내문)
-cd ui-tui && npm run build # 결과: ui-tui/dist/entry.js   (tui_gateway/AGENTS.md "Dev commands")
-```
-
-- 라우터는 dashboard를 `--skip-build`로 띄웁니다. 그래서 두 결과물이 미리 있어야 합니다.
-- Linux에서는 샌드박스 안에서 repo가 읽기 전용입니다. 따라서 빌드는 반드시 라우터를 띄우기 전에 끝내야 합니다.
-- 웹 화면의 채팅 탭은 `node ui-tui/dist/entry.js`를 PTY로 띄웁니다. 이 `node`는 시스템 node가 아니라
-  `prepare_runtime.py`가 공용 저장소에 받아 둔 PM node입니다(7장 "공용 런타임"). 라우터가 그 경로를 샌드박스의
-  읽기 목록에 넣습니다.
-- 빌드 뒤에는 반드시 `prepare_runtime.py`를 돌립니다. 원본 Hermes를 업데이트할 때마다 다시 돌립니다.
+원본 웹 화면과 TUI는 지웠습니다. 라우터는 사번마다 화면 없는 `hermes serve --host 127.0.0.1 --port N`을 띄우고,
+`/`에는 Y-Agent 화면을 냅니다(`router.py`의 `dashboard_command`). 화면 빌드 단계는 없습니다. 공용 node는
+`prepare_runtime.py`가 받습니다(7장 "공용 런타임"). 원본 Hermes를 업데이트할 때마다 다시 돌립니다.
 
 ### Windows (로컬 테스트)
 
@@ -164,9 +154,10 @@ git switch yield/original-plus-tools
 저장소 루트에서 다음을 실행합니다. `python3.14`는 Python 3.14 실행 파일입니다(Windows는 `py -3.14`).
 
 ```sh
-# 1) 원본 lock에서 Hermes 의존성 목록을 뽑습니다. web: dashboard, messaging: aiohttp(라우터와 점검 스크립트)
-python3.14 -m pm.build_env --source . --export-requirements /tmp/req_hermes.txt --extra web --extra messaging
-# 2) Yield 추가분을 붙입니다
+# 1) 원본 lock에서 Hermes 의존성 목록을 뽑습니다. web: 화면 서버(serve), sms: aiohttp(api_server, 라우터, 점검 스크립트),
+#    mcp: MCP SDK(없으면 MCP 도구가 꺼집니다, tools/mcp_tool.py)
+python3.14 -m pm.build_env --source . --export-requirements /tmp/req_hermes.txt --extra web --extra sms --extra mcp
+# 2) Yield 추가분을 붙입니다. 테스트를 돌릴 환경이면 yield_addons/requirements-yield-test.txt(pytest)도 붙입니다
 cat /tmp/req_hermes.txt yield_addons/requirements-yield.txt > /tmp/req_all.txt
 # 3) 환경을 만듭니다. --out 경로는 아직 없어야 합니다
 python3.14 -m pm.build_env --requirements /tmp/req_all.txt --lock uv.lock --out /srv/yield/venv
@@ -190,9 +181,10 @@ python3.14 -m pm.build_env --requirements /tmp/req_all.txt --lock uv.lock --out 
 | `numpy` | `plugins/yield/results.py:203`, `plugins/yield/tools/report_bin_maps.py:8` |
 | `matplotlib` | `plugins/yield/results.py:204-205` (웨이퍼 맵 PNG) |
 | `langchain-core` | `plugins/yield/tools/registry.py:6` |
-| `pytest` | `tests/` |
 
 - `pydantic`, `python-dotenv`(`oracle.py:25`), `aiohttp`는 원본 lock에 이미 있어서 목록에 넣지 않았습니다.
+- `pytest`는 테스트 전용이라 `requirements-yield-test.txt`에 따로 있습니다. 운영 환경에는 넣지 않고, `yield_addons/tests`를
+  돌릴 개발·점검 환경을 만들 때만 2단계에서 함께 붙입니다.
 - `pandas`는 코드가 쓰지 않습니다.
 - `plotly`는 `6.7.0`으로 고정했습니다. `7.2.0`에서는 HTML이 `<!doctype html>`로 시작해서 테스트 하나가
   실패했습니다(실측).
@@ -258,7 +250,7 @@ providers:
 | `YIELD_SANDBOX` | `router.py:401` | `--sandbox`의 기본값. `auto`, `seatbelt`, `bwrap`, `none` |
 | `YIELD_USERS_ROOT` | `router.py:183` | 사번 폴더 루트. 기본은 `<repo 상위>/SYLDAIX` |
 | `HARNESS_MAP_MATRIX_MAX_COORDINATES` | `plugins/yield/tools/map_matrix.py:163` | 선택. 누적 맵 매트릭스 좌표 상한. 기본 500000 |
-| `YIELD_TOOLS_DIR`, `YIELD_NODE`, `YIELD_TUI_DIR` | `shared_runtime.py` `add_arguments` | 공용 런타임 위치. `--tools-dir`, `--node`, `--tui-dir`의 기본값(7장) |
+| `YIELD_TOOLS_DIR`, `YIELD_NODE` | `shared_runtime.py` `add_arguments` | 공용 런타임 위치. `--tools-dir`, `--node`의 기본값(7장) |
 | `HERMES_HOME`, `PORT`, `PYTHON` | `start_dashboard.sh:10-12` | 한 사람용 `start_dashboard.sh`에서만 씁니다. 라우터는 쓰지 않습니다 |
 
 - 라우터는 시작할 때 `oracle_settings()`로 `ORACLE_*`를 한 번 읽어 각 dashboard 환경에 넣습니다
@@ -270,7 +262,7 @@ providers:
 
 `HOME`, `USERPROFILE`, `HERMES_HOME`, `TMPDIR`, `TEMP`, `TMP`, `HERMES_DASHBOARD_SESSION_TOKEN`,
 `HERMES_DASHBOARD_FILES_ROOT`, `PATH`(`router.py:259-262`), 그리고 공용 런타임의 `HERMES_RUNTIME_DIR`,
-`HERMES_NODE`, `HERMES_TUI_DIR`, `HERMES_DISABLE_LAZY_INSTALLS=1`(`shared_runtime.py` `Runtime.env`). 라우터 환경의 `HERMES_*`, `YIELD_*`, `XDG_*`는
+`HERMES_NODE`, `HERMES_DISABLE_LAZY_INSTALLS=1`(`shared_runtime.py` `Runtime.env`). 라우터 환경의 `HERMES_*`, `YIELD_*`, `XDG_*`는
 dashboard로 넘기지 않습니다(`router.py:254-256`).
 
 ## 7. 실행
@@ -285,14 +277,12 @@ dashboard로 넘기지 않습니다(`router.py:254-256`).
 | `--allowed-origin` | 없음 | 같은 origin 말고 허용할 브라우저 Origin. 여러 번 줄 수 있습니다 |
 | `--sandbox` | `YIELD_SANDBOX` 또는 `auto` | `auto`는 macOS에서 seatbelt, Linux에서 bwrap. 다른 OS는 거부 |
 | `--tools-dir` | `YIELD_TOOLS_DIR` 또는 `<repo>/.build/yield-tools` | 공용 PM 도구 저장소 |
-| `--node` | `YIELD_NODE` 또는 저장소에 PM이 설치한 node | 채팅 탭 TUI를 돌릴 node |
-| `--tui-dir` | `YIELD_TUI_DIR` 또는 `<repo>/ui-tui` | 미리 빌드된 TUI(`dist/entry.js`) |
+| `--node` | `YIELD_NODE` 또는 저장소에 PM이 설치한 node | stdio MCP 서버를 돌릴 node |
 | `--ui` | `YIELD_UI` 또는 `yagent` | `/`에 낼 화면. `yagent`는 Y-Agent 화면, `console`은 예전 web_console. web_console은 어느 쪽이든 `/legacy/`에 있습니다 |
 
 ### 공용 런타임: 준비 → 확인 → 시작
 
-원본 Hermes는 사번 `HERMES_HOME`마다 node, npm, python, uv(약 340MB)를 받고, 이어서 TUI를 다시 빌드하려다
-읽기 전용 repo에서 실패합니다. 그래서 새 사번의 첫 채팅 탭이 약 26초 걸렸습니다. 이제 모든 dashboard가 공용
+원본 Hermes는 사번 `HERMES_HOME`마다 node, npm, python, uv(약 340MB)를 받습니다. 이제 모든 dashboard가 공용
 저장소 하나를 읽기 전용으로 씁니다. 순서는 다음과 같습니다. 같은 Python과 같은 옵션(또는 같은 `YIELD_*`)을 씁니다.
 
 ```sh
@@ -302,24 +292,19 @@ PY yield_addons/router.py ...         # 3. 시작
 ```
 
 - 준비는 운영자 전용 `HERMES_HOME`(`--home`, 기본 `<repo>/.build/yield-prepare-home`)으로 PM node를 저장소에
-  받고, 원본 `scripts/build/freshness.mjs`로 TUI를 확인하고, 낡았으면 원본 `scripts/build/tui.mjs`로 다시
-  빌드합니다(`npm ci`로 만든 `node_modules`가 필요합니다. npm은 받지 않습니다). 웹 화면은 확인만 합니다.
-  두 번째 실행은 아무것도 받지 않고 몇 초 안에 끝납니다. 마지막에 라우터 옵션과 `YIELD_*` 값을 출력합니다.
-- 준비는 **실제로 돌릴 OS/아키텍처에서** 합니다. TUI 영수증에 플랫폼/아키텍처/node가 기록되므로 macOS에서
-  만든 `ui-tui/dist`는 Linux에서 낡은 것으로 보고 다시 빌드합니다. 이때 그 플랫폼의 `ui-tui` `node_modules`가
-  먼저 있어야 하고(PM npm을 PATH에 두고 `node scripts/build/node-deps.mjs --source <repo> --workspace ui-tui`),
-  준비하는 동안 체크아웃이 쓰기 가능해야 합니다. Debian/Ubuntu arm64는 PM node용 `libatomic1`이 필요했습니다.
-- 라우터와 `start_dashboard.sh`는 node, `<저장소>/facts.json`, `<tui>/dist/entry.js`, `<tui>/package.json`,
-  `hermes_cli/web_dist/index.html` 중 하나라도 없거나 `node --version`이 실패하면 그 이유와 함께 시작을 거부합니다.
-- **원본 Hermes를 업데이트할 때마다 준비를 다시 돌립니다.** `HERMES_TUI_DIR`가 있으면 Hermes는 미리 빌드된 TUI를
-  소스와 비교하지 않고 그대로 씁니다.
-- 공용(읽기 전용): node와 저장소, TUI와 웹 결과물, Python 환경. 사번별: `HERMES_HOME`과 그 안의 PM
+  받습니다. 두 번째 실행은 아무것도 받지 않고 몇 초 안에 끝납니다. 마지막에 라우터 옵션과 `YIELD_*` 값을 출력합니다.
+- 준비는 **실제로 돌릴 OS/아키텍처에서** 합니다. PM이 그 OS/아키텍처용 node를 받습니다. Debian/Ubuntu arm64는
+  PM node용 `libatomic1`이 필요했습니다.
+- 라우터와 `start_dashboard.sh`는 node나 `<저장소>/facts.json`이 없거나 `node --version`이 실패하면 그 이유와 함께
+  시작을 거부합니다.
+- **원본 Hermes를 업데이트할 때마다 준비를 다시 돌립니다.**
+- 공용(읽기 전용): node와 저장소, Python 환경. 사번별: `HERMES_HOME`과 그 안의 PM
   `pm-runtime`, `cache/partials`, `lsp/bin`, 세션, 로그.
 - 명시적 설치(메시징 어댑터 의존성, chromium 설정)는 여전히 공용 저장소에 쓰려다 샌드박스 안에서 EPERM으로
   실패합니다. 이 구성에서는 사번이 그 기능을 쓸 수 없습니다.
-- 운영: 준비할 때마다 버전별 새 폴더를 만들고(예: `--tools-dir /srv/yield/runtime/<날짜>/tools --tui-dir
-  /srv/yield/runtime/<날짜>/tui`) 그 뒤로는 고치지 않습니다. `YIELD_TOOLS_DIR`, `YIELD_TUI_DIR`(필요하면
-  `YIELD_NODE`)를 새 폴더로 바꾸고 라우터를 다시 시작합니다. repo 밖의 저장소와 TUI는 Seatbelt와 bwrap의 읽기
+- 운영: 준비할 때마다 버전별 새 폴더를 만들고(예: `--tools-dir /srv/yield/runtime/<날짜>/tools`) 그 뒤로는
+  고치지 않습니다. `YIELD_TOOLS_DIR`(필요하면 `YIELD_NODE`)를 새 폴더로 바꾸고 라우터를 다시 시작합니다. repo 밖의
+  저장소는 Seatbelt와 bwrap의 읽기
   목록에 자동으로 들어갑니다. Linux bwrap은 없는 경로를 조용히 건너뛰므로 그 폴더가 라우터 시작 전에 있어야
   합니다(시작 검사가 이를 확인합니다). Windows(`--sandbox none`)는 샌드박스 경로가 필요 없습니다.
 
@@ -431,6 +416,8 @@ curl -i http://127.0.0.1:9141/api/health                            # 401
 
 1. **단위 테스트** (서버 불필요, Oracle과 키 불필요)
 
+   `PY`가 `requirements-yield-test.txt`를 붙여 만든 개발·점검 환경이어야 합니다(4장 2단계).
+
    ```sh
    PY -m pytest yield_addons/tests -q -p no:cacheprovider
    ```
@@ -536,7 +523,6 @@ curl -i http://127.0.0.1:9141/api/health                            # 401
 | `ModuleNotFoundError: No module named 'yaml'` | PM 환경에 PyYAML이 빠졌습니다. `requirements-yield.txt`를 넣어 환경을 다시 만듭니다 |
 | 라우터가 `shared runtime incomplete, missing: ...`로 끝남 | 공용 런타임이 준비되지 않았거나 옵션이 다릅니다. 같은 옵션으로 `PY yield_addons/prepare_runtime.py`를 돌립니다(7장) |
 | `missing: node (...) does not run, exit 127: ...libatomic.so.1...` | Debian/Ubuntu arm64에 `libatomic1`이 없습니다. `apt-get install libatomic1` 뒤 다시 시작합니다 |
-| 준비가 `TUI freshness check failed` 또는 `TUI build failed`로 끝남 | 이 플랫폼의 `ui-tui` 의존성이 없거나 체크아웃이 읽기 전용입니다. 메시지에 나온 `node-deps.mjs` 명령으로 설치하고 쓰기 가능한 체크아웃에서 다시 준비합니다(7장) |
 | 라우터가 `unknown sandbox ...` 또는 `refusing to start`로 끝남 | `--sandbox` 값이 틀렸거나 그 OS에 샌드박스가 없습니다. Windows는 `--sandbox none` |
 
 ## 11. 미검증 항목과 알려진 한계
@@ -558,7 +544,7 @@ curl -i http://127.0.0.1:9141/api/health                            # 401
 - **프론트엔드**: 기존 harness 콘솔을 `web_console/`로 옮겨 `/`에 붙였습니다(M0~M3). 실제 사번 dashboard와
   브라우저를 붙인 통합은 **미검증**입니다.
 - **화면 구성**: `/`는 `web_console`이고 맵과 표는 `plugin_api` 링크와 웨이퍼 갤러리로 보입니다. `/chat`은 `/`로
-  넘깁니다. TUI 채팅 탭은 원본 대시보드 페이지(`/sessions` 등)에만 해당합니다.
+  넘깁니다. 원본 대시보드 페이지(`/sessions` 등)와 TUI 채팅 탭은 지웠습니다.
 - **공용 런타임으로 띄운 실제 dashboard**: 공용 node 실행, PM 조회, 저장소 쓰기 거부는 Seatbelt 안에서
   확인했습니다. 새 사번 첫 채팅 탭이 빨라졌는지는 라우터를 다시 띄워 확인해야 합니다(**미검증**).
 - **빠진 기능**: 칸반 웨이퍼 아이템(`wafer_item_id`), `read_result` 도구와 그 안의 `wafer_report`
@@ -683,11 +669,10 @@ MCP management and skills management were hidden or displayed “준비 중”. 
 galleries, downloads, matrix panels, MCP and skills (see the M2+M3 section). They make no old harness,
 gateway-m1 or outputs requests. No authority compatibility shim is installed.
 
-The original Hermes dashboard remains reachable at `/sessions` (and its other existing pages).
-Its SPA fallback supports these paths without changing original files. The Yield dashboard plugin
-overrides `/chat` and navigates the top window to `/`. Only `/api/pty` and its subpaths are blocked,
+The original Hermes dashboard web UI (`/sessions` and its other pages) is no longer shipped: each employee
+runs `hermes serve`, which answers only the dashboard API. Only `/api/pty` and its subpaths are blocked,
 for both HTTP and WebSocket; `/api/ws`, `/api/console` and other dashboard routes remain proxied.
-If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` as before.
+If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` to `serve`, which has no page there.
 
 ### M0/M1 review inventory
 

@@ -71,14 +71,14 @@ def _load(home) -> PluginManager:
 
 
 def test_user_overlay_overrides_bundled_and_is_partial(home):
-    (home / "locales" / "de.yaml").write_text(yaml.safe_dump({"approval": {"denied": "Überschrieben"}}),
+    (home / "locales" / "ko.yaml").write_text(yaml.safe_dump({"approval": {"denied": "Überschrieben"}}),
                                               encoding="utf-8")
     i18n.reset_language_cache()
-    assert i18n.t(_KEY, lang="de") == "Überschrieben"
-    # A key the overlay does not carry still comes from the bundled German catalog, not English.
-    bundled_de = i18n_layers.parse_locale_file(i18n._locales_dir() / "de.yaml")
+    assert i18n.t(_KEY, lang="ko") == "Überschrieben"
+    # A key the overlay does not carry still comes from the bundled Korean catalog, not English.
+    bundled_de = i18n_layers.parse_locale_file(i18n._locales_dir() / "ko.yaml")
     other = next(k for k in bundled_de if k != _KEY and bundled_de[k] != _en(k))
-    assert i18n.t(other, lang="de") == bundled_de[other]
+    assert i18n.t(other, lang="ko") == bundled_de[other]
 
 
 def test_overlay_only_language_is_supported_and_falls_back_to_english(home):
@@ -93,25 +93,25 @@ def test_overlay_only_language_is_supported_and_falls_back_to_english(home):
 
 
 def test_overlay_is_profile_scoped_across_two_homes(tmp_path, monkeypatch, clean_layers):
-    """Home A overlays de; home B does not. A → B → A must never serve A's overlay to B or B's miss to A."""
+    """Home A overlays ko; home B does not. A → B → A must never serve A's overlay to B or B's miss to A."""
     from hermes_constants import reset_hermes_home_override, set_hermes_home_override
 
     home_a, home_b = tmp_path / "a", tmp_path / "b"
     (home_a / "locales").mkdir(parents=True)
     home_b.mkdir()
-    (home_a / "locales" / "de.yaml").write_text(yaml.safe_dump({"approval": {"denied": "Nur A"}}), encoding="utf-8")
+    (home_a / "locales" / "ko.yaml").write_text(yaml.safe_dump({"approval": {"denied": "Nur A"}}), encoding="utf-8")
     monkeypatch.setenv("HERMES_HOME", str(home_a))
     i18n.reset_language_cache()
-    bundled_de = i18n_layers.parse_locale_file(i18n._locales_dir() / "de.yaml")[_KEY]
+    bundled_de = i18n_layers.parse_locale_file(i18n._locales_dir() / "ko.yaml")[_KEY]
 
-    assert i18n.t(_KEY, lang="de") == "Nur A"
+    assert i18n.t(_KEY, lang="ko") == "Nur A"
     token = set_hermes_home_override(home_b)
     try:
-        assert i18n.t(_KEY, lang="de") == bundled_de
+        assert i18n.t(_KEY, lang="ko") == bundled_de
         assert "eo" not in i18n.supported_languages()
     finally:
         reset_hermes_home_override(token)
-    assert i18n.t(_KEY, lang="de") == "Nur A"
+    assert i18n.t(_KEY, lang="ko") == "Nur A"
 
 
 # ── plugin packs through the real loader ──────────────────────────────────────────────────────

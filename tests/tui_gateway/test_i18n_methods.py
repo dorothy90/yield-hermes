@@ -43,7 +43,7 @@ def test_languages_and_catalog_serve_pack_layers_per_surface(tmp_path, monkeypat
     ids = [row["id"] for row in languages]
     assert ids == ["en", *sorted(ids[1:])]
     assert {"id": "pl", "endonym": "Polski", "rtl": False, "source": "plugin:hermes-lang-pl"} in languages
-    assert {"id": "ar", "endonym": "العربية", "rtl": True, "source": "bundled"} in languages
+    assert {"id": "ko", "endonym": "한국어", "rtl": False, "source": "bundled"} in languages
 
     core = _call(server, "i18n.catalog", {"lang": "pl"})["result"]
     assert core == {"lang": "pl", "surface": "core", "messages": {"approval.denied": "Odrzucono"}}

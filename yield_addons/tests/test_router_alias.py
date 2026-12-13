@@ -59,7 +59,7 @@ async def _through_router(tmp_path, requests):
     upstreams = {name: TestServer(_dashboard(name, seen)) for name in ("T9000001", "T9000002")}
     for server in upstreams.values():
         await server.start_server()
-    runtime = Runtime(tools_dir=tmp_path / "tools", tui_dir=tmp_path / "tui", node=tmp_path / "tools" / "node")
+    runtime = Runtime(tools_dir=tmp_path / "tools", node=tmp_path / "tools" / "node")
     proxy = router.Router(users_root=tmp_path / "SYLDAIX", ports=[1], allowed_origins=frozenset(), sandbox="none",
                           runtime=runtime)
     backends = {name: router.Backend(server.port, f"token-{name}", process=None) for name, server in upstreams.items()}

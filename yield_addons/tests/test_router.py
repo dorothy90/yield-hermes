@@ -235,7 +235,7 @@ def _shared_probe(sandbox, tmp_path, fake_runtime):
     store, node = fake_runtime["tools_dir"], fake_runtime["node"]
     command = router.dashboard_command(sandbox, python=sys.executable, port=_free_port(), workspace=workspace,
                                        users_root=workspace.parent, tunnel_ports=[],
-                                       shared=[store, node, fake_runtime["tui_dir"]])
+                                       shared=[store, node])
     prefix = command[:len(command) - command[::-1].index("--")] if sandbox == "bwrap" else command[:3]
     result = subprocess.run([*prefix, sys.executable, "-I", "-c", SHARED_PROBE, str(node), str(store)], cwd=workspace,
                             capture_output=True, text=True, timeout=60, check=False)
@@ -276,7 +276,7 @@ def test_users_root_is_syldaix_next_to_the_repo_unless_overridden(repo, environ,
 
 
 def _router(tmp_path, sandbox):
-    runtime = Runtime(tools_dir=tmp_path / "tools", tui_dir=tmp_path / "tui", node=tmp_path / "tools" / "node")
+    runtime = Runtime(tools_dir=tmp_path / "tools", node=tmp_path / "tools" / "node")
     return router.Router(users_root=tmp_path / "SYLDAIX", ports=[9142, 9143], allowed_origins=frozenset(),
                          sandbox=sandbox, runtime=runtime, oracle={"ORACLE_DSN": "db.corp:1521/svc"})
 
@@ -298,8 +298,8 @@ def test_unsandboxed_command_is_the_plain_original_dashboard():
     command = router.dashboard_command("none", python=r"C:\venv\Scripts\python.exe", port=9142,
                                        workspace=PureWindowsPath(r"C:\work\SYLDAIX\T9000001"),
                                        users_root=PureWindowsPath(r"C:\work\SYLDAIX"), tunnel_ports=[])
-    assert command == [r"C:\venv\Scripts\python.exe", "-m", "hermes_cli.main", "dashboard", "--host", "127.0.0.1",
-                       "--port", "9142", "--no-open", "--skip-build"]
+    assert command == [r"C:\venv\Scripts\python.exe", "-m", "hermes_cli.main", "serve", "--host", "127.0.0.1",
+                       "--port", "9142"]
 
 
 def test_every_unsandboxed_launch_is_logged_loudly(tmp_path, monkeypatch, caplog):
@@ -321,7 +321,7 @@ def test_every_unsandboxed_launch_is_logged_loudly(tmp_path, monkeypatch, caplog
     with caplog.at_level(logging.WARNING, logger="yield.router"):
         backend = asyncio.run(proxy.backend("T9000001"))
     command, kwargs = launched[0]
-    assert command[1:4] == ["-m", "hermes_cli.main", "dashboard"] and backend.port == 9142
+    assert command[1:4] == ["-m", "hermes_cli.main", "serve"] and backend.port == 9142
     assert kwargs["cwd"] == router.REPO and kwargs["env"]["HOME"] == str(tmp_path / "SYLDAIX" / "T9000001")
     assert any(router.NO_SANDBOX_WARNING in r.message and "T9000001" in r.message for r in caplog.records)
     assert (tmp_path / "SYLDAIX" / "T9000001" / ".hermes" / "plugins" / "yield" / "plugin.yaml").is_file()
@@ -331,7 +331,7 @@ def test_router_startup_without_sandbox_says_so(monkeypatch, caplog, fake_runtim
     started = []
     monkeypatch.setattr(sys, "argv", ["router.py", "--sandbox", "none", "--backend-ports", "9151",
                                       "--tools-dir", str(fake_runtime["tools_dir"]),
-                                      "--node", str(fake_runtime["node"]), "--tui-dir", str(fake_runtime["tui_dir"])])
+                                      "--node", str(fake_runtime["node"])])
     monkeypatch.setattr(router, "oracle_env", dict)
     monkeypatch.setattr(router.web, "run_app", lambda app, **kw: started.append(app["router"]))
     with caplog.at_level(logging.WARNING, logger="yield.router"):

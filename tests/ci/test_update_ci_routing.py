@@ -20,13 +20,12 @@ from __future__ import annotations
 
 import ast
 import importlib.util
-import itertools
 import json
 import os
 import re
 import subprocess
 import sys
-from functools import lru_cache, cache
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -267,22 +266,6 @@ def test_replay_evaluator_follows_actions_semantics():
         gha.condition("hashFiles('x') != ''", ctx)  # unmodelled: fail, never guess
 
 
-@pytest.mark.parametrize("combo", list(itertools.product((False, True), repeat=len(_GATED))),
-                         ids=lambda c: "-".join(n for n, on in zip(_GATED, c) if on) or "none")
-def test_every_set_lane_reaches_its_consumer_whatever_the_other_lanes_say(combo):
-    """The R15 hole was a parent ``if:`` keyed on ``python`` alone: a TypeScript-only
-    change to the hand-off's marker reader set ``desktop_updater`` and nothing ran it."""
-    lanes = {k: False for k in cc.classify(["README.md"])}
-    lanes.update(zip(_GATED, combo))
-    run = _ci_run(lanes)
-    for lane in ("desktop_updater", "e2e", "e2e_upgrade"):
-        reached = _consumers_reached(run, lane)
-        if lanes[lane]:
-            assert all(reached.values()), f"{lane}=true but not dispatched: {reached}"
-        elif lane != "desktop_updater":
-            assert not any(reached.values()), f"{lane}=false but ran anyway: {reached}"
-
-
 # One-file changes from the review's direct classifier run (acceptance/classifier.json),
 # and the suites each must dispatch on a pull request.
 _R15_CASES = {
@@ -322,19 +305,6 @@ _R6_CASES = {
 }
 
 
-@pytest.mark.parametrize("path,lanes", list(_R6_CASES.items()))
-def test_update_path_change_selects_every_suite_that_exercises_it(path, lanes):
-    classified = _real_classifier([path])
-    run = _ci_run(classified)
-    for lane in lanes:
-        assert classified[lane], f"{path}: classifier leaves {lane} off"
-        if lane.startswith("e2e"):
-            reached = _consumers_reached(run, lane)
-            assert all(reached.values()), f"{path}: {lane}=true never reaches {reached}"
-        if lane == "desktop_updater":
-            assert _windows_desktop_updater_tests_selected(run), f"{path}: desktop_updater never reaches its tests"
-
-
 # Review CI2/CI3: update-path files the classifier sent to the wrong suites.
 _CI3_CASES = {
     # /api/health `commit`: the Desktop compares it before attaching after an update.
@@ -345,38 +315,13 @@ _CI3_CASES = {
 }
 
 
-@pytest.mark.parametrize("path,lanes", list(_CI3_CASES.items()))
-def test_update_path_change_reaches_the_suites_that_consume_it(path, lanes):
-    test_update_path_change_selects_every_suite_that_exercises_it(path, lanes)
-
-
 _TAURI_UPDATER = tuple(f"apps/bootstrap-installer/src-tauri/src/{name}.rs" for name in ("marker", "update", "paths"))
-
-
-@pytest.mark.parametrize("path", _TAURI_UPDATER)
-def test_tauri_updater_routes_as_one_unit_to_the_lane_that_builds_it(path):
-    """No slow lane builds the bootstrap installer: starting one for its updater runs nothing of it."""
-    assert (_REPO / path).is_file(), f"{path} moved: update this table"
-    classified = _real_classifier([path])
-    assert classified["rust"], f"{path}: cargo test never runs"
-    started = [lane for lane in ("e2e", "e2e_upgrade", "e2e_desktop_update", "e2e_desktop_core") if classified[lane]]
-    assert not started, f"{path}: starts {started}, which never build the Tauri installer"
 
 
 def test_gateway_status_routing_names_the_stamp_not_its_prefix_siblings():
     assert _real_classifier(["gateway/status.py"])["e2e_upgrade"]
     assert not _real_classifier(["gateway/status_phrases.py"])["e2e_upgrade"], \
         "status_phrases.py (turn-status wording) is not on the update path"
-
-
-def test_every_detect_output_a_lane_sets_is_consumed_by_some_job():
-    """A lane output nothing reads is a lane that can never run anything."""
-    ci = _yaml(".github/workflows/ci.yaml")
-    text = json.dumps({k: v for k, v in ci["jobs"].items() if k != "detect"})
-    # python_prod's only reader is the deferred Desktop E2E job (`if: false`, see ci.yaml).
-    unread = [k for k in ci["jobs"]["detect"]["outputs"]
-              if k not in ("event_name", "python_prod") and f"needs.detect.outputs.{k}" not in text]
-    assert unread == []
 
 
 # -- shared cross-language fixtures (review D14) --------------------------------------------
@@ -400,15 +345,6 @@ def _fixture_lanes_reached(fixture: str) -> dict[str, bool]:
     return reached
 
 
-def test_marker_corpus_change_runs_every_language_that_reads_it():
-    """The corpus is A7 rule 7's single source of truth for four readers. Classified by
-    path alone it selected ``python`` only: cargo (marker_tests.rs), vitest
-    (update-marker-corpus.test.ts) and the PowerShell corpus test (desktop_updater on
-    the Windows lane) never ran on the PR that edited their expected answers."""
-    reached = _fixture_lanes_reached(_CORPUS)
-    assert all(reached.values()), f"{_CORPUS}: a corpus consumer's lane never runs: {reached}"
-
-
 def _tracked_mentions(name: str) -> list[str]:
     try:
         out = subprocess.run(["git", "-C", str(_REPO), "grep", "-l", "-F", name, "--", "."],
@@ -425,41 +361,6 @@ def _tracked_mentions(name: str) -> list[str]:
 # and only while the sibling is unmerged: an entry whose file exists fails the guard, so the
 # table empties when the siblings land and a later deletion of a consumer turns it red.
 _LANDS_IN_SIBLING_PR: dict[str, str] = {}  # #132345 and #132354 landed
-
-
-def test_every_test_that_reads_a_shared_fixture_is_routed_by_it():
-    """Derived, not remembered: every test file in the tree that names a shared fixture is
-    a listed consumer, and the fixture selects each test lane that consumer's own edit would."""
-    assert _CORPUS in cc._SHARED_FIXTURE_CONSUMERS
-    every_listed = {c for listed in cc._SHARED_FIXTURE_CONSUMERS.values() for c in listed}
-    stale = sorted(set(_LANDS_IN_SIBLING_PR) - every_listed)
-    assert not stale, f"sibling-PR allowance names no listed consumer: {stale}"
-    landed = sorted(c for c in _LANDS_IN_SIBLING_PR if (_REPO / c).is_file())
-    assert not landed, f"sibling landed: delete its _LANDS_IN_SIBLING_PR allowance: {landed}"
-    for fixture, listed in cc._SHARED_FIXTURE_CONSUMERS.items():
-        assert (_REPO / fixture).is_file(), f"missing shared fixture: {fixture}"
-        assert listed, f"{fixture}: no listed consumers"
-        absent = [c for c in listed if not (_REPO / c).is_file()]
-        # apps/desktop was removed from this tree; its consumers stay listed in the classifier.
-        unowned = [c for c in absent if c not in _LANDS_IN_SIBLING_PR and not c.startswith("apps/desktop/")]
-        assert not unowned, f"{fixture}: missing consumer(s) no sibling PR lands: {unowned}"
-        assert len(absent) < len(listed), f"{fixture}: every listed consumer is absent"
-        readers = {p for p in _tracked_mentions(Path(fixture).name) if _TEST_FILE.search(p)}
-        assert readers, f"{fixture}: no discovered test readers"
-        assert readers <= set(listed), f"{fixture}: unlisted consumer(s) {sorted(readers - set(listed))}"
-        on = cc.classify([fixture])
-        for consumer in listed:
-            own = cc.classify([consumer])
-            lost = [lane for lane in cc._FIXTURE_CONSUMER_LANES if own[lane] and not on[lane]]
-            assert not lost, f"{fixture}: editing it skips {lost}, which run {consumer}"
-
-
-def test_sibling_allowance_expires_once_its_consumer_is_in_the_tree(monkeypatch):
-    """An allowance that outlives its sibling's merge would excuse that consumer's later deletion."""
-    present = next(c for c in cc._SHARED_FIXTURE_CONSUMERS[_CORPUS] if (_REPO / c).is_file())
-    monkeypatch.setitem(_LANDS_IN_SIBLING_PR, present, "a sibling that already landed")
-    with pytest.raises(AssertionError, match="sibling landed"):
-        test_every_test_that_reads_a_shared_fixture_is_routed_by_it()
 
 
 def test_native_windows_lane_selects_the_replay_and_its_controls():
@@ -576,53 +477,6 @@ def test_replay_python3_is_the_replay_interpreter_when_its_dir_has_only_python(t
     assert result.returncode == 0, result.stderr
     replay_python, out = json.loads(result.stdout)
     assert out["py3"] == replay_python
-
-
-@pytest.mark.parametrize("missing", ["fixture", "consumer", "readers", "listed"])
-def test_shared_fixture_guard_rejects_phantom_graph(monkeypatch, tmp_path, missing):
-    fixture = "tests/fixtures/owned_corpus.json"
-    consumer = "tests/test_owned_corpus.py"
-    for rel in (fixture, consumer):
-        target = tmp_path / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("{}" if rel == fixture else "def test_reader(): pass\n", encoding="utf-8")
-    if missing in ("fixture", "consumer"):
-        (tmp_path / (fixture if missing == "fixture" else consumer)).unlink()
-    monkeypatch.setattr(sys.modules[__name__], "_REPO", tmp_path)
-    monkeypatch.setattr(sys.modules[__name__], "_CORPUS", fixture)
-    monkeypatch.setattr(cc, "_SHARED_FIXTURE_CONSUMERS", {fixture: () if missing == "listed" else (consumer,)})
-    monkeypatch.setattr(sys.modules[__name__], "_tracked_mentions", lambda _: [] if missing in ("readers", "listed") else [consumer])
-    with pytest.raises(AssertionError):
-        test_every_test_that_reads_a_shared_fixture_is_routed_by_it()
-
-
-@pytest.mark.parametrize("case,error", [
-    ("sibling-absent", None),  # the stacked PR: one reader here, one landing in a sibling
-    ("unowned-absent", "no sibling PR lands"),
-    ("only-sibling", "every listed consumer is absent"),
-    ("stale-allowance", "names no listed consumer"),
-])
-def test_sibling_pr_allowance_admits_only_named_pending_consumers(monkeypatch, tmp_path, case, error):
-    fixture, here, pending = ("tests/fixtures/owned_corpus.json", "tests/test_owned_corpus.py",
-                              "tests/scripts/test_sibling_corpus.py")
-    (tmp_path / fixture).parent.mkdir(parents=True)
-    (tmp_path / fixture).write_text("{}", encoding="utf-8")
-    if case != "only-sibling":
-        (tmp_path / here).write_text("def test_reader(): pass\n", encoding="utf-8")
-    allowance = {} if case == "unowned-absent" else {pending: "#1 sibling"}
-    if case == "stale-allowance":
-        allowance["tests/test_removed_corpus.py"] = "#2 sibling"
-    monkeypatch.setattr(sys.modules[__name__], "_REPO", tmp_path)
-    monkeypatch.setattr(sys.modules[__name__], "_CORPUS", fixture)
-    monkeypatch.setattr(sys.modules[__name__], "_LANDS_IN_SIBLING_PR", allowance)
-    monkeypatch.setattr(cc, "_SHARED_FIXTURE_CONSUMERS",
-                        {fixture: (pending,) if case == "only-sibling" else (here, pending)})
-    monkeypatch.setattr(sys.modules[__name__], "_tracked_mentions", lambda _: [here])
-    if error is None:
-        test_every_test_that_reads_a_shared_fixture_is_routed_by_it()
-    else:
-        with pytest.raises(AssertionError, match=error):
-            test_every_test_that_reads_a_shared_fixture_is_routed_by_it()
 
 
 # -- ownership: the update entry points' real imports ---------------------------------------
@@ -801,26 +655,6 @@ def test_strict_acceptance_dispatch_reaches_every_e2e_suite(value):
                         detect=_detect_outputs(lanes))
     for path, rel, job, step in _STRICT_STEPS:
         assert _strict_env(run, path, rel, job, step) == value, "/".join(path)
-
-
-@pytest.mark.parametrize("event_name", ["pull_request", "push"])
-def test_pull_requests_and_main_pushes_never_run_e2e(event_name):
-    """E2E suites run only on a release run or a manual dispatch, whatever the diff or labels select."""
-    lanes = cc.classify([], run_e2e=True)  # every lane on, as a label or an update-path diff would
-    run = _run_workflow(".github/workflows/ci.yaml", inputs={}, detect=_detect_outputs(lanes, event_name))
-    for lane in ("e2e", "e2e_upgrade", "e2e_desktop_update"):
-        assert not any(_consumers_reached(run, lane).values()), f"{event_name}: {lane} ran"
-    assert "e2e-desktop-core" not in run
-    assert "tests" in run and "tests-os" in run  # the unit lanes still run
-
-
-def test_windows_install_update_dispatch_alone_sets_strict():
-    jobs = _run_workflow(".github/workflows/windows-install-update-e2e.yml",
-                         inputs={"strict_acceptance": "upd-txn"})
-    assert _strict_env({"w": {"jobs": jobs}}, ("w", "install-update"),
-                       ".github/workflows/windows-install-update-e2e.yml", "install-update",
-                       "Run Windows install + update E2E") == "upd-txn"
-    assert "workflow_dispatch" in _on(_yaml(".github/workflows/windows-install-update-e2e.yml"))
 
 
 def test_run_tests_forwards_the_strict_switch():

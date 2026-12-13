@@ -47,14 +47,13 @@ HERMES_HOME=/path/to/home PORT=9119 PYTHON=/path/to/python yield_addons/start_da
 
 The script refuses to start without the prepared shared runtime (next section), exports it, creates
 `config.yaml` from the template if it is missing, links the plugin, and runs
-`python -m hermes_cli.main dashboard --host 127.0.0.1 --port $PORT --no-open --skip-build` from the
-repository root. Build `web/` beforehand, because `--skip-build` does not build it.
+`python -m hermes_cli.main serve --host 127.0.0.1 --port $PORT` (the dashboard backend without the original
+web UI, which this tree no longer carries) from the repository root.
 
 ## Shared runtime: prepare, verify, start
 
-Original Hermes downloads node, npm, python and uv (~340MB) into every `HERMES_HOME` and then tries to
-rebuild the TUI, which the read-only sandbox refuses: a new employee's first chat tab took ~26s. Instead,
-every dashboard shares one PM tools store, its node and the prebuilt TUI, read-only:
+Original Hermes downloads node, npm, python and uv (~340MB) into every `HERMES_HOME`. Instead, every
+dashboard shares one PM tools store and its node (for stdio MCP servers), read-only:
 
 ```sh
 python yield_addons/prepare_runtime.py   # 1. once, outside the sandbox, with the router's Python
@@ -66,30 +65,24 @@ python yield_addons/router.py ...        # 3. start (start_dashboard.sh runs the
 | --- | --- | --- | --- |
 | `--tools-dir` | `YIELD_TOOLS_DIR` | `<repo>/.build/yield-tools` | `HERMES_RUNTIME_DIR` |
 | `--node` | `YIELD_NODE` | the node PM installed in the store (asked through PM) | `HERMES_NODE` |
-| `--tui-dir` | `YIELD_TUI_DIR` | `<repo>/ui-tui` | `HERMES_TUI_DIR` |
 | | | | `HERMES_DISABLE_LAZY_INSTALLS=1` |
 
 - `prepare_runtime.py` installs node with PM (`--home`, default `<repo>/.build/yield-prepare-home`, is the
-  operator's own HERMES_HOME), checks the TUI with the original `scripts/build/freshness.mjs` and rebuilds a
-  stale one with `scripts/build/tui.mjs` (needs the repo's `node_modules`; npm itself is not installed). It
-  only checks `hermes_cli/web_dist/index.html`. A second run downloads nothing.
-- Prepare on the target OS/arch: the TUI receipt records platform, arch and node, so a dist built on macOS is
-  stale on Linux and is rebuilt there. That needs this platform's ui-tui deps first (PM's npm on PATH, then
-  `node scripts/build/node-deps.mjs --source <repo> --workspace ui-tui`) and a writable checkout while
-  preparing. Debian/Ubuntu arm64 needs `libatomic1` for PM's node.
+  operator's own HERMES_HOME). A second run downloads nothing.
+- Prepare on the target OS/arch: PM installs that OS/arch's node. Debian/Ubuntu arm64 needs `libatomic1` for
+  PM's node.
 - The router and `start_dashboard.sh` refuse to start when node is missing or `node --version` fails, or when
-  `<store>/facts.json`, `<tui>/dist/entry.js`, `<tui>/package.json` or the web bundle is missing. The router
+  `<store>/facts.json` is missing. The router
   passes no `YIELD_*` to a dashboard; `start_dashboard.sh` drops the runtime ones but keeps
   `YIELD_ORACLE_ENV_FILE`, which the plugin reads inside that dashboard.
-- **Rerun prepare after every Hermes update**: with `HERMES_TUI_DIR` set, Hermes runs the prebuilt TUI without
-  checking it against the source.
-- Shared (read-only): node and the store, the TUI and web bundles, the Python environment. Per employee:
+- **Rerun prepare after every Hermes update.**
+- Shared (read-only): node and the store, the Python environment. Per employee:
   `HERMES_HOME` with PM's `pm-runtime`, `cache/partials`, `lsp/bin`, sessions and logs.
 - Explicit installs (messaging adapter dependencies, the chromium setup) still try to write the shared store
   and fail inside the sandbox (EPERM): those features are unavailable to employees in this setup.
-- Production: prepare into a new versioned directory each time (`--tools-dir /srv/yield/runtime/<date>/tools
-  --tui-dir /srv/yield/runtime/<date>/tui`), never modify it afterwards, then point `YIELD_TOOLS_DIR`,
-  `YIELD_TUI_DIR` (and `YIELD_NODE`) at it and restart the router. A store or TUI outside the repository is
+- Production: prepare into a new versioned directory each time (`--tools-dir /srv/yield/runtime/<date>/tools`),
+  never modify it afterwards, then point `YIELD_TOOLS_DIR` (and `YIELD_NODE`) at it and restart the router. A
+  store outside the repository is
   added to the sandbox's read-only list (Seatbelt and bwrap); on Linux it must exist before the router starts.
   Windows (`--sandbox none`) needs no sandbox paths.
 
@@ -139,7 +132,7 @@ mode, where every dashboard runs unconfined and can read every other employee's 
 
 Hermes is a single-owner agent: the chat socket grants its owner `shell.exec`, `cli.exec` and config
 writes (`tui_gateway/methods_tools.py`, `tui_gateway/ws_legacy_fallback.py`). So each employee gets their own
-unmodified `hermes dashboard` process, and the OS keeps the processes apart.
+`hermes serve` process (the original dashboard backend), and the OS keeps the processes apart.
 
 - **Identity**: the cookie `lastuser` (the employee number, set by the company proxy). It must match
   `[A-Za-z0-9_-]{1,32}`; anything else, or no cookie, is HTTP 401 and a refused WebSocket upgrade (401 before
@@ -292,11 +285,10 @@ MCP management and skills management were hidden or displayed “준비 중”. 
 galleries, downloads, matrix panels, MCP and skills. They make no old harness,
 gateway-m1 or outputs requests. No authority compatibility shim is installed.
 
-The original Hermes dashboard remains reachable at `/sessions` (and its other existing pages).
-Its SPA fallback supports these paths without changing original files. The Yield dashboard plugin
-overrides `/chat` and navigates the top window to `/`. Only `/api/pty` and its subpaths are blocked,
+The original Hermes dashboard web UI (`/sessions` and its other pages) is no longer shipped: each employee
+runs `hermes serve`, which answers only the dashboard API. Only `/api/pty` and its subpaths are blocked,
 for both HTTP and WebSocket; `/api/ws`, `/api/console` and other dashboard routes remain proxied.
-If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` as before.
+If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` to `serve`, which has no page there.
 
 ## YFD-34 M2+M3: Yield dashboard API (backend)
 

@@ -38,6 +38,7 @@
 | S17 | 배포 단위가 템플릿 저장소 하나와 빌드 산출물입니다. 이미지에 `vendor/yield-hermes`를 넣고 venv와 공용 런타임은 배포 때 빌드합니다 | S9 이후 대기 | 대기 | 이번 판 |
 | 부록 B.2, C.1 | 경로 설정 기본값과 들여올 위치가 `vendor/yield-hermes`입니다 | F-MOVE 11번에서 반영합니다 | 필수, F-MOVE 안 | 이번 판 |
 | F-1, F-0, F-AUTO의 "작업 위치", F-S0, F-S3, F-S10, F-S16, F-S17 | 작업 위치가 템플릿 경로 하나와 그 안의 `vendor/yield-hermes`입니다 | F-MOVE 뒤 새 세션부터 새 원문을 붙입니다 | 필수, F-MOVE 뒤 | 이번 판 |
+| S3 할 일 3·4·5·6, S17 할 일 1·5, 2.5절, 부록 B | 설치 extra가 `--extra web --extra sms --extra mcp`입니다(메신저 SDK가 빠지고 MCP SDK가 들어감). pytest는 `requirements-yield-test.txt`로 옮겼습니다. 원본 웹 화면·TUI를 지워 dashboard는 `hermes serve`로 뜨고, 화면·TUI 빌드(S3 4번)와 `--tui-dir`가 없어졌습니다. 이미지에서 `tests/`를 뺍니다 | S3을 끝냈으면 새 `--out`으로 venv를 다시 만들고 `PY -c "import mcp"`를 확인합니다. 4번 결과물은 지워도 됩니다. 게이트웨이 설정의 `tui_dir`을 뺍니다 | 필수 | 이번 판 |
 | F-AUTO 규칙 7 | S6 압축 판정 규칙이 붙었습니다 | F-AUTO를 쓸 때만 새 원문을 붙입니다 | 선택 | 9f828a03e6 |
 | S12 할 일 6, 7, 완료 조건, 확인 명령, 하지 말 것, F-S12, 부록 A.1, C.2, C.3, D-12 | Y-Agent 화면 브리지(`yagent_ui.py`의 `/harness/skills*`, `/harness/mcp/servers*`, `/harness/workflows/*`)를 게이트웨이로 옮기는 일과 `test_yagent_ui.py` 이식이 S12에 들어갔습니다. 화면 정적 서빙은 React pod가 맡습니다 | S9 이후 대기. S12를 시작할 때 새 F-S12를 붙입니다 | 대기 | 12월 9일 판 |
 
@@ -184,7 +185,7 @@ flowchart LR
 | --- | --- | --- |
 | 사번 라우터 | `yield_addons/router.py` | 쿠키 검사(`:95`), Origin 검사(`:101`), 사번 폴더 준비(`:257`), 환경 구성(`:292`), dashboard 기동(`:312`), 기동 대기(`:336`), HTTP/WS 중계(`:451`, `:487`), `/harness/*` 별칭(`:86`, `:390`), `/api/pty` 차단(`:422`) |
 | 샌드박스 | `yield_addons/router.py:111-203` | macOS Seatbelt 정책(`sandbox_policy`), Linux pasta+bwrap 명령(`bwrap_command`), 샌드박스 선택(`choose_sandbox`) |
-| 공용 런타임 | `yield_addons/shared_runtime.py`, `yield_addons/prepare_runtime.py` | 모든 dashboard가 함께 읽는 node, PM 도구 저장소, 미리 빌드한 TUI 준비와 확인 |
+| 공용 런타임 | `yield_addons/shared_runtime.py`, `yield_addons/prepare_runtime.py` | 모든 dashboard가 함께 읽는 node(MCP stdio 서버용)와 PM 도구 저장소 준비와 확인 |
 | Yield 플러그인 등록 | `yield_addons/plugins/yield/__init__.py:218` `register` | 모델 도구 5개를 `yield` 툴셋에 등록, `pre_llm_call` 훅, 시스템 프롬프트 구역 3개 |
 | 모델 도구 5개 | `yield_addons/plugins/yield/tools/registry.py:93` | `query_db`, `list_tables`, `load_wafer_maps`, `render_yield_table`, `query_lot_history` |
 | 도구 내부 모듈 | `yield_addons/plugins/yield/tools/*.py` (22개 파일), `plugins/yield/domain/` | 맵 집계, 매트릭스, 보고서, 정책 등. 5개 도구가 안에서 부릅니다 |
@@ -304,19 +305,18 @@ A안의 기본 구조입니다(2026-12-08 결정). Hermes 저장소를 템플릿
 │   └── yield-hermes/           Hermes와 yield_addons. yield_addons/ 밖은 고치지 않음
 │       ├── yield_addons/
 │       ├── agent/  hermes_cli/  tools/  tui_gateway/  pm/  scripts/  uv.lock ...
-│       └── (git에 넣지 않는 빌드 산출물) node_modules/  hermes_cli/web_dist/
-│           ui-tui/dist/  ui-tui/node_modules/  .build/  build/
+│       └── (git에 넣지 않는 빌드 산출물) .build/  build/
 ├── pyproject.toml 등           템플릿 의존성만. vendor/ 제외 설정 (2.7절)
 ├── .gitignore                  vendor 쪽 빌드 산출물 줄 (2.6절)
 └── Dockerfile 등               템플릿 배포 파일 (S17)
 
 저장소 밖 (게이트웨이 설정값, 부록 B.2)
 <HERMES_VENV>/                  S3의 PM 환경. hermes_python은 그 안의 Python
-<RUNTIME_DIR>/                  공용 런타임(tools_dir, tui_dir, node). 운영은 버전별 폴더
+<RUNTIME_DIR>/                  공용 런타임(tools_dir, node). 운영은 버전별 폴더
 <USERS_ROOT>/                   사번 폴더, 세션 state.db, 결과 파일. 재배포해도 남음
 ```
 
-- `vendor/yield-hermes` 안의 빌드 산출물 대부분은 Hermes 자체 `.gitignore`가 무시합니다(`node_modules`, `hermes_cli/web_dist/`, `.build/`, `ui-tui/dist/`). S3와 S5가 쓰는 `build/`는 무시하지 않으므로 템플릿 `.gitignore`에 더합니다(2.6절).
+- `vendor/yield-hermes` 안의 빌드 산출물 대부분은 Hermes 자체 `.gitignore`가 무시합니다(`node_modules`, `.build/`). S3와 S5가 쓰는 `build/`는 무시하지 않으므로 템플릿 `.gitignore`에 더합니다(2.6절).
 - venv, 공용 런타임, 사번 폴더는 저장소 밖에 둡니다. 저장소 안에 두려면 템플릿 `.gitignore`에 넣습니다. venv에는 만든 경로가 박혀 있어서 옮기면 깨집니다.
 - `users_root`는 반드시 설정합니다. 설정하지 않으면 `default_users_root`(`yield_addons/router.py:205-208`)가 Hermes 루트의 상위 폴더 아래 `SYLDAIX`를 고릅니다. vendor 구조에서 그 자리는 `<템플릿 루트>/vendor/SYLDAIX`입니다. 사번 데이터가 저장소 안에 생깁니다.
 - 실행 방식은 그대로입니다. dashboard는 `hermes_python`으로 뜨는 별도 프로세스이고, 그 작업 폴더가 Hermes 루트입니다(`router.py:308`, `cwd=REPO`).
@@ -423,7 +423,7 @@ A안의 기본 구조입니다(2026-12-08 결정). Hermes 저장소를 템플릿
    ```
 
 5. 회귀 테스트를 합니다.
-   - S3를 다시 합니다. venv는 새 `--out` 폴더에 만듭니다(`uv.lock`이 바뀌었을 수 있음). 화면, TUI, 공용 런타임도 다시 만듭니다. 공용 런타임은 새 버전 폴더에 만듭니다.
+   - S3를 다시 합니다. venv는 새 `--out` 폴더에 만듭니다(`uv.lock`이 바뀌었을 수 있음). 공용 런타임도 다시 만듭니다. 공용 런타임은 새 버전 폴더에 만듭니다.
    - `HT yield_addons/tests -q`의 결과를 이전 기준선과 비교합니다.
    - S6 확인 명령과 압축 시험(부록 G), S7 확인 명령을 실행합니다.
    - S16의 `scripts/test_all.sh`와 5장 수용 테스트를 실행합니다(S16 이후일 때).
@@ -475,7 +475,7 @@ TPY -m pytest --collect-only -q | grep -c '^vendor/'      # 0
 2. 2.6절 방법으로 `vendor/yield-hermes`에 들여오고 트리 해시를 비교합니다.
 3. 옛 폴더에서 고친 `yield_addons` 파일(S5의 `oracle.py`, S6의 `config.yaml.template` 등)을 패치로 옮겨 `vendor-local: ` 커밋으로 남기고 `VENDOR.md`에 적습니다.
 4. venv를 확인합니다. venv에는 만든 경로가 박혀 있습니다. 옛 폴더 안에 있거나 옛 폴더를 가리키면 저장소 밖에 다시 만듭니다.
-5. 화면, TUI, 공용 런타임을 새 위치에서 다시 만들고 S3 완료 조건을 다시 실행합니다.
+5. 공용 런타임을 새 위치에서 다시 만들고 S3 완료 조건을 다시 실행합니다.
 6. 옛 폴더를 가리키는 `plugins/yield` 링크를 정리합니다. S6 임시 `HERMES_HOME`과 사번 폴더의 링크는 옛 폴더 절대 경로를 가리킵니다. 게이트웨이는 링크가 이미 있으면 다시 만들지 않습니다(`router.py:283-289`).
 7. S6 확인(부록 G의 새 압축 판정 포함)과 S7 확인을 새 위치에서 다시 실행합니다.
 8. 템플릿 도구에서 `vendor/`를 뺍니다(2.7절).
@@ -740,7 +740,7 @@ grep -n "승인" docs/porting/DECISIONS.md
 
 ### S3. Hermes 엔진 설치 〔B안이면 바뀜〕
 
-**목표.** 회사 Linux에서 Hermes와 Yield 의존성이 설치된 Python 환경을 만들고, 원본 화면 결과물과 공용 런타임을 준비합니다.
+**목표.** 회사 Linux에서 Hermes와 Yield 의존성이 설치된 Python 환경을 만들고, 공용 런타임을 준비합니다.
 
 **입력.** `yield_addons/PORTING.md` 2장과 4장, `yield_addons/requirements-yield.txt`, `yield_addons/prepare_runtime.py`, `yield_addons/shared_runtime.py`, 원본 `CONTRIBUTING.md`, `pm/AGENTS.md`.
 
@@ -752,36 +752,28 @@ grep -n "승인" docs/porting/DECISIONS.md
 2. 외부 인터넷이 막혀 있으면 아래를 모두 미리 들여와야 합니다(**미확정**, 7장 D-6). 하나라도 없으면 멈추고 묻습니다.
    - Python 패키지: 사내 PyPI 미러 또는 wheel 묶음. `pm.build_env`의 `--offline`, `--wheelhouse` 옵션은 우리가 시험하지 않았습니다(`PORTING.md:169`).
    - PM이 받는 도구(uv, node): `prepare_runtime.py`가 PM으로 node를 설치합니다(`prepare_runtime.py:63` 근처 `ensure("node")`).
-   - npm 의존성: `npm ci`에 필요한 패키지. 서버에서 받을 수 없으면 같은 OS와 아키텍처의 빌드 기계에서 만든 `node_modules`와 결과물을 들여옵니다.
+   - npm 의존성은 없습니다. 원본 웹 화면과 TUI를 지워서 빌드할 프론트엔드가 없습니다. MCP 서버를 `npx`로 띄우면 그 패키지는 사내 npm 미러에서 받습니다(**미확정**).
 3. PM으로 환경을 만듭니다. 명령은 `PORTING.md:164-171`과 같습니다. 임시 파일은 `/tmp`가 아니라 Hermes 루트의 `build/`에 둡니다. 이 폴더는 템플릿 `.gitignore`의 `/vendor/yield-hermes/build/`로 무시됩니다(2.6절).
 
    ```sh
    mkdir -p build
-   python3 -m pm.build_env --python <정한 Python 절대 경로> --source . --export-requirements build/req_hermes.txt --extra web --extra messaging
-   cat build/req_hermes.txt yield_addons/requirements-yield.txt > build/req_all.txt
+   python3 -m pm.build_env --python <정한 Python 절대 경로> --source . --export-requirements build/req_hermes.txt --extra web --extra sms --extra mcp
+   cat build/req_hermes.txt yield_addons/requirements-yield.txt yield_addons/requirements-yield-test.txt > build/req_all.txt
    python3 -m pm.build_env --python <정한 Python 절대 경로> --requirements build/req_all.txt --lock uv.lock --out <HERMES_VENV>
    <HERMES_VENV>/bin/python --version     # 정한 버전인지 확인. 이 경로가 PY이고 게이트웨이 설정 hermes_python입니다
    ```
 
    `pm.build_env`의 정확한 옵션은 `python3 -m pm.build_env --help`로 먼저 확인합니다.
-4. 원본 화면 결과물과 TUI를 만듭니다(`PORTING.md:44-48`).
-
-   ```sh
-   npm ci
-   npm run build -w web          # 결과: hermes_cli/web_dist/
-   (cd ui-tui && npm run build)  # 결과: ui-tui/dist/entry.js
-   ```
-
-   Node 버전은 `^22.22.0 || ^24.11.0 || >=26.0.0`이어야 합니다(`PORTING.md:36`).
-5. 실행 서버에는 node가 반드시 있어야 합니다. 빌드 결과물만으로는 안 됩니다. 공용 런타임 검사가 실행 가능한 node를 요구하고(`shared_runtime.py:55-77`), 채팅 쪽 TUI를 node로 돌립니다. 회사가 실행 서버에 node를 금지하면 A안이 막힙니다. 그때는 멈추고 묻습니다(7장 D-7).
-6. 공용 런타임을 준비하고 확인합니다. 준비는 실제로 돌릴 OS와 아키텍처에서 합니다. TUI 영수증에 플랫폼, 아키텍처, node가 기록되어서 다른 기계에서 만든 결과물은 낡은 것으로 보고 다시 빌드합니다. 다시 빌드하려면 이 플랫폼의 `ui-tui` `node_modules`가 있어야 하고, 준비하는 동안 체크아웃이 쓰기 가능해야 합니다(`PORTING.md:299-302`, `prepare_runtime.py:24-46`).
+   `mcp` extra가 없으면 MCP SDK가 설치되지 않아 MCP 도구가 꺼집니다(`tools/mcp_tool.py:87-94`). `requirements-yield-test.txt`는 테스트용 pytest입니다. 이 환경은 S3 완료 조건과 S16에서 테스트도 돌리므로 붙입니다. 운영 pod 이미지(S17)의 환경에는 붙이지 않습니다.
+4. 할 일 없음. 원본 웹 화면(`web/`)과 TUI(`ui-tui/`)를 지웠고, 사번별 dashboard는 화면 없는 `hermes serve`로 뜹니다(`router.py`의 `dashboard_command`). `npm ci`와 화면·TUI 빌드를 하지 않습니다. 이전 판대로 이미 만들었으면 그대로 두어도 쓰이지 않습니다.
+5. 실행 서버에는 node가 반드시 있어야 합니다. 공용 런타임 검사가 실행 가능한 node를 요구하고(`shared_runtime.py`의 `node_problem`), stdio MCP 서버(`npx` 등)를 node로 돌립니다. 회사가 실행 서버에 node를 금지하면 A안이 막힙니다. 그때는 멈추고 묻습니다(7장 D-7).
+6. 공용 런타임을 준비하고 확인합니다. 준비는 실제로 돌릴 OS와 아키텍처에서 합니다. PM이 그 OS와 아키텍처용 node를 공용 저장소에 설치합니다(`prepare_runtime.py`).
 
    ```sh
    PY yield_addons/prepare_runtime.py
    PY yield_addons/shared_runtime.py      # 빠진 것이 있으면 이름을 출력하고 실패합니다
    ```
 
-   준비가 `TUI freshness check failed`나 `TUI build failed`로 끝나면 6장을 봅니다.
 7. S0의 4번(테스트 기준선)을 지금 실행하고 기록합니다.
 
 **완료 조건.**
@@ -1149,14 +1141,14 @@ curl -s -o /dev/null -w "%{http_code}\n" -b "lastuser=TEST0001" http://127.0.0.1
    - `ADDONS`(`:53`)는 `<hermes_repo>/yield_addons`입니다. `config.yaml.template`과 플러그인 링크 대상이 여기 있습니다.
    - `python`(`Router.python`, `:243`, 기본 `sys.executable`)은 dashboard를 띄울 Python입니다. 설정 `hermes_python`으로 받습니다. 기본값 없이 반드시 지정합니다. 값은 S3의 `PY`(`<HERMES_VENV>` 안의 Python)입니다. 샌드박스 읽기 목록의 `sys.prefix`, `sys.base_prefix`(`:173`)도 이 Python의 값으로 바꿔야 합니다. 그 Python으로 `-c "import sys; print(sys.prefix, sys.base_prefix)"`를 실행해 얻습니다.
    - `users_root`(`:526`, `default_users_root` `:200-203`)는 설정 `users_root`로 받습니다. 기본값 없이 반드시 지정합니다. 기본값 계산을 그대로 쓰면 `vendor/SYLDAIX`가 되어 사번 데이터가 저장소 안에 생깁니다(2.5절).
-   - 공용 런타임의 `--tools-dir`, `--node`, `--tui-dir`(`shared_runtime.py:87-93`)은 설정 `tools_dir`, `node`, `tui_dir`로 받습니다. 값을 주지 않으면 `shared_runtime.py`가 자기 파일 위치로 정한 Hermes 루트(`shared_runtime.py:26`) 아래 `.build/yield-tools`와 `ui-tui`를 씁니다. 개발에서는 이 기본값이 Hermes `.gitignore`로 무시되는 자리입니다. 운영 값은 S17에서 정합니다.
+   - 공용 런타임의 `--tools-dir`, `--node`(`shared_runtime.py`의 `add_arguments`)는 설정 `tools_dir`, `node`로 받습니다. 값을 주지 않으면 `shared_runtime.py`가 자기 파일 위치로 정한 Hermes 루트 아래 `.build/yield-tools`를 씁니다. 개발에서는 이 기본값이 Hermes `.gitignore`로 무시되는 자리입니다. 운영 값은 S17에서 정합니다.
 3. `_prepare_home`(`:251-284`)을 그대로 옮깁니다. 이 함수는 다음을 합니다.
    - `<users_root>/<사번>/.hermes/plugins`, `tmp` 폴더를 만듭니다.
    - `config.yaml`이 없으면 템플릿을 복사하고 `terminal.cwd`에 사번 폴더를 넣습니다.
    - 이미 있는 `config.yaml`이라도 자동 학습 스위치 두 개가 `false`가 아니면 `false`로 고칩니다. 임시 파일에 쓰고 `os.replace`로 바꿉니다.
    - `plugins/yield` 링크를 만듭니다.
 4. `_environment`(`:286-298`)을 옮깁니다. 주의할 점이 있습니다. 이 함수는 걸러내는 이름 몇 개를 빼고 게이트웨이의 환경변수를 모두 자식에게 넘깁니다. 템플릿 앱 환경에 템플릿 DB 비밀번호, 볼트 토큰, 클라우드 자격증명 같은 다른 비밀이 있으면 사번 프로세스가 그것도 받습니다. 템플릿 환경의 변수 이름 목록(값 제외)을 뽑아 사람과 함께 넘길 것과 막을 것을 정하고, 막을 이름을 걸러내는 목록에 더합니다(7장 D-14).
-   원래 동작은 다음과 같습니다. dashboard마다 `HOME`, `HERMES_HOME`, `TMPDIR`, `HERMES_DASHBOARD_SESSION_TOKEN`(무작위 토큰), `HERMES_DASHBOARD_FILES_ROOT`, `PATH`, 공용 런타임 변수 4개, Oracle 설정을 넣습니다.
+   원래 동작은 다음과 같습니다. dashboard마다 `HOME`, `HERMES_HOME`, `TMPDIR`, `HERMES_DASHBOARD_SESSION_TOKEN`(무작위 토큰), `HERMES_DASHBOARD_FILES_ROOT`, `PATH`, 공용 런타임 변수 3개, Oracle 설정을 넣습니다.
 5. 기동 잠금을 지킵니다. 모든 기동이 하나의 `asyncio.Lock`을 씁니다(`:247-248`). 두 사번이 동시에 시작해도 같은 포트를 받지 않게 하려는 것입니다.
 6. 기동 대기를 지킵니다. `/api/health`가 200이 될 때까지 최대 240번 시도하고 시도 사이에 0.5초 쉽니다. 각 요청 시간이 더해지므로 전체가 정확히 120초는 아닙니다. 프로세스가 죽으면 502, 시도가 다 끝나면 프로세스를 끄고 504입니다(`:330-343`). 전체 시간 상한을 정확히 두고 싶으면 동작 변경이므로 묻습니다.
 7. 앱 종료 때 모든 dashboard에 SIGTERM을 보내고 15초 기다린 뒤 남으면 kill합니다(`:345-354`). 템플릿의 `lifespan` 종료 처리에 넣습니다.
@@ -1177,7 +1169,7 @@ TPY -m pytest <템플릿테스트폴더>/test_gateway_backends.py -q
 curl -s -b "lastuser=TEST0001" http://127.0.0.1:<포트>/api/health         # 200 (S12 전이면 서비스 함수를 직접 부르는 시험 스크립트로 대신)
 ls <users_root>/TEST0001/.hermes/                                          # config.yaml, plugins, tmp, dashboard.log
 grep -A2 "background_review\|curator" <users_root>/TEST0001/.hermes/config.yaml   # enabled: false
-pgrep -f "hermes_cli.main dashboard" | wc -l                                # 앱 종료 후 0
+pgrep -f "hermes_cli.main serve" | wc -l                                    # 앱 종료 후 0
 ```
 
 **하지 말 것.** 사번별 토큰을 로그에 쓰지 않습니다. 운영에서 샌드박스 `none`을 쓰지 않습니다. dashboard를 템플릿 앱 프로세스 안에서 import해 돌리지 않습니다. 반드시 별도 프로세스입니다.
@@ -1474,8 +1466,8 @@ HT yield_addons/tests -q -rs                          # vendor/yield-hermes에�
 **할 일.**
 
 1. 배포 단위는 템플릿 저장소의 커밋 하나와 그 커밋에서 만든 빌드 산출물입니다.
-   - 소스: 템플릿 앱(게이트웨이) 코드와 `vendor/yield-hermes`(`VENDOR.md`의 출처 커밋과 `vendor-local:` 커밋). 이미지나 패키지를 만들 때 `vendor/yield-hermes`를 넣습니다. `.dockerignore`가 `vendor/`를 빼지 않는지 확인합니다. `vendor/yield-hermes`의 `node_modules`, `ui-tui/node_modules`, `.build`, `build`는 빼고 빌드 안에서 다시 만듭니다.
-   - 배포 때 빌드하는 것(저장소에 넣지 않음): 템플릿 환경, Hermes PM 환경(`<HERMES_VENV>`, S3 3번), 원본 화면 결과물(`hermes_cli/web_dist/`)과 TUI 결과물(S3 4번), 공용 런타임(S3 6번). 실행할 OS와 아키텍처에서 빌드합니다.
+   - 소스: 템플릿 앱(게이트웨이) 코드와 `vendor/yield-hermes`(`VENDOR.md`의 출처 커밋과 `vendor-local:` 커밋). 이미지나 패키지를 만들 때 `vendor/yield-hermes`를 넣습니다. `.dockerignore`가 `vendor/`를 빼지 않는지 확인합니다. `vendor/yield-hermes`의 `node_modules`, `.build`, `build`는 빼고 빌드 안에서 다시 만듭니다. `vendor/yield-hermes/tests/`(원본 Hermes 테스트, 약 60MB)는 실행에 쓰지 않으므로 이미지에 넣지 않습니다. 저장소에는 그대로 둡니다(원본 `.dockerignore`의 `tests/`와 같은 방식).
+   - 배포 때 빌드하는 것(저장소에 넣지 않음): 템플릿 환경, Hermes PM 환경(`<HERMES_VENV>`, S3 3번), 공용 런타임(S3 6번). 실행할 OS와 아키텍처에서 빌드합니다.
    - venv에는 만든 경로가 박힙니다. 빌드한 경로 그대로 실행 환경에 둡니다. 이미지를 여러 단계로 만들면 같은 경로로 복사합니다.
    - 공용 런타임은 준비할 때마다 버전별 새 폴더에 만들고 그 뒤로 고치지 않습니다(`PORTING.md:311-315`).
 2. 영속 데이터 위치를 정합니다. `users_root`(사번 폴더, 세션 `state.db`, 결과 파일)는 재배포해도 남아야 합니다. 볼륨이나 고정 디렉터리에 둡니다(**미확정**, 7장 D-10).
@@ -1485,7 +1477,7 @@ HT yield_addons/tests -q -rs                          # vendor/yield-hermes에�
 5. 게이트웨이는 한 번에 하나만 돕니다. 사번별 dashboard 목록과 포트 할당이 프로세스 메모리에 있기 때문입니다(`router.py:241-254`).
    - uvicorn `--workers`는 1입니다. 2 이상이면 같은 사번의 dashboard가 둘 뜹니다.
    - 쿠버네티스 replica도 1입니다. 배포 교체는 "옛 인스턴스를 끄고 dashboard가 모두 끝난 것을 확인한 뒤 새 인스턴스를 켠다" 순서입니다. 롤링 업데이트로 두 인스턴스가 같은 `users_root`를 동시에 쓰면 안 됩니다.
-   - 게이트웨이가 비정상 종료하면 dashboard 자식이 남을 수 있습니다. 새로 켜기 전에 `pgrep -f "hermes_cli.main dashboard"`로 남은 프로세스를 찾아 정리하는 절차를 운영 문서에 넣습니다.
+   - 게이트웨이가 비정상 종료하면 dashboard 자식이 남을 수 있습니다. 새로 켜기 전에 `pgrep -f "hermes_cli.main serve"`로 남은 프로세스를 찾아 정리하는 절차를 운영 문서에 넣습니다.
 6. 원본 Hermes를 업데이트할 때는 2.6절 갱신 절차를 따릅니다. 그 안에서 `prepare_runtime.py`를 다시 돌립니다(`PORTING.md:305-306`).
 
 **완료 조건.**
@@ -1625,7 +1617,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | D-4 | Python 버전, 게이트웨이와 Hermes가 같은 Python 환경을 써도 됩니까? | S3, S10 | Hermes는 3.14 기준. 따로 두는 편이 안전 |
 | D-5 | 운영 환경(VM, 컨테이너, 쿠버네티스). bwrap, pasta, user namespace, `/dev/net/tun` 허용 여부. 사번마다 자식 프로세스를 띄워도 됩니까? | S10, S11, S17 | 호스트 직접 실행이 가장 단순 (`PORTING.md:80`) |
 | D-6 | 사내 PyPI 미러 주소, 외부 인터넷 차단 범위 | S3 | |
-| D-7 | 실행 서버에 node를 둘 수 있습니까? 빌드는 어디서 합니까? | S3 | 실행 서버에 node가 꼭 필요(공용 런타임 검사, TUI). 금지면 A안이 막힘 |
+| D-7 | 실행 서버에 node를 둘 수 있습니까? 빌드는 어디서 합니까? | S3 | 실행 서버에 node가 꼭 필요(공용 런타임 검사, stdio MCP 서버). 금지면 A안이 막힘 |
 | D-8 | 사내 Oracle 접속 방식(thin/thick, DSN 형식, wallet), 계정 권한, 테이블 이름이 개발 환경과 같은지 | S5 | 읽기 전용 계정 |
 | D-9 | 운영 동시 사용자 수 | S10 | 포트 범위가 상한. 쉬는 dashboard 종료 없음 |
 | D-10 | 사번 폴더(`users_root`) 위치, 백업, 결과 파일 보관 기간과 정리 | S8, S17 | 지금은 지우는 코드 없음 |
@@ -1721,15 +1713,14 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | `--sandbox` / `YIELD_SANDBOX` | `auto` | `auto`, `seatbelt`, `bwrap`, `none` | `router.py:529` |
 | `YIELD_USERS_ROOT` → `users_root` | 없음. 반드시 지정 | 사번 폴더 루트. 저장소 밖 영속 위치. 지정하지 않으면 지금 코드는 `<Hermes 루트 상위>/SYLDAIX`, 곧 `vendor/SYLDAIX`를 고르므로 쓰지 않습니다(2.5절) | `router.py:205-208`, `:547` |
 | `--tools-dir` / `YIELD_TOOLS_DIR` → `tools_dir` | `<hermes_repo>/.build/yield-tools` | 공용 PM 도구 저장소. 운영은 저장소 밖 버전별 폴더 | `shared_runtime.py:87-89` |
-| `--node` / `YIELD_NODE` → `node` | `tools_dir`에 PM이 설치한 node | TUI용 node | `shared_runtime.py:90-91` |
-| `--tui-dir` / `YIELD_TUI_DIR` → `tui_dir` | `<hermes_repo>/ui-tui` | 미리 빌드한 TUI | `shared_runtime.py:92-93` |
+| `--node` / `YIELD_NODE` → `node` | `tools_dir`에 PM이 설치한 node | stdio MCP 서버용 node | `shared_runtime.py`의 `add_arguments` |
 | (새로) `hermes_repo` | `vendor/yield-hermes` (템플릿 루트 기준 상대 경로. 시작 때 절대 경로로 바꿈) | Hermes 루트. 지금은 `router.py:60` `REPO`, `:57` `ADDONS`가 파일 위치로 고정 | S10 |
 | (새로) `hermes_python` | 없음. 반드시 지정 | dashboard를 띄울 Python. `<HERMES_VENV>/bin/python`(Windows는 `Scripts\python.exe`). 지금은 `Router.python`(`router.py:249`) 기본 `sys.executable` | S3, S10 |
 | (새로) 쿠키 이름 | `lastuser` | 지금은 `router.py:61` 상수 | S9, D-2 |
 
 ### B.3 게이트웨이가 dashboard마다 정하는 것 (사람이 지정하지 않음)
 
-`HOME`, `USERPROFILE`, `HERMES_HOME`, `TMPDIR`, `TEMP`, `TMP`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_DASHBOARD_FILES_ROOT`, `PATH`(`router.py:299-303`), `HERMES_RUNTIME_DIR`, `HERMES_NODE`, `HERMES_TUI_DIR`, `HERMES_DISABLE_LAZY_INSTALLS`(`shared_runtime.py` `Runtime.env`), 그리고 `ORACLE_*`(`router.py:298`).
+`HOME`, `USERPROFILE`, `HERMES_HOME`, `TMPDIR`, `TEMP`, `TMP`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_DASHBOARD_FILES_ROOT`, `PATH`(`router.py:299-303`), `HERMES_RUNTIME_DIR`, `HERMES_NODE`, `HERMES_DISABLE_LAZY_INSTALLS`(`shared_runtime.py` `Runtime.env`), 그리고 `ORACLE_*`(`router.py:298`).
 
 ### B.4 그 밖
 
@@ -1953,7 +1944,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 - pip install -e 를 쓰지 말고 설명서의 pm.build_env 명령을 쓰십시오. 임시 파일은 /tmp가 아니라 vendor/yield-hermes/build/ 에 두십시오.
 - 사내 PyPI 미러, Python 버전, Node 사용 가능 여부를 모르면 QUESTIONS.md에 적고 멈추십시오.
 - prepare_runtime.py와 shared_runtime.py를 차례로 실행하십시오.
-- pm.build_env에는 정한 Python을 --python 절대 경로로 넘기십시오. 오프라인이면 Python 패키지, PM 도구(uv, node), npm 의존성을 모두 들여왔는지 먼저 확인하십시오.
+- pm.build_env에는 정한 Python을 --python 절대 경로로 넘기십시오. 오프라인이면 Python 패키지, PM 도구(uv, node)를 모두 들여왔는지 먼저 확인하십시오.
 - 실행 서버에 node가 있어야 합니다. 금지되어 있으면 멈추고 보고하십시오.
 - 마지막에 S0의 테스트 기준선(HERMES_PYTHON="$PY" scripts/run_tests.sh yield_addons/tests -q)을 실행해 통과/실패/skip 수와 skip 이유를 기록하십시오.
 - 실패가 있으면 다음 단계로 가지 말고 설명서 6장을 보고 원인을 보고하십시오.
@@ -2043,7 +2034,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 ```text
 설명서 4장 S10 "사번별 dashboard 관리"를 하십시오.
 - router.py:205-360(Backend, Router, _prepare_home, _environment, backend, _wait_ready, stop_all)를 템플릿 서비스 모듈로 옮기고 동작은 바꾸지 마십시오.
-- REPO, ADDONS, python, users_root, 공용 런타임 경로를 설명서 부록 B.2의 설정(hermes_repo 기본값 vendor/yield-hermes, hermes_python, users_root, tools_dir, node, tui_dir)으로 바꾸십시오. hermes_python과 users_root는 기본값 없이 반드시 지정하게 하십시오.
+- REPO, ADDONS, python, users_root, 공용 런타임 경로를 설명서 부록 B.2의 설정(hermes_repo 기본값 vendor/yield-hermes, hermes_python, users_root, tools_dir, node)으로 바꾸십시오. hermes_python과 users_root는 기본값 없이 반드시 지정하게 하십시오.
 - 샌드박스 읽기 목록의 sys.prefix/sys.base_prefix를 hermes_python의 값으로 바꾸십시오.
 - 기동 잠금(asyncio.Lock 하나), 120초 대기, 502/504, 종료 시 SIGTERM 후 15초 뒤 kill을 지키십시오. 종료 처리는 템플릿 lifespan에 넣으십시오.
 - 앱 시작 때 shared_runtime.require로 공용 런타임을 확인하십시오.
@@ -2130,7 +2121,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 ```text
 설명서 4장 S17 "배포"를 하십시오.
 - D-5, D-10, D-15 답이 없으면 시작하지 말고 보고하십시오.
-- 배포 단위는 템플릿 저장소 하나와 빌드 산출물입니다. 이미지나 패키지에 vendor/yield-hermes 를 넣고, PM 환경, 버전별 공용 런타임 폴더, 화면 결과물은 배포 때 빌드하십시오(설명서 S17 할 일 1).
+- 배포 단위는 템플릿 저장소 하나와 빌드 산출물입니다. 이미지나 패키지에 vendor/yield-hermes 를 넣고, PM 환경, 버전별 공용 런타임 폴더는 배포 때 빌드하십시오. vendor/yield-hermes/tests 는 이미지에 넣지 마십시오(설명서 S17 할 일 1).
 - users_root는 재배포해도 남는 위치에 두십시오.
 - 게이트웨이는 워커 하나, 인스턴스 하나, 127.0.0.1(또는 프록시만 닿는 주소)에서 받게 하십시오. 샌드박스 none으로 배포하지 마십시오.
 - 프록시를 거친 쿠키 위조 시험을 하고 결과를 기록하십시오.
@@ -2240,7 +2231,7 @@ S0~S6을 하나씩 마친 뒤 S7부터 F-AUTO로 넘길 때, 또는 F-AUTO로 �
    (vendor/yield-hermes 에서) PY -c "import hermes_cli, oracledb, plotly, langchain_core, yaml"
    (템플릿 루트에서) PY -c "import hermes_cli; print(hermes_cli.__file__)"
    두 번째 줄의 ModuleNotFoundError는 정상입니다. 첫 줄이 실패하거나 두 번째 줄이 옛 폴더 경로를 출력하면 venv를 다시 만듭니다. 다시 만들 패키지를 받을 수 없으면(오프라인) 멈춥니다. 이 뒤로 PY는 확인을 통과한 Python입니다.
-6. 빌드 산출물과 S3 완료 조건. vendor/yield-hermes 에서 설명서 S3 할 일 4(npm ci, 화면 빌드, TUI 빌드)와 6(prepare_runtime.py, shared_runtime.py)을 실행합니다. 외부 인터넷이 막혀 npm ci 가 실패하면, 옛 폴더의 node_modules 와 ui-tui/node_modules 를 같은 자리로 복사하고 npm ci 없이 빌드 명령만 실행합니다. 공용 런타임을 YIELD_TOOLS_DIR 같은 설정으로 저장소 밖에 두었으면 그 폴더를 그대로 씁니다. 그다음 S3 완료 조건 세 줄을 실행하고, HT yield_addons/tests -q 의 통과/실패/skip 수를 PROGRESS.md 의 S3 기준선과 비교합니다. 다르면 이유를 찾고, 모르면 멈춥니다.
+6. 빌드 산출물과 S3 완료 조건. vendor/yield-hermes 에서 설명서 S3 할 일 6(prepare_runtime.py, shared_runtime.py)을 실행합니다. 할 일 4(화면·TUI 빌드)는 없어졌습니다. 공용 런타임을 YIELD_TOOLS_DIR 같은 설정으로 저장소 밖에 두었으면 그 폴더를 그대로 씁니다. 그다음 S3 완료 조건 세 줄을 실행하고, HT yield_addons/tests -q 의 통과/실패/skip 수를 PROGRESS.md 의 S3 기준선과 비교합니다. 다르면 이유를 찾고, 모르면 멈춥니다.
 7. 링크 정리. 옛 폴더를 가리키는 plugins/yield 링크를 정리합니다.
    - S6 임시 HERMES_HOME: vendor/yield-hermes 에서 설명서 S6 할 일 2의 첫 네 줄(export HERMES_HOME, mkdir, cp, ln)을 실행해 새로 만듭니다. config.yaml.template 에 S6 값이 이미 들어 있으므로 model, providers, auxiliary 는 다시 쓰지 않습니다.
    - users_root 가 있으면 <users_root>/*/.hermes/plugins/yield 링크마다 대상을 출력합니다(Linux: readlink, Windows: dir /AL). 옛 폴더를 가리키는 링크만 지웁니다. 게이트웨이가 다음 기동 때 새 경로로 만듭니다. Windows junction 은 cmd /c rmdir <링크> 로 지우고 PowerShell Remove-Item -Recurse 는 쓰지 않습니다.

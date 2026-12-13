@@ -7,9 +7,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router
-import shared_runtime
 
-RUNTIME_KEYS = ("HERMES_RUNTIME_DIR", "HERMES_NODE", "HERMES_TUI_DIR", "HERMES_DISABLE_LAZY_INSTALLS")
+RUNTIME_KEYS = ("HERMES_RUNTIME_DIR", "HERMES_NODE", "HERMES_DISABLE_LAZY_INSTALLS")
 
 
 def _start(monkeypatch, argv):
@@ -35,27 +34,21 @@ def test_child_gets_the_shared_runtime_from_yield_env_and_no_yield_variable(monk
     env = proxy._environment(workspace, workspace / ".hermes", "tok")
     assert {key: env[key] for key in RUNTIME_KEYS} == {
         "HERMES_RUNTIME_DIR": str(fake_runtime["tools_dir"]), "HERMES_NODE": str(fake_runtime["node"]),
-        "HERMES_TUI_DIR": str(fake_runtime["tui_dir"]), "HERMES_DISABLE_LAZY_INSTALLS": "1"}
+        "HERMES_DISABLE_LAZY_INSTALLS": "1"}
     assert not [key for key in env if key.startswith("YIELD_")]
 
 
 def test_flags_override_yield_env(monkeypatch, tmp_path, fake_runtime):
     monkeypatch.setenv("YIELD_TOOLS_DIR", str(tmp_path / "elsewhere"))
-    proxy = _start(monkeypatch, ["--tools-dir", str(fake_runtime["tools_dir"]), "--node", str(fake_runtime["node"]),
-                                 "--tui-dir", str(fake_runtime["tui_dir"])])
+    proxy = _start(monkeypatch, ["--tools-dir", str(fake_runtime["tools_dir"]), "--node", str(fake_runtime["node"])])
     assert proxy.runtime.tools_dir == fake_runtime["tools_dir"]
 
 
-@pytest.mark.parametrize("remove, named", [
-    ("node", "node"), ("facts", "facts.json"), ("entry", "entry.js"), ("package", "package.json"),
-    ("web", "index.html"),
-])
+@pytest.mark.parametrize("remove, named", [("node", "node"), ("facts", "facts.json")])
 def test_router_refuses_to_start_when_a_shared_item_is_missing(monkeypatch, tmp_path, fake_runtime, remove, named):
     _yield_env(monkeypatch, fake_runtime)
-    store, tui = fake_runtime["tools_dir"], fake_runtime["tui_dir"]
-    {"node": lambda: fake_runtime["node"].unlink(), "facts": lambda: (store / "facts.json").unlink(),
-     "entry": lambda: (tui / "dist" / "entry.js").unlink(), "package": lambda: (tui / "package.json").unlink(),
-     "web": lambda: monkeypatch.setattr(shared_runtime, "WEB_INDEX", tmp_path / "web_dist" / "index.html")}[remove]()
+    store = fake_runtime["tools_dir"]
+    {"node": lambda: fake_runtime["node"].unlink(), "facts": lambda: (store / "facts.json").unlink()}[remove]()
     with pytest.raises(SystemExit) as refused:
         _start(monkeypatch, [])
     assert named in str(refused.value) and "prepare_runtime.py" in str(refused.value)
@@ -97,33 +90,16 @@ def test_sandbox_reads_a_shared_runtime_outside_the_repo_once(tmp_path, fake_run
     monkeypatch.setattr(router, "REPO", tmp_path / "repo")
     workspace = tmp_path / "SYLDAIX" / "T9000001"
     inside = router.REPO / ".build" / "yield-tools"
-    shared = [fake_runtime["tools_dir"], fake_runtime["node"], fake_runtime["tui_dir"], inside]
-    store, tui = (os.path.realpath(fake_runtime[k]) for k in ("tools_dir", "tui_dir"))
+    shared = [fake_runtime["tools_dir"], fake_runtime["node"], inside]
+    store = os.path.realpath(fake_runtime["tools_dir"])
 
     policy = _command("seatbelt", workspace, shared)[2]
     read = next(line for line in policy.splitlines() if line.startswith("(allow file-read* (subpath"))
-    assert read.count(f'(subpath "{store}")') == 1 and f'(subpath "{tui}")' in read
+    assert read.count(f'(subpath "{store}")') == 1
     assert os.path.realpath(fake_runtime["node"]) not in read and str(inside) not in read
 
     bwrap = _command("bwrap", workspace, shared)
     bound = [bwrap[i + 1] for i, part in enumerate(bwrap) if part == "--ro-bind-try"]
-    assert bound.count(store) == 1 and tui in bound
+    assert bound.count(store) == 1
     assert os.path.realpath(fake_runtime["node"]) not in bound and str(inside) not in bound
 
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake node is a shell script")
-@pytest.mark.parametrize("script, verdict", [
-    ("echo true", True), ("echo false", False),
-    ("echo 'Cannot find module' >&2; exit 1", "freshness check failed"), ("echo maybe", "freshness check failed"),
-])
-def test_prepare_takes_only_a_clean_false_as_stale(tmp_path, script, verdict):
-    import prepare_runtime
-    node = tmp_path / "node"
-    node.write_text(f"#!/bin/sh\n{script}\n")
-    node.chmod(0o755)
-    if isinstance(verdict, bool):
-        assert prepare_runtime.tui_current(node, tmp_path) is verdict
-    else:
-        with pytest.raises(SystemExit, match=verdict) as refused:
-            prepare_runtime.tui_current(node, tmp_path)
-        assert "node-deps.mjs" in str(refused.value)
