@@ -16,10 +16,12 @@ plugins:
   # Saved wafer items reuse the kanban_create/kanban_comment/kanban_list names the Y-Agent screen draws a card for.
   entries: {yield: {allow_tool_override: true}}
 
-# The CLI, the TUI and the dashboard chat all resolve tools from platform_toolsets.cli.
-# "yield" is the toolset the plugin registers its tools under.
+# The CLI, the TUI and the dashboard chat resolve tools from platform_toolsets.cli; /v1/runs from
+# platform_toolsets.api_server. Only what the Y-Agent screen uses: browser, web, tts, image, memory,
+# cron and delegation tools stay off. "yield" is the toolset the plugin registers its tools under.
 platform_toolsets:
-  cli: [hermes-cli, yield]
+  cli: [terminal, file, code_execution, clarify, todo, skills, session_search, yield]
+  api_server: [terminal, file, code_execution, clarify, todo, skills, session_search, yield]
 
 # Tool Search hides every plugin tool behind tool_search/tool_describe/tool_call. "off" sends the
 # yield tools to the model directly, as the old engine did (eager tools). Quoted: bare off is a YAML boolean.
@@ -34,3 +36,9 @@ auxiliary:
     enabled: false
 curator:
   enabled: false
+
+# The original kanban board is unused (wafer items live in the yield plugin), so its gateway
+# watchers stay off. Not disabled_toolsets: [kanban], which would also drop the yield kanban_* tools.
+kanban:
+  dispatch_in_gateway: false
+  notify_in_gateway: false

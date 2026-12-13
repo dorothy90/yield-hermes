@@ -114,7 +114,6 @@ def test_a_recorded_agent_browser_opt_out_still_skips_the_browser(upgraded_store
     assert pm.cli.cmd_install(argparse.Namespace(names=["agent-browser"], tools_only=False)) == 0
     assert install_spy["names"] == ["chromium"]
     assert declined() == frozenset()
-    assert "chromium" in _bare_install(install_spy)
 
 
 def test_an_old_installer_without_agent_browser_declines_chromium(upgraded_store, install_spy):

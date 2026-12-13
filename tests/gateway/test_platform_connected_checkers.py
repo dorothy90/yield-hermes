@@ -10,6 +10,12 @@ import pytest
 
 from gateway.config import Platform, _PLATFORM_CONNECTED_CHECKERS, _BUILTIN_PLATFORM_VALUES
 
+# Messenger adapters whose bundled plugins were removed from this tree (static members stay in the enum).
+_REMOVED_PLUGIN_PLATFORMS = frozenset({
+    "bluebubbles", "dingtalk", "discord", "email", "feishu", "matrix", "mattermost", "qqbot", "signal",
+    "slack", "sms", "telegram", "wecom", "wecom_callback", "weixin", "whatsapp", "whatsapp_cloud", "yuanbao",
+})
+
 
 def test_all_builtins_have_checker_or_generic_token_path():
     """Every built-in Platform member must be reachable by either:
@@ -49,7 +55,7 @@ def test_all_builtins_have_checker_or_generic_token_path():
         pass
 
     # Every built-in should be in one of the sets
-    all_builtins = set(_BUILTIN_PLATFORM_VALUES)
+    all_builtins = set(_BUILTIN_PLATFORM_VALUES) - _REMOVED_PLUGIN_PLATFORMS
     missing = (
         all_builtins
         - generic_token_values

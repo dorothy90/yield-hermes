@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import asyncio
 import time
 from datetime import datetime
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -30,27 +28,6 @@ PROJECT_B_TOPIC = "Migration and branch plan for Project B"
 PROJECT_A_ALIAS = "#project-a:example.org"
 PROJECT_B_ALIAS = "#project-b:example.org"
 SENDER = "@alice:example.org"
-
-
-def _make_adapter():
-    from plugins.platforms.matrix.adapter import MatrixAdapter
-
-    adapter = MatrixAdapter(
-        PlatformConfig(
-            enabled=True,
-            token="test-token",
-            extra={"homeserver": "https://matrix.example.org", "user_id": "@bot:example.org"},
-        )
-    )
-    adapter._user_id = "@bot:example.org"
-    adapter._require_mention = False
-    adapter._auto_thread = False
-    adapter._matrix_session_scope = "room"
-    adapter._text_batch_delay_seconds = 0
-    adapter._background_read_receipt = MagicMock()
-    adapter._get_display_name = AsyncMock(return_value="Alice")
-    adapter._client = _FakeMatrixClient()
-    return adapter
 
 
 class _FakeMatrixClient:
@@ -110,111 +87,6 @@ def _context_for(source: SessionSource) -> SessionContext:
         session_key=build_session_key(source),
         session_id="session-test",
     )
-
-
-@pytest.mark.asyncio
-async def test_matrix_session_scope_auto_and_thread_preserve_synthetic_threads():
-    adapter = _make_adapter()
-    # Override member_count to 3 so the named project room is NOT classified as
-    # a DM (the DM fix uses member_count <= 2 as the primary DM signal).
-    adapter._get_room_member_count = AsyncMock(return_value=3)
-    adapter._auto_thread = True
-    adapter._matrix_session_scope = "auto"
-    auto_source = await _source_for(adapter, PROJECT_B_ROOM_ID, "$auto")
-    assert auto_source.thread_id == "$auto"
-
-    adapter._matrix_session_scope = "thread"
-    thread_source = await _source_for(adapter, PROJECT_B_ROOM_ID, "$thread")
-    assert thread_source.thread_id == "$thread"
-
-    real_thread = await adapter._resolve_message_context(
-        room_id=PROJECT_B_ROOM_ID,
-        sender=SENDER,
-        event_id="$reply",
-        body="thread reply",
-        source_content={"body": "thread reply"},
-        relates_to={"rel_type": "m.thread", "event_id": "$root"},
-    )
-    assert real_thread is not None
-    assert real_thread[-1].thread_id == "$root"
-
-
-@pytest.mark.asyncio
-async def test_matrix_project_context_survives_concurrent_messages():
-    from gateway.run import GatewayRunner
-    from gateway.session_context import get_session_env
-
-    async def observe(room_id: str):
-        adapter = _make_adapter()
-        source = await _source_for(adapter, room_id, f"${room_id}")
-        context = _context_for(source)
-        runner = object.__new__(GatewayRunner)
-        tokens = runner._set_session_env(context)
-        try:
-            await asyncio.sleep(0)
-            return SimpleNamespace(
-                chat_id=get_session_env("HERMES_SESSION_CHAT_ID"),
-                chat_name=get_session_env("HERMES_SESSION_CHAT_NAME"),
-                session_key=get_session_env("HERMES_SESSION_KEY"),
-            )
-        finally:
-            runner._clear_session_env(tokens)
-
-    observed_a, observed_b = await asyncio.gather(
-        observe(PROJECT_A_ROOM_ID),
-        observe(PROJECT_B_ROOM_ID),
-    )
-
-    assert observed_a.chat_id == PROJECT_A_ROOM_ID
-    assert observed_b.chat_id == PROJECT_B_ROOM_ID
-    assert observed_a.chat_name == PROJECT_A_NAME
-    assert observed_b.chat_name == PROJECT_B_NAME
-    assert observed_a.session_key != observed_b.session_key
-
-
-@pytest.mark.asyncio
-async def test_matrix_inbound_handler_emits_project_b_metadata_not_project_a():
-    adapter = _make_adapter()
-    captured = []
-
-    async def capture(event):
-        captured.append(event)
-
-    adapter.handle_message = capture
-
-    await adapter._on_room_message(_matrix_event(PROJECT_B_ROOM_ID, "$project-b"))
-
-    assert len(captured) == 1
-    source = captured[0].source
-    assert source.chat_id == PROJECT_B_ROOM_ID
-    assert source.chat_name == PROJECT_B_NAME
-    assert source.chat_topic == PROJECT_B_TOPIC
-    assert source.message_id == "$project-b"
-    assert PROJECT_A_NAME not in repr(source.to_dict())
-
-
-@pytest.mark.asyncio
-async def test_matrix_inbound_handler_keeps_project_a_and_b_distinct():
-    adapter = _make_adapter()
-    captured = []
-
-    async def capture(event):
-        captured.append(event)
-
-    adapter.handle_message = capture
-
-    await adapter._on_room_message(_matrix_event(PROJECT_A_ROOM_ID, "$project-a", "A"))
-    await adapter._on_room_message(_matrix_event(PROJECT_B_ROOM_ID, "$project-b", "B"))
-
-    assert [event.source.chat_id for event in captured] == [
-        PROJECT_A_ROOM_ID,
-        PROJECT_B_ROOM_ID,
-    ]
-    assert [event.source.chat_name for event in captured] == [
-        PROJECT_A_NAME,
-        PROJECT_B_NAME,
-    ]
-    assert build_session_key(captured[0].source) != build_session_key(captured[1].source)
 
 
 def _make_matrix_source(room_id: str, room_name: str, topic: str) -> SessionSource:

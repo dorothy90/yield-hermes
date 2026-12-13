@@ -275,7 +275,7 @@ def test_every_set_lane_reaches_its_consumer_whatever_the_other_lanes_say(combo)
     lanes = {k: False for k in cc.classify(["README.md"])}
     lanes.update(zip(_GATED, combo))
     run = _ci_run(lanes)
-    for lane in ("desktop_updater", "e2e", "e2e_upgrade", "e2e_desktop_update"):
+    for lane in ("desktop_updater", "e2e", "e2e_upgrade"):
         reached = _consumers_reached(run, lane)
         if lanes[lane]:
             assert all(reached.values()), f"{lane}=true but not dispatched: {reached}"
@@ -313,9 +313,6 @@ def test_update_owner_change_dispatches_its_suites_end_to_end(path, lanes):
 # Review R6 m11: update-path files whose suites the classifier left off. Some land in a sibling
 # PR of the update stack (update-marker-gate.ts), so the table routes paths, not files on disk.
 _R6_CASES = {
-    # The Desktop gate's marker reader: the hand-off script's contract (desktop_updater) and the
-    # Desktop update E2E that drives the gate.
-    "apps/desktop/electron/update-marker-gate.ts": ("desktop_updater", "e2e_desktop_update"),
     # Stops the backend before a remote update: typecheck/vitest and the hand-off script tests.
     "apps/desktop/electron/remote-lifecycle.ts": ("frontend", "desktop_updater"),
     # The Tauri updater's marker claim: cargo, the only CI that builds it (review CI3).
@@ -341,7 +338,7 @@ def test_update_path_change_selects_every_suite_that_exercises_it(path, lanes):
 # Review CI2/CI3: update-path files the classifier sent to the wrong suites.
 _CI3_CASES = {
     # /api/health `commit`: the Desktop compares it before attaching after an update.
-    "hermes_cli/web_routers/status.py": ("python", "e2e_desktop_update"),
+    "hermes_cli/web_routers/status.py": ("python",),
     # The SSH remote's marker judge/gate: typecheck/vitest and the marker contract's script tests.
     "apps/desktop/electron/remote-update-marker-programs.ts": ("frontend", "desktop_updater"),
     "apps/desktop/electron/remote-update-marker-programs.test.ts": ("frontend", "desktop_updater"),
@@ -443,7 +440,8 @@ def test_every_test_that_reads_a_shared_fixture_is_routed_by_it():
         assert (_REPO / fixture).is_file(), f"missing shared fixture: {fixture}"
         assert listed, f"{fixture}: no listed consumers"
         absent = [c for c in listed if not (_REPO / c).is_file()]
-        unowned = [c for c in absent if c not in _LANDS_IN_SIBLING_PR]
+        # apps/desktop was removed from this tree; its consumers stay listed in the classifier.
+        unowned = [c for c in absent if c not in _LANDS_IN_SIBLING_PR and not c.startswith("apps/desktop/")]
         assert not unowned, f"{fixture}: missing consumer(s) no sibling PR lands: {unowned}"
         assert len(absent) < len(listed), f"{fixture}: every listed consumer is absent"
         readers = {p for p in _tracked_mentions(Path(fixture).name) if _TEST_FILE.search(p)}
@@ -773,20 +771,6 @@ def test_build_scripts_the_update_runs_start_the_upgrade_suite():
     reached = _js_closure(_python_script_seeds(cc._UPDATE_ENTRY_POINTS))
     assert "scripts/build/web.mjs" in reached, "seed scan broke: source_build runs web.mjs"
     unowned = sorted(f for f in reached if not cc.classify([f])["e2e_upgrade"])
-    assert unowned == []
-
-
-def test_desktop_build_scripts_start_the_desktop_update_suite():
-    """`hermes desktop --build-only` (the update's Desktop rebuild) runs
-    apps/desktop's `build` script, which steps through scripts/build/desktop.mjs."""
-    package = json.loads((_REPO / "apps/desktop/package.json").read_text(encoding="utf-8-sig"))
-    build = re.search(r"node\s+(\S+\.mjs)", package["scripts"]["build"])
-    assert build, package["scripts"]["build"]
-    seeds = {("apps/desktop/" + build.group(1)).replace("/./", "/")}
-    seeds |= _python_script_seeds(cc._DESKTOP_BUILD_ENTRY_POINTS)
-    reached = _js_closure(seeds)
-    assert "scripts/build/desktop.mjs" in reached, "seed scan broke: the Desktop build runs desktop.mjs"
-    unowned = sorted(f for f in reached if not cc.classify([f])["e2e_desktop_update"])
     assert unowned == []
 
 

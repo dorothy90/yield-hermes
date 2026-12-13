@@ -1,5 +1,4 @@
 """One browser payload serves both headed and headless callers."""
-from pathlib import Path
 
 import pytest
 
@@ -10,10 +9,10 @@ from pm.registry import walk
 from scripts.bundles.native import _bundle_package_names
 
 
-def test_browser_default_and_bundle_ship_full_chromium_only():
+def test_browser_stays_declinable_and_bundle_ships_full_chromium_only():
     closure = {package.name for package in walk(["chromium"])}
     bundled = set(_bundle_package_names())
-    assert "chromium" in set(default_package_names()) & bundled
+    assert "chromium" in bundled and "chromium" in default_package_names()
     assert "chromium-headless-shell" not in closure | bundled
 
 

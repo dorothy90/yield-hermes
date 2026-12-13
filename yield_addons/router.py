@@ -259,6 +259,8 @@ class Router:
         home = workspace / ".hermes"
         (home / "plugins").mkdir(parents=True, exist_ok=True)
         (home / "tmp").mkdir(exist_ok=True)
+        # Bundled skills (apple, social media, ...) are not plant work; seed only the essential one.
+        (home / ".no-bundled-skills").touch(exist_ok=True)
         config = home / "config.yaml"
         fresh = not config.exists()
         if fresh:

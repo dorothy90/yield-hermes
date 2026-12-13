@@ -29,6 +29,12 @@ DECLINED_FILENAME = "declined-packages.json"
 RETIRED_DEFAULTS = {"agent-browser": "chromium"}
 
 
+# Former defaults the Yield deployment leaves out (opt in with `hermes pm install NAME`).
+# `--without` still accepts them: installers pass --without for --skip-browser /
+# --skip-computer-use, and the stable PM they may install still carries both by default.
+FORMER_DEFAULTS = frozenset({"chromium", "cua-driver"})
+
+
 def canonical_default_name(name: str) -> str:
     return RETIRED_DEFAULTS.get(name, name)
 
@@ -73,7 +79,8 @@ def default_package_names() -> list[str]:
     """Every package that may be declined: the ``default`` ones, any target."""
     from pm.registry import all_packages, get_package
 
-    return [name for name in all_packages() if get_package(name).default and not get_package(name).internal]
+    return [name for name in all_packages()
+            if (get_package(name).default or name in FORMER_DEFAULTS) and not get_package(name).internal]
 
 
 def default_packages(names: list[str], *, target: str | None = None,

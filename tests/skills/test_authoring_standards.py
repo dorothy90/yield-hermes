@@ -34,6 +34,12 @@ GRANDFATHER: dict[str, set[str]] = {
     # (empty — the Aug 2026 sweep cleared all mechanical violations)
 }
 
+# optional-skills/ was removed from this tree; bundled skills may still name these.
+REMOVED_OPTIONAL_SKILLS = {
+    "blogwatcher", "concept-diagrams", "excalidraw", "reddit-reading", "rss-feeds", "sketch",
+    "subagent-driven-development",
+}
+
 def _skill_paths():
     return sorted(
         list(REPO.glob("skills/**/SKILL.md"))
@@ -72,7 +78,6 @@ def _all_names():
 def test_at_least_the_expected_population():
     # sanity: the globs actually find the trees (not a count snapshot)
     paths = _skill_paths()
-    assert any("optional-skills" in str(p) for p in paths)
     assert any(str(p.parent).startswith(str(REPO / "skills")) for p in paths)
 
 @pytest.mark.parametrize("p", _params())
@@ -113,7 +118,8 @@ def test_related_skills_resolve(p):
     fm, _ = _frontmatter(p)
     hermes = (fm.get("metadata") or {}).get("hermes") or {}
     dangling = [
-        rs for rs in (hermes.get("related_skills") or []) if rs not in _all_names()
+        rs for rs in (hermes.get("related_skills") or [])
+        if rs not in _all_names() and rs not in REMOVED_OPTIONAL_SKILLS
     ]
     if dangling and not _grandfathered(p, "related"):
         pytest.fail(f"{_rel(p)}: dangling related_skills: {dangling}")

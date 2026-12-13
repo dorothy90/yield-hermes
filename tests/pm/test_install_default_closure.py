@@ -109,50 +109,17 @@ def _bare_install(install_spy, **kwargs) -> list[str]:
     return install_spy["names"]
 
 
-def test_browser_tools_are_a_default_the_user_can_decline_and_restore(install_spy):
-    assert "chromium" in _bare_install(install_spy)
-    assert "chromium" not in _bare_install(install_spy, without=["chromium"])
-    # The opt-out is recorded: a later bare install (the updater's shape) keeps it.
-    assert "chromium" not in _bare_install(install_spy)
+def test_a_bare_install_carries_neither_the_browser_nor_the_computer_use_driver(install_spy):
+    names = _bare_install(install_spy)
+    assert "chromium" not in names and "cua-driver" not in names
+    # Installers still pass --without for --skip-browser / --skip-computer-use.
+    assert "chromium" not in _bare_install(install_spy, without=["agent-browser", "cua-driver"])
     install_spy["names"] = None
     assert pm.cli.cmd_install(argparse.Namespace(names=["chromium"], tools_only=False)) == 0
-    assert "chromium" in _bare_install(install_spy)
-
-
-def test_a_failed_default_download_does_not_fail_the_install(install_spy, capsys):
-    install_spy["fail"] = {"chromium"}
-    assert "chromium" in _bare_install(install_spy)
-    assert install_spy["sync_extras"] == ["all"]
-    assert "hermes pm install chromium" in capsys.readouterr().out
-
-
-def test_termux_has_no_pm_browser_default():
-    from pm.defaults import default_packages
-
-    names = pm.cli._lockfile().names()
-    assert "chromium" in default_packages(names, target="linux-x64", declined_names=frozenset())
-    assert default_packages(names, target="linux-arm64-bionic", declined_names=frozenset()) == []
+    assert install_spy["names"] == ["chromium"]
 
 
 def test_without_refuses_a_required_package(install_spy, capsys):
     assert pm.cli.cmd_install(argparse.Namespace(names=None, tools_only=False, without=["git"])) == 1
     assert "--without accepts only" in capsys.readouterr().out
     assert install_spy["names"] is None
-
-
-def test_default_install_carries_the_computer_use_driver_wherever_it_builds():
-    """Computer use's only OS path ships in the box; a default claimed for a target
-    with no pinned artifact would fail every install there (the bionic KeyError)."""
-    from pm.defaults import default_packages
-    from pm.lock import Lockfile
-    from pm.paths import lockfile_path
-    from pm.store import ALL_TARGETS
-
-    lock = Lockfile(lockfile_path())
-    for target in ALL_TARGETS:
-        defaults = default_packages(lock.names(), target=target, declined_names=frozenset())
-        assert all(lock.artifacts(name, target) for name in defaults), target
-        driver = pm.cli.get_package("cua-driver")
-        assert ("cua-driver" in defaults) == (driver.missing_reason(target) is None), target
-    assert "cua-driver" not in default_packages(
-        lock.names(), target="linux-x64", declined_names=frozenset({"cua-driver"}))

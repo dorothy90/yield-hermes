@@ -4,52 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gateway.platforms.api_server import APIServerAdapter
-from gateway.session_context import clear_session_vars
 from gateway.wake import persist_delegation_delivery
 from hermes_state import SessionDB
-from tools.delegate_tool_dispatch import _resolve_async_wake_sid
-
-
-@pytest.mark.asyncio
-async def test_detached_dispatch_requires_a_declared_consumer(monkeypatch):
-    monkeypatch.setenv("HERMES_SESSION_HISTORY_DELIVERY", "1")
-    for capability in (None, "", "1"):
-        kw = dict(chat_id="api-parent", session_id="api-parent")
-        import inspect
-        if capability is not None and "session_history_delivery" in inspect.signature(APIServerAdapter._bind_api_server_session).parameters:
-            kw["session_history_delivery"] = capability
-        tokens = APIServerAdapter._bind_api_server_session(**kw)
-        try:
-            args = ["api-parent"]
-            if len(inspect.signature(_resolve_async_wake_sid).parameters) > 1:
-                from gateway.session_context import session_history_delivery_supported
-                args.append(session_history_delivery_supported())
-            target = _resolve_async_wake_sid(*args)
-            assert target == ("api-parent" if capability == "1" else None)
-        finally:
-            clear_session_vars(tokens)
-    from evals.api_delegation_http_probe import probe
-    result = await probe()
-    for request in result["requests"]:
-        assert request["status"] == 200
-        runtime = request["runtime"]
-        assert runtime["target"] == ("child" if request["explicit"] else None)
-        if request["explicit"]:
-            assert runtime["session_id"] == "child"
-            assert request["header"] == "parent"
-    assert result["unsolicited_calls"] == 0
-    assert result["durable_child_rows"] == 1
-    assert sum(m["content"] == "DELIVERY_RESULT" for m in result["resumed_history"]) == 1
-    runs = {r["name"]: r for r in result["runs"]}
-    assert all(r["status"] == 202 for r in runs.values())
-    for name in ("caller_history", "response_chain"):
-        assert runs[name]["runtime"]["target"] is None
-        assert runs[name]["runtime"]["history"] == [{"role": "user", "content": "caller snapshot"}]
-    assert runs["session"]["runtime"]["target"] == "child"
-    assert runs["session"]["runtime"]["history"] == result["resumed_history"]
-    assert runs["declared_key"]["runtime"]["target"] == "declared"
-    assert runs["declared_key"]["runtime"]["history"][0]["content"] == "DECLARED_HISTORY"
 
 
 @pytest.mark.asyncio

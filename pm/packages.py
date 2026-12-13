@@ -913,8 +913,6 @@ class Ripgrep(BinaryPackage):
 class CuaDriver(BinaryPackage):
     name = "cua-driver"
     optional = True
-    # Computer use's only OS path, so the default install carries it.
-    default = True
     gaps = {**{target: "cua-driver does not publish a musl build" for target in MUSL_TARGETS},
             "linux-arm64-bionic": "cua-driver does not publish an Android build"}
     binary_rel = {
@@ -977,10 +975,6 @@ class Chromium(Package):
 
     name = "chromium"
     optional = True
-    # browser_exec's launcher drives this build, and its readiness check
-    # installs it only once per process, so default-install it like the
-    # other OS tools; `install.sh --skip-browser` declines it.
-    default = True
     on_path = False
     # Neither Chrome-for-Testing nor Playwright's mirror builds for Android.
     gaps = {

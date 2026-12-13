@@ -93,43 +93,6 @@ def test_url_only_activation_is_unchanged(profile, monkeypatch):
     assert relay.relay_fronted_platforms() == {"slack"}
 
 
-@pytest.mark.parametrize("spelling", list(SPELLINGS))
-def test_predicate_agrees_with_loader_and_keeps_native_adapters(profile, monkeypatch, spelling):
-    """The standalone predicate and ``load_gateway_config()`` are two readers of one rule, and an
-    opted-out relay does not own the profile's native connections."""
-    write_disable(profile, spelling, monkeypatch)
-    config = load_gateway_config()
-
-    assert relay.relay_explicitly_disabled() is True
-    assert config.platforms[Platform.RELAY].enabled is False
-    # Without the veto GATEWAY_RELAY_URL disables every directly-connected platform.
-    assert config.platforms[Platform.SLACK].enabled is True
-
-    from cron.scheduler_delivery import _resolve_target_transport
-
-    resolved, error = _resolve_target_transport(
-        {"id": "job"}, Platform.SLACK, "slack", {"chat_id": "channel"}, {}, config,
-    )
-    assert error is None
-    assert resolved[1] is config.platforms[Platform.SLACK]
-
-
-def test_legacy_json_disable_is_advisory_like_other_platforms(profile, monkeypatch):
-    (profile / "gateway.json").write_text(json.dumps({"platforms": {
-        "relay": {"enabled": False},
-        "telegram": {"enabled": False},
-    }}))
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "native-telegram-test-token")
-    monkeypatch.setenv("GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS", "true")
-    config = load_gateway_config()
-
-    # Only a YAML ``enabled`` key sets ``_enabled_explicit``; env presence (the URL, the token)
-    # re-enables a gateway.json disable for relay exactly as it does for telegram.
-    assert relay.relay_explicitly_disabled() is False
-    assert config.platforms[Platform.RELAY].enabled is True
-    assert config.platforms[Platform.TELEGRAM].enabled is True
-
-
 def test_malformed_user_yaml_drops_the_yaml_layer_for_both_readers(profile, monkeypatch):
     """The loader falls back to env + gateway.json WITHOUT the managed layer on a malformed user
     file; the predicate must fall back the same way or startup suppresses native adapters for a

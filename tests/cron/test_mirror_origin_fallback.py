@@ -50,53 +50,6 @@ class TestMirrorEligibilityResolution:
         assert len(targets) == 1
         assert _target_mirror_eligible(job, targets[0], global_mirror=True)
 
-    def test_origin_fallback_target_is_eligible(self):
-        """deliver=origin with no captured origin: the home-channel fallback
-        is the user's conversation, not a broadcast — mirror it."""
-        job = {"deliver": "origin", "origin": None}
-        targets = _resolve_delivery_targets(job)
-        assert len(targets) == 1
-        assert targets[0]["chat_id"] == "D0HOME"
-        assert _target_mirror_eligible(job, targets[0], global_mirror=True)
-
-    def test_all_expansion_is_never_eligible(self):
-        """Broadcast targets stay unmirrored even with the global flag on."""
-        job = {"deliver": "all", "origin": None}
-        targets = _resolve_delivery_targets(job)
-        assert targets, "home channel should expand from 'all'"
-        for t in targets:
-            assert not _target_mirror_eligible(job, t, global_mirror=True)
-            assert not _target_mirror_eligible(
-                {**job, "attach_to_session": True}, t, global_mirror=True
-            )
-
-    def test_bare_platform_target_is_eligible_as_home(self):
-        """A user-WRITTEN bare-platform token deliberately addresses the
-        home channel — same conversation semantics as origin_fallback,
-        so the same eligibility flags apply (field report 2026-09-02:
-        managed ``deliver: slack`` crons delivered but never injected).
-        Broadcast expansions from ``all`` remain ineligible — see
-        test_all_expansion_is_never_eligible."""
-        job = {"deliver": "slack", "origin": None}
-        targets = _resolve_delivery_targets(job)
-        assert len(targets) == 1
-        assert _target_mirror_eligible(job, targets[0], global_mirror=True)
-        assert not _target_mirror_eligible(job, targets[0], global_mirror=False)
-        assert _target_mirror_eligible(
-            {**job, "attach_to_session": True}, targets[0], global_mirror=False
-        )
-        assert not _target_mirror_eligible(
-            {**job, "attach_to_session": False}, targets[0], global_mirror=True
-        )
-
-    @pytest.mark.parametrize("deliver", ["slack,all", "all,slack", " ALL , slack "])
-    def test_dedup_bare_and_all_keeps_home_eligibility(self, deliver):
-        """An explicit home address stays continuable regardless of broadcast token order."""
-        job = {"deliver": deliver, "origin": None}
-        targets = _resolve_delivery_targets(job)
-        slack_targets = [t for t in targets if t["platform"].lower() == "slack"]
-        assert len(slack_targets) == 1
-        assert _target_mirror_eligible(job, slack_targets[0], global_mirror=True)
 
     def test_explicit_target_not_eligible_under_global_flag(self):
         """Global mirror_delivery must not write sessions into arbitrary
@@ -118,22 +71,6 @@ class TestMirrorEligibilityResolution:
         assert len(targets) == 1
         assert _target_mirror_eligible(job, targets[0], global_mirror=False)
 
-    def test_origin_and_all_dedup_keeps_eligibility(self):
-        """'origin,all' resolving to the same home chat must not lose the
-        fallback's eligibility to dedup order."""
-        job = {"deliver": "origin,all", "origin": None}
-        targets = _resolve_delivery_targets(job)
-        # Home channel deduped to one target.
-        slack_targets = [t for t in targets if t["platform"].lower() == "slack"]
-        assert len(slack_targets) == 1
-        assert _target_mirror_eligible(job, slack_targets[0], global_mirror=True)
-
-    def test_all_and_origin_reversed_order_keeps_eligibility(self):
-        job = {"deliver": "all,origin", "origin": None}
-        targets = _resolve_delivery_targets(job)
-        slack_targets = [t for t in targets if t["platform"].lower() == "slack"]
-        assert len(slack_targets) == 1
-        assert _target_mirror_eligible(job, slack_targets[0], global_mirror=True)
 
     def test_explicit_other_chat_with_origin_not_eligible(self):
         """An explicit target that is NOT the origin stays unmirrored under
