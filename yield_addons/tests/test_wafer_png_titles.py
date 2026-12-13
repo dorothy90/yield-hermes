@@ -116,16 +116,22 @@ def test_a_missing_or_broken_bundled_font_drops_the_label_instead_of_drawing_box
         assert _draw_without_host_fonts(tmp_path, str(tmp_path / font)) == ["PT1H · SYN432V", "[]"]
 
 
-def test_a_decomposed_hangul_label_is_titled_and_drawn_composed(tmp_path):
+def test_a_decomposed_hangul_label_is_titled_and_drawn_composed(tmp_path, monkeypatch):
     import unicodedata
     import warnings
 
+    import matplotlib.figure
+
+    drawn = []
+    suptitle = matplotlib.figure.Figure.suptitle
+    monkeypatch.setattr(matplotlib.figure.Figure, "suptitle",
+                        lambda self, text, **kw: (drawn.append(text), suptitle(self, text, **kw))[1])
     decomposed = unicodedata.normalize("NFD", "센터 스팟")
     assert decomposed != "센터 스팟"
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         titles = _titles(tmp_path, {"map_label": decomposed, "oper": "PT1H TEST"})
-    assert titles == ["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
+    assert titles == drawn == ["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
     assert [str(w.message) for w in caught if "missing from font" in str(w.message)] == []
-    long = unicodedata.normalize("NFD", "가" * 60)
+    long = unicodedata.normalize("NFD", "가" * 45)  # 90 code points: within map_label's 100, cut only once composed
     assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
