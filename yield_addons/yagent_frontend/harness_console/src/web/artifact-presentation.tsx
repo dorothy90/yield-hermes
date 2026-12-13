@@ -9,7 +9,7 @@ export function ArtifactPresentationProvider({fetcher,children}:PropsWithChildre
 }
 export const summaryKey=(sid:string,rid:string) => [employeeKey(),sid,rid,'summary'] as const
 
-/** The session gallery owns map visuals and status; transcript refs only jump to their gallery card. */
+/** Map PNGs draw in place with a jump to their gallery card; HTML maps stay a jump only (the gallery owns status, HTML and downloads). */
 export function ArtifactPresentation({src,title,children}:{src:string;title:string;children:ReactNode}) {
   const fetcher=useArtifactFetcher()
   const url=artifactUrl(src)
@@ -28,6 +28,7 @@ function OwnedArtifact({src,title,fetcher,children}:{src:string;title:string;fet
   const ref=result?.artifact_refs.find(ref => ref.artifact_id===aid && validArtifactRef(ref,result))
   if(!result?.is_wafer_map || !ref || !['wafer-map','matrix'].includes(ref.kind)) return children
   return <span className="web-inline-map-reference">
+    {ref.mime.startsWith('image/') && children}
     <button type="button" onClick={() => {
       const card=document.getElementById('yield-result-'+rid)
       card?.scrollIntoView({block:'start',behavior:'smooth'})

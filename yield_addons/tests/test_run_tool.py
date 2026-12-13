@@ -59,9 +59,9 @@ def test_defaults_come_from_session_env_and_cwd(runner, registered, workdir, mon
     assert meta["status"] == "success" and meta["tool"] == "load_wafer_maps"
     result_dir = Path(meta["result_dir"])
     assert result_dir == (workdir / "yield_results" / meta["result_id"]).resolve()
-    assert (result_dir / "wafer_binmaps.png").is_file()
+    assert (result_dir / "wafer_binmaps_01_LOTA.png").is_file()
     href = f"/api/plugins/yield/artifacts/{meta['result_id']}.01?session_id=s1"
-    assert f"![Wafer bin maps (red = fail)]({href})" in out.splitlines()
+    assert f"![LOTA wafer bin maps (red = fail)]({href})" in out.splitlines()
     assert "- Normalized wafer map dies (wafer_map_dies): 75 rows, wafer_map_dies.csv" in out
     assert (result_dir / "wafer_map_dies.csv").is_file()
     assert (result_dir / "background_report.txt").read_text(encoding="utf-8") == out

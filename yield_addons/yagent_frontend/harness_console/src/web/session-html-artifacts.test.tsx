@@ -87,6 +87,7 @@ it('attaches the existing matrix bridge to the opened frame and rejects other se
 it('scrolls and focuses the result card from the inline gallery control',async()=>{
  setup([matrix],true)
  const button=await screen.findByRole('button',{name:'Inline matrix · 갤러리에서 보기'})
+ expect(button.parentElement!.querySelector('img')!.getAttribute('alt')).toBe('Inline matrix')
  const card=document.getElementById('yield-result-'+matrixId)!
  const scroll=vi.fn()
  Object.defineProperty(card,'scrollIntoView',{configurable:true,value:scroll})

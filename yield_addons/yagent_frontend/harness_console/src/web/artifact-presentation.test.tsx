@@ -21,7 +21,7 @@ const gateway={on:()=>()=>{}} as unknown as HermesGateway
 function wrapper(fetcher:typeof fetch,children:React.ReactNode,client=new QueryClient({defaultOptions:{queries:{retry:false}}})) {
  return <QueryClientProvider client={client}><ArtifactPresentationProvider fetcher={fetcher}><WebPresentationProvider><ThreadRuntime messages={[]}>{children}</ThreadRuntime></WebPresentationProvider></ArtifactPresentationProvider></QueryClientProvider>
 }
-it('renders one result canvas across PNG, HTML, inline chat and repeated listing, using only the injected fetcher',async()=>{
+it('draws the map PNG inline beside its gallery jump, keeps HTML a jump, and renders one result canvas across PNG, HTML, inline chat and repeated listing, using only the injected fetcher',async()=>{
  const globalFetch=vi.fn().mockRejectedValue(Error('global fetch forbidden'));vi.stubGlobal('fetch',globalFetch)
  const fetcher=vi.fn().mockImplementation(async(path:string,init?:RequestInit)=>{
   if(init?.method==='HEAD') return new Response(null,{headers:{'Content-Type':'text/html'}})
@@ -35,8 +35,10 @@ it('renders one result canvas across PNG, HTML, inline chat and repeated listing
  const view=render(tree)
  await waitFor(()=>expect(view.container.querySelectorAll('canvas')).toHaveLength(1))
  const inline=screen.getByTestId('inline')
- await waitFor(()=>expect(inline.querySelector('img,iframe,canvas')).toBeNull())
- expect(await within(inline).findByRole('button',{name:'Map PNG · 갤러리에서 보기'})).toBeTruthy()
+ const pngButton=await within(inline).findByRole('button',{name:'Map PNG · 갤러리에서 보기'})
+ expect(pngButton.parentElement!.querySelector('img')!.getAttribute('src')).toBe(href('01'))
+ expect(inline.querySelectorAll('img')).toHaveLength(1)
+ expect(inline.querySelector('iframe,canvas')).toBeNull()
  expect(within(inline).getByRole('button',{name:'Map HTML · 갤러리에서 보기'})).toBeTruthy()
  expect(within(inline).queryByText(/Partial map/)).toBeNull()
  expect(within(inline).queryByLabelText('데이터 범위')).toBeNull()

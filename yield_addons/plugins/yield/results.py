@@ -25,6 +25,8 @@ from .tools.types import ResultTable, StreamedResultTable
 
 RESULTS_DIRNAME = "yield_results"
 MAX_PNG_PANELS = 24
+MAX_LOT_WAFERS = 25  # one raw bin map PNG per lot, 5x5
+MAX_LOT_PNGS = 12
 MANIFEST = "artifacts.json"
 MANIFEST_VERSION = 1
 API_PREFIX = "/api/plugins/yield"
@@ -230,27 +232,36 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
 
         fail_colors = obs.scope.get("bin_fail_colors") or {}
         applied = fail_colors.get("status") == "applied"
-        panels: dict[str, list[tuple[int, int, float]]] = {}
+        lots: dict[str, dict[int, list[tuple[int, int, Any]]]] = {}
+        all_lots = set()
         for row in _read_jsonl(directory / "wafer_map_dies.jsonl"):
-            key = f"{row['lot_id']} / WF {row['wf_id']}"
-            if key in panels or len(panels) < MAX_PNG_PANELS:
+            all_lots.add(row["lot_id"])
+            if row["lot_id"] in lots or len(lots) < MAX_LOT_PNGS:
                 value = fail_class(row, fail_colors["codes"]) if applied else (
                     0.0 if row["bin"] == PASS_BIN * 2 else 1.0)
-                panels.setdefault(key, []).append((row["row"], row["col"], value))
-        legend = None
-        if applied:
-            # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
-            fails = fail_colors["fails"]
-            counts = Counter(cell[2] for cells in panels.values() for cell in cells)
-            names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
-            names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
-            colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
-            english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
-            legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
-            index = {n: i for i, n in enumerate(names)}
-            panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
-        title = "Wafer bin maps by fail name" if applied else "Wafer bin maps (red = fail)"
-        refs.append(_render_panels(directory / "wafer_binmaps.png", title, panels, legend))
+                lots.setdefault(row["lot_id"], {}).setdefault(row["wf_id"], []).append((row["row"], row["col"], value))
+        for number, (lot, wafers) in enumerate(lots.items(), 1):
+            shown = sorted(wafers)[:MAX_LOT_WAFERS]
+            panels = {f"{lot} / WF {wf}": wafers[wf] for wf in shown}
+            legend = None
+            if applied:
+                # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
+                fails = fail_colors["fails"]
+                counts = Counter(cell[2] for cells in panels.values() for cell in cells)
+                names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
+                names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
+                colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
+                english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
+                legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
+                index = {n: i for i, n in enumerate(names)}
+                panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
+            title = f"{lot} wafer bin maps by fail name" if applied else f"{lot} wafer bin maps (red = fail)"
+            if len(wafers) > len(shown):
+                title += f" ({len(shown)}/{len(wafers)} wafers)"
+            if number == len(lots) and len(all_lots) > len(lots):
+                title += f" (PNG {len(lots)}/{len(all_lots)} lots)"
+            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", title, panels,
+                                       legend, max_cols=5))
     if "wafer_map_cells" in tables:
         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
                   for g in _read_jsonl(directory / "wafer_map_groups.jsonl")} if "wafer_map_groups" in tables else {}
@@ -265,7 +276,7 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
 
 
 def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]],
-                   legend: list[tuple[str, str]] | None = None) -> PublicFile:
+                   legend: list[tuple[str, str]] | None = None, max_cols: int = 6) -> PublicFile:
     import math
 
     import numpy as np
@@ -275,10 +286,11 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
     from matplotlib.patches import Patch
 
     count = max(len(panels), 1)
-    cols = min(count, 6)
+    cols = min(count, max_cols)
     rows = math.ceil(count / cols)
     legend_rows = math.ceil(len(legend) / 3) if legend else 0
-    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0), 2.8 * rows + 0.22 * legend_rows), dpi=110)
+    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0, 0.1 * len(title)), 2.8 * rows + 0.22 * legend_rows),
+                    dpi=110)
     shading = dict(cmap="RdYlGn_r", vmin=0, vmax=1)
     if legend:
         shading = dict(cmap=ListedColormap([color for _, color in legend]), vmin=-0.5, vmax=len(legend) - 0.5)
@@ -298,7 +310,7 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
     if legend:
         figure.legend(handles=[Patch(color=color, label=label) for label, color in legend],
                       loc="lower center", ncol=3, fontsize=7, frameon=False)
-    figure.tight_layout(rect=(0, 0.22 * legend_rows / figure.get_figheight(), 1, 1))
+    figure.tight_layout(rect=(0, 0.22 * legend_rows / figure.get_figheight(), 1, 1 - 0.3 / figure.get_figheight()))
     figure.savefig(path, format="png")
     return PublicFile(title, "image/png", "wafer-map", path)
 
