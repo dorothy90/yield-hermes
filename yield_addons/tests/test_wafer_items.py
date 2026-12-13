@@ -85,3 +85,14 @@ def test_without_override_consent_the_plugin_still_loads(fake_db):
 def test_saved_item_takes_recent_weeks_without_repeating_its_scope(fake_db):
     maps = plugin_module("tools.load_wafer_maps")
     assert maps.LoadWaferMapsInput(wafer_item_id="t_1", recent_weeks=2).recent_weeks == 2
+
+
+def test_saved_item_maps_are_titled_by_item_and_test(registered, employee):
+    for title, wafers in (("엣지 링", [1]), ("스팟", [2])):
+        item_call(registered, "kanban_create", title=title, oper="PT1H TEST",
+                  wafer_groups=[{"lot_id": "LOTA", "wf_ids": wafers}])
+    items = {i["title"]: i["id"] for i in item_call(registered, "kanban_list")["items"]}
+    titles = [[ref["title"] for ref in call(registered, "load_wafer_maps", wafer_item_id=items[name])["artifact_refs"]
+               if ref["mime"] == "image/png"] for name in ("엣지 링", "스팟")]
+    assert titles == [["엣지 링 · PT1H · LOTA wafer bin maps (red = fail)"],
+                      ["스팟 · PT1H · LOTA wafer bin maps (red = fail)"]]

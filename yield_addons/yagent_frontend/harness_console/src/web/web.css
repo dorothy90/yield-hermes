@@ -94,6 +94,10 @@ body:has(.hermes-web) ::-webkit-scrollbar-thumb:hover { background:var(--yagent-
 .hermes-web .web-tool-state { margin-left:auto; white-space:nowrap; color:#6f6f6f; }
 .hermes-web .web-tool-legacy-header { display:none; }
 .hermes-web [data-slot="aui_assistant-message-content"] img { max-width:100%; border-radius:12px; }
+/* Map PNGs in an answer share one width: drop the image frame (4:3 before the size is known, the real ratio after), so its height cap no longer decides the width. */
+.hermes-web .web-inline-map-reference [data-slot="aui_markdown-image"] { width:auto !important; aspect-ratio:auto !important; }
+.hermes-web .web-inline-map-reference [data-slot="aui_zoomable-image"] { position:relative; height:auto; max-width:min(100%, var(--image-preview-max-width)); }
+.hermes-web .web-inline-map-reference [data-slot="aui_zoomable-image"] img { max-height:none; }
 @keyframes yagent-card-enter {
   from { opacity:0; transform:translateY(6px); }
   to { opacity:1; transform:translateY(0); }

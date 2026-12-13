@@ -15,6 +15,7 @@ import re
 import shutil
 import uuid
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -27,6 +28,7 @@ RESULTS_DIRNAME = "yield_results"
 MAX_PNG_PANELS = 24
 MAX_LOT_WAFERS = 25  # one raw bin map PNG per lot, 5x5
 MAX_LOT_PNGS = 12
+MAX_TITLE_LABEL = 40
 MANIFEST = "artifacts.json"
 MANIFEST_VERSION = 1
 API_PREFIX = "/api/plugins/yield"
@@ -228,8 +230,19 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
     tables = {t.table_id for t in obs.tables if t.total_rows}
     refs = []
     if "wafer_map_dies" in tables:
-        from .tools.load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
+        from .tools.load_wafer_maps import (FAIL_COLOR_TESTS, OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL,
+                                            fail_class)
 
+        # Maps of one lot called for different fails or tests are told apart by the call's map_label and test.
+        filters = obs.scope.get("filters") or {}
+        label, oper = filters.get("map_label"), filters.get("oper")
+        if label and len(label) > MAX_TITLE_LABEL:
+            label = label[:MAX_TITLE_LABEL - 1] + "…"
+        test = FAIL_COLOR_TESTS.get(oper, oper)
+        plain_lead = f"{test} · " if test else ""
+        named = test and label and re.search(rf"(?<![A-Za-z0-9]){re.escape(test)}(?![A-Za-z0-9])", label,
+                                   re.IGNORECASE)
+        lead = f"{label} · {'' if named else plain_lead}" if label else plain_lead
         fail_colors = obs.scope.get("bin_fail_colors") or {}
         applied = fail_colors.get("status") == "applied"
         lots: dict[str, dict[int, list[tuple[int, int, Any]]]] = {}
@@ -260,8 +273,8 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
                 title += f" ({len(shown)}/{len(wafers)} wafers)"
             if number == len(lots) and len(all_lots) > len(lots):
                 title += f" (PNG {len(lots)}/{len(all_lots)} lots)"
-            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", title, panels,
-                                       legend, max_cols=5))
+            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", lead + title,
+                                       panels, legend, max_cols=5, plain_title=plain_lead + title))
     if "wafer_map_cells" in tables:
         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
                   for g in _read_jsonl(directory / "wafer_map_groups.jsonl")} if "wafer_map_groups" in tables else {}
@@ -275,8 +288,27 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
     return refs
 
 
+HANGUL_FONTS = ("Malgun Gothic", "Apple SD Gothic Neo", "AppleGothic", "NanumGothic", "Nanum Gothic",
+                "Noto Sans CJK KR", "Noto Sans KR")
+
+
+def _wide(char: str) -> bool:
+    # From Hangul Jamo up: glyphs DejaVu Sans lacks, drawn about twice as wide as Latin.
+    return ord(char) >= 0x1100
+
+
+@lru_cache(maxsize=1)
+def _hangul_font() -> str | None:
+    from matplotlib import font_manager
+
+    installed = {font.name for font in font_manager.fontManager.ttflist}
+    return next((name for name in HANGUL_FONTS if name in installed), None)
+
+
 def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int, float]]],
-                   legend: list[tuple[str, str]] | None = None, max_cols: int = 6) -> PublicFile:
+                   legend: list[tuple[str, str]] | None = None, max_cols: int = 6,
+                   plain_title: str | None = None) -> PublicFile:
+    """``title`` names the file; without a Hangul font a title with Hangul is drawn as ``plain_title``, not boxes."""
     import math
 
     import numpy as np
@@ -289,7 +321,11 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
     cols = min(count, max_cols)
     rows = math.ceil(count / cols)
     legend_rows = math.ceil(len(legend) / 3) if legend else 0
-    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0, 0.1 * len(title)), 2.8 * rows + 0.22 * legend_rows),
+    wide = any(_wide(char) for char in title)
+    font = _hangul_font() if wide else None
+    drawn = title if not wide or font else (plain_title or title)
+    width = sum(2 if _wide(char) else 1 for char in drawn)
+    figure = Figure(figsize=(max(2.6 * cols, 7.8 if legend else 0, 0.1 * width), 2.8 * rows + 0.22 * legend_rows),
                     dpi=110)
     shading = dict(cmap="RdYlGn_r", vmin=0, vmax=1)
     if legend:
@@ -306,7 +342,7 @@ def _render_panels(path: Path, title: str, panels: dict[str, list[tuple[int, int
         axis.set_title(label, fontsize=8)
         axis.set_xticks([])
         axis.set_yticks([])
-    figure.suptitle(title, fontsize=10)
+    figure.suptitle(drawn, fontsize=10, parse_math=False, **({"fontfamily": ["DejaVu Sans", font]} if font else {}))
     if legend:
         figure.legend(handles=[Patch(color=color, label=label) for label, color in legend],
                       loc="lower center", ncol=3, fontsize=7, frameon=False)

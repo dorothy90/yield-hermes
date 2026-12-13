@@ -95,7 +95,8 @@ def test_lot_history_then_wafer_maps_by_result_id(registered, workdir):
     dies = next(t for t in maps["tables"] if t["table_id"] == "wafer_map_dies")
     assert dies["total_rows"] == 75  # 3 wafers x 25 dies
     pngs = [ref for ref in maps["artifact_refs"] if ref["mime"] == "image/png"]
-    assert [ref["title"] for ref in pngs] == ["LOTA wafer bin maps (red = fail)", "LOTB wafer bin maps (red = fail)"]
+    assert [ref["title"] for ref in pngs] == ["PT1H · LOTA wafer bin maps (red = fail)",
+                                              "PT1H · LOTB wafer bin maps (red = fail)"]
     assert pngs[0]["artifact_id"] == f"{maps['result_id']}.01" and pngs[0]["kind"] == "wafer-map"
     png = Path(maps["result_dir"]) / pngs[0]["filename"]
     assert png.is_relative_to(workdir) and png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"

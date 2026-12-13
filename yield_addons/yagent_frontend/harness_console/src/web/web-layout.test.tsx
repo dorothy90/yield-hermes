@@ -47,3 +47,15 @@ it('fits the iframe to chat and leaves horizontal scrolling inside the document'
  expect(getComputedStyle(document.querySelector('iframe')!).minWidth).not.toBe('1400px')
  expect(getComputedStyle(document.querySelector('.web-report-scroll')!).overflowX).toBe('hidden')
 })
+
+it('gives every map PNG in an answer the same width cap, whatever frame the image hook drew', () => {
+ const style=document.createElement('style');style.textContent=`.absolute { position:absolute } ${css}`;document.head.append(style)
+ const image=(frame:string) => `<span data-slot="aui_markdown-image" style="${frame}"><span data-slot="aui_zoomable-image" class="absolute"><img alt="map"/></span></span>`
+ document.body.innerHTML=`<main class="hermes-web"><span class="web-inline-map-reference">${image('aspect-ratio:1.333;width:640px')}${image('aspect-ratio:0.814;width:521px')}</span>${image('aspect-ratio:1.333;width:640px')}</main>`
+ const [cold,warm,other]=[...document.querySelectorAll('[data-slot="aui_markdown-image"]')].map(frame => getComputedStyle(frame))
+ expect([cold.width,warm.width,cold.aspectRatio,warm.aspectRatio]).toEqual(['auto','auto','auto','auto'])
+ expect(other.width).toBe('640px')
+ const boxes=[...document.querySelectorAll('.web-inline-map-reference [data-slot="aui_zoomable-image"]')].map(box => getComputedStyle(box))
+ expect(boxes.map(box => [box.position,box.maxWidth])).toEqual(Array(2).fill(['relative','min(100%, var(--image-preview-max-width))']))
+ expect(getComputedStyle(document.querySelector('.web-inline-map-reference img')!).maxHeight).toBe('none')
+})

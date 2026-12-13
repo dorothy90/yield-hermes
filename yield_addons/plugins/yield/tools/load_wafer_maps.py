@@ -156,6 +156,9 @@ class LoadWaferMapsInput(Contract):
         "Show individual wafer charts when passing explicit lot_ids. With lot_result_id or wafer_groups "
         "charts are already included. Data-only calls can omit this."
     ))
+    map_label: str | None = Field(default=None, min_length=1, max_length=100, description=(
+        "Short name put in front of the map image titles, e.g. the fail name, so separate calls for the same "
+        "lot can be told apart. The test (oper) is added on its own; a wafer_item_id call defaults to the item title."))
     lot_cd: str | None = Field(default=None, min_length=1, max_length=100)
     wf_ids: list[int] = Field(default_factory=list, max_length=100)
     oper: str | None = Field(default=None, min_length=1, max_length=100, description=(
@@ -774,7 +777,7 @@ async def load_wafer_maps(args, ctx):
         item = read_item(args.wafer_item_id)
         args = LoadWaferMapsInput.model_validate({
             **args.model_dump(exclude={"wafer_item_id"}), "wafer_groups": item["wafer_groups"],
-            "oper": args.oper or item["oper"]})
+            "oper": args.oper or item["oper"], "map_label": args.map_label or item["title"]})
         result = await _run_maps(args, source_id)
         result.scope["wafer_item_id"] = item["id"]
         return result
