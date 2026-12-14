@@ -20,7 +20,8 @@
 | --- | --- |
 | `<사내 저장소>` | 주인의 사내 Y-agent 저장소 맨 위 폴더. `src/`(회사 FastAPI 게이트웨이), `third_party/hermes`(엔진과 yield 플러그인), 배포 설정이 들어 있음 |
 | `<HERMES 루트>` | 그 안의 엔진 폴더. 보통 `<사내 저장소>/third_party/hermes`. 사내에서 다른 이름(예: `vendor/yield-hermes`)을 쓰면 그 경로 |
-| `<설명서 경로>` | 이 문서가 든 폴더. 보통 `<HERMES 루트>/yield_addons/docs` |
+| `<클론 폴더>` | 주인이 `git clone --branch yield/original-plus-tools https://github.com/dorothy90/yield-hermes <클론 폴더>` 로 사내 저장소 밖 별도 폴더에 받아 둔 원본. 읽기 전용 참고용이며 고치지 않음 |
+| `<설명서 경로>` | 이 문서가 든 폴더. 보통 `<클론 폴더>/yield_addons/docs` |
 | `<사내 Y-Agent 주소>` | 화면 확인에 쓸 사내 주소. 모르면 비워 두면 사내 모델이 묻습니다 |
 
 ## 커밋 분류
@@ -64,7 +65,7 @@
 - 진행 기록 폴더: <사내 저장소>/docs/porting/
 
 규칙:
-1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 clone하거나 내려받지 않습니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
+1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다.
 3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P10.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
@@ -78,6 +79,8 @@
 
 지금은 문서만 읽으십시오. 먼저 <사내 저장소>에서 git status --short 를 실행해 결과를 보관하십시오(규칙 8 대로 가림). 그다음 docs/porting/ 에 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 빈 양식으로 만들고 첫 줄에 그 결과를 적으십시오. 같은 이름 파일이 이미 있으면 덮어쓰지 말고 멈추십시오.
 그다음 이해한 내용을 다섯 줄 이하로 요약해 보고하고 멈추십시오.
+
+참고: 원본은 내가 이미 <클론 폴더> 에 받아 두었습니다. 이 폴더는 읽기만 하는 참고용이고 고치지 않습니다. 패치가 안 맞을 때 원본 파일을 비교하는 데 쓰고, 글꼴 파일(yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf)도 여기서 복사합니다. 모든 수정은 <사내 저장소> 에만 합니다.
 ```
 
 ---
@@ -179,7 +182,7 @@ WK-S5 를 하십시오. WK-S1 에서 P4, P9, P10 이 모두 "전체 들어감"�
 1. docs/porting/week/P4.patch 를 적용하십시오.
 2. & $PY -m pytest yield_addons/tests/test_wafer_png_titles.py yield_addons/tests/test_wafer_items.py -q -p no:cacheprovider 를 실행하십시오.
 3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
-4. 글꼴 파일(P9): 직접 내려받지 않습니다(규칙 1). <HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf 가 없으면 "주인이 원본 커밋 0a94e017e1 의 같은 경로 파일(google/fonts 저장소 ofl/nanumgothic 의 공개 배포본과 같은 파일)을 사내 반입 절차로 넣어 달라"는 질문(WKQ)을 쓰고 멈추십시오. 파일이 있으면 Get-FileHash -Algorithm SHA256 로 확인합니다. 크기 2054744 바이트, SHA-256 76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31 이 아니면 멈추고 질문하십시오. 맞으면 P9.patch 를 적용하고(P4 뒤), git check-ignore 로 .ttf 가 무시되지 않는지 본 뒤 2·3번 테스트를 다시 돌립니다. 이 파일은 yield_addons 안에 있어 WK-S8 이미지에 함께 들어가야 합니다.
+4. 글꼴 파일(P9): 직접 내려받지 않습니다(규칙 1). <HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf 가 없으면 <클론 폴더>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf 를 같은 경로로 복사합니다. <클론 폴더>에도 없으면 "주인이 원본 커밋 0a94e017e1 의 같은 경로 파일(google/fonts 저장소 ofl/nanumgothic 의 공개 배포본과 같은 파일)을 사내 반입 절차로 넣어 달라"는 질문(WKQ)을 쓰고 멈추십시오. 파일이 있으면 Get-FileHash -Algorithm SHA256 로 확인합니다. 크기 2054744 바이트, SHA-256 76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31 이 아니면 멈추고 질문하십시오. 맞으면 P9.patch 를 적용하고(P4 뒤), git check-ignore 로 .ttf 가 무시되지 않는지 본 뒤 2·3번 테스트를 다시 돌립니다. 이 파일은 yield_addons 안에 있어 WK-S8 이미지에 함께 들어가야 합니다.
 4-1. P10: P9 뒤에 docs/porting/week/P10.patch 를 적용하십시오(4번에서 멈췄으면 P10 도 그 답 뒤로 미룹니다). 확인은 & $PY -m pytest yield_addons/tests/test_wafer_png_titles.py -q -p no:cacheprovider -k decomposed 가 1 passed 인지, 그리고 3번 전체 테스트의 새 실패가 0 인지입니다.
 5. 결과를 기록하고 보고한 뒤 멈추십시오.
 ```
@@ -260,6 +263,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 작업 위치:
 - 사내 저장소: <사내 저장소>
 - HERMES 루트: <HERMES 루트>
+- 원본 참고(읽기 전용): <클론 폴더>. 고치지 않고, 패치 비교와 글꼴 파일 복사에만 씁니다. 모든 수정은 <사내 저장소> 에만 합니다.
 
 WK-1 의 규칙 1~11 은 그대로 지킵니다.
 ```
