@@ -159,8 +159,11 @@ def first_contact_turn_note(
     return the plain intro note. Returns ``None`` when this is not the first
     contact (non-empty session history or prior sessions exist on the install).
     ``onboarding_run_active``: the chat is running first-run onboarding, whose opening replaces this note.
+    ``onboarding.first_contact: off`` returns ``None``: no intro and no offer (a managed deployment's own UI).
     """
     if not session_history_empty or install_has_prior_sessions or onboarding_run_active:
+        return None
+    if str(_onboarding_section(config).get("first_contact", "")).strip().lower() == "off":
         return None
     try:
         if (

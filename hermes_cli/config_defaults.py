@@ -2318,6 +2318,7 @@ DEFAULT_CONFIG = {
     "onboarding": {
         "seen": {},
         "profile_build": "ask",  # first-ever message: ask = offer; off = plain intro only
+        "first_contact": "on",  # off = no first-ever-message note at all (no intro, no offer)
         # Desktop first run, root profile only (onboarding_run.py): None = fresh install; true = next launch; false = done
         "run": None,
     },

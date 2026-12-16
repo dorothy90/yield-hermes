@@ -154,3 +154,22 @@ class TestFirstContactTurnNote:
             is None
         )
         assert not cfg_path.exists()
+
+
+class TestFirstContactOff:
+    def test_off_sends_no_intro_and_no_offer_and_latches_nothing(self, tmp_path):
+        from agent.onboarding import first_contact_turn_note
+
+        cfg_path = tmp_path / "config.yaml"
+        for profile_build in ("ask", "off"):
+            cfg = {"onboarding": {"first_contact": "off", "profile_build": profile_build}}
+            assert first_contact_turn_note(cfg, cfg_path, session_history_empty=True,
+                                           install_has_prior_sessions=False) is None
+        assert not cfg_path.exists()
+
+    def test_default_still_introduces(self, tmp_path):
+        from agent.onboarding import PLAIN_INTRO_NOTE, first_contact_turn_note
+
+        cfg = {"onboarding": {"first_contact": "on", "profile_build": "off"}}
+        assert first_contact_turn_note(cfg, tmp_path / "c.yaml", session_history_empty=True,
+                                       install_has_prior_sessions=False) == PLAIN_INTRO_NOTE
