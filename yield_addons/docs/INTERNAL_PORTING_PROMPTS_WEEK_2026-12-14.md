@@ -6,7 +6,7 @@
 
 사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P13)을 넣었습니다. 커밋 해시는 참고용입니다.
 
-2026-12-16 추가: WADS 리포트 원문 표시(WK-S10, WK-S11, 패치 P11)와 새 사번 첫 대화의 Hermes 환영·프로필 안내 끄기(WK-S12, 패치 P12·P13). 번호는 뒤에 붙였지만 배포(WK-S8) 전에 합니다.
+2026-12-16 추가: WADS 리포트 원문 표시와 글자 요약, good/bad wafer(DF_GOOD_BAD_WF) 지침(WK-S10, WK-S11, 패치 P11)와 새 사번 첫 대화의 Hermes 환영·프로필 안내 끄기(WK-S12, 패치 P12·P13). 번호는 뒤에 붙였지만 배포(WK-S8) 전에 합니다.
 
 ## 쓰는 순서
 
@@ -50,6 +50,9 @@
 | `bf8e9fc46f`, `71a69962cd` | 분해형(NFD) 한글 이름표를 조합형(NFC)으로 바꿔 PNG 제목에 □ 대신 글자를 그림 | yield 플러그인 | 넣음 | WK-S5 (P10) |
 | `161ef6259a` | WADS 리포트 원문 표시 도구 `get_wads_reports`, HTML 정제(`wads_html.py`), WADS 전용 CSP | yield 플러그인 | 넣음 | WK-S11 (P11) |
 | `52f124f95d` | behavior.md·domain-notes.md에 WADS 지침 한 줄씩 | yield 플러그인 | 넣음 | WK-S11 (P11) |
+| `d9df7f7fd3` | `get_wads_reports`가 표시한 리포트마다 원문 글자(제목, 표 행, 그림 설명)를 결과 표 `text` 열로 모델에 줌(리포트당 3,000자, 호출당 15,000자) | yield 플러그인 | 넣음 | WK-S11 (P11) |
+| `42804822b6` | `get_wads_reports` 시각은 KST 벽시계만(오프셋 없음·+09:00), Z 등 다른 오프셋은 검증 오류 | yield 플러그인 | 넣음 | WK-S11 (P11) |
+| `d79d522339` | WADS 지침: domain-notes.md에 `DF_GOOD_BAD_WF` 정의, behavior.md에 good/bad 조인, 맵 직접 호출, PNG 'M lot 중 N lot', 경로 금지, END_TM 기간, 요약은 text 값만, 0건 재확인 | yield 플러그인 | 넣음 | WK-S11 (P11) |
 | `bb3340c5dc` | 엔진 설정 `onboarding.first_contact: off`(첫 메시지 안내를 붙이지 않음) | 엔진(작은 패치) | 넣음 | WK-S12 (P12). 엔진 테스트 `tests/agent/test_onboarding.py` 변경은 뺌 |
 | `47cb2dcf93` | 설정 템플릿과 router.py가 사번 홈에 `first_contact: off` | yield 플러그인 | 넣음 | WK-S12 (P13) |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
@@ -237,12 +240,18 @@ WK-S7 을 하십시오. P7, P8 마다 WK-S1 에서 "전체 들어감"이었으�
 ```text
 WK-S10 을 하십시오. 이 단계는 사내 코드 파일을 바꾸지 않습니다. 확인용 결과 폴더만 만들었다가 지웁니다.
 사내 WADS 테이블에는 실제 데이터가 있습니다. 원본 저장소의 더미 적재는 옮기지 않습니다. 테이블을 만들거나, 행을 넣거나, 고치지 마십시오.
-원본 도구(WK-S11)가 읽는 테이블은 DF_WADS_REPORT 하나입니다. 다른 WADS 테이블(DF_WADS_GOOD_BAD_LOT 등)은 이번 이식에서 쓰지 않습니다. 기대하는 모양은 다음과 같습니다.
+원본 도구(WK-S11)가 읽는 테이블은 DF_WADS_REPORT 하나입니다. good/bad wafer 는 지침에 따라 모델이 query_db 로 DF_GOOD_BAD_WF 를 읽습니다. 이 두 테이블만 씁니다. DF_WADS_GOOD_BAD_LOT, DF_WADS_WF_LIST, DF_WADS_MAIN_OPER, WADS_TABLE 은 이번 이식에서 쓰지 않습니다. DF_WADS_REPORT 에 기대하는 모양은 다음과 같습니다.
 - LOTCD: 문자. 제품 코드(예: 4SS)
 - CATEGORY: 문자. 원본 데이터의 값은 'PT1H_TEST' 하나
 - PARAMETER: 문자. fail 파라미터 이름(예: 'IGATE(P)')
 - END_TM: TIMESTAMP 또는 DATE. KST 벽시계 시각
 - HTML: CLOB. 리포트 원문. 구성은 트렌드 scatterplot, wafer list 표, 유사 parameter list 표, bad map 10개입니다. 그림은 모두 <img> 의 base64(data:image/...)이고 스크립트는 없습니다.
+DF_GOOD_BAD_WF 에 기대하는 모양은 다음과 같습니다. 리포트 1건당 1행입니다.
+- OPER_PARA: 문자. 리포트 CATEGORY || '_' || PARAMETER (예: 'PT1H_TEST_IGATE(P)')
+- END_TM: TIMESTAMP 또는 DATE. 리포트 END_TM 과 같은 값
+- LOT_CD: 문자. 리포트 LOTCD (예: 4SS)
+- GOOD_WF, BAD_WF: 문자(VARCHAR2 4000 등). 'LOT_ID.두 자리 wafer 번호'를 ', ' 로 이은 목록 (예: 'TSSK226.15, TSSK545.03')
+- 리포트와의 조인: LOTCD = LOT_CD, CATEGORY || '_' || PARAMETER = OPER_PARA, END_TM = END_TM
 0. 이 단계와 WK-S11 의 run_tool.py 확인은 공통으로 다음을 지킵니다.
    - 백엔드 PROGRESS.md 의 S5 에서 list_tables 확인을 한 곳(사내 Oracle 에 닿는 곳)에서, 그곳의 python 으로 실행합니다. 그곳이 이 Windows PC 가 아니면 쓸 python 경로와 셸을 먼저 적으십시오.
    - 모든 명령은 Set-Location -LiteralPath <HERMES 루트> 뒤에 실행합니다. 명령마다 $LASTEXITCODE 를 적습니다.
@@ -254,7 +263,8 @@ WK-S10 을 하십시오. 이 단계는 사내 코드 파일을 바꾸지 않습�
    그다음:
    & $PY yield_addons/plugins/yield/run_tool.py list_tables --args-file build/wads-check/cols.json --workdir build/wads-check
    출력의 status, summary 를 적고, 결과 폴더(build/wads-check/yield_results/<result_id>/list_tables.csv)의 COLUMN_NAME, DATA_TYPE 을 표로 적습니다.
-2. 판정은 A, B, C 중 하나로 적습니다.
+   같은 방법으로 {'table':'DF_GOOD_BAD_WF'} 를 build/wads-check/gb.json 에 쓰고 list_tables 를 한 번 더 실행해 같은 표를 적습니다.
+2. 판정은 테이블마다(DF_WADS_REPORT, DF_GOOD_BAD_WF) A, B, C 중 하나로 적습니다. 아래 "다섯 컬럼"은 각 테이블에 기대하는 다섯 컬럼입니다. DF_GOOD_BAD_WF 만 A 가 아니면, 원문 표시는 되고 good/bad wafer 질문만 안 되는 상태입니다. 이 상태로 진행해도 되는지를 WKQ 로 묻고 멈추십시오.
    - A "소유 테이블, 컬럼 일치": 다섯 컬럼이 같은 이름으로 나오고 형식이 위와 맞습니다. 3번으로 갑니다.
    - B "소유 테이블 아님": 결과가 0건입니다. list_tables 와 query_db 는 USER_TABLES, USER_TAB_COLUMNS 만 봅니다. WK-S11 도구는 스키마 이름 없이 DF_WADS_REPORT 를 읽으므로, 같은 이름의 동의어나 뷰로 다섯 컬럼을 읽을 수 있으면 원문 표시는 됩니다. 하지만 WADS 건수·추이를 query_db 로 묻는 질문은 되지 않습니다. 실제 스키마 이름, 같은 이름의 동의어나 뷰가 있는지, 그 다섯 컬럼 이름과 형식, 앱 계정 SELECT 권한, 그리고 "원문 표시만 되고 WADS 통계 질문은 안 되는 상태로 진행해도 되는지"를 WKQ 로 묻고 멈추십시오. 주인이 진행을 승인하면 3번으로 갑니다. 도구 코드에 스키마 이름을 붙이거나 지침을 바꾸지 마십시오(별도 승인).
    - C "멈춤": 테이블이 없거나, 권한이 없거나, 아래처럼 구조가 다르거나, 확인할 수 없습니다. 답이 올 때까지 멈춥니다.
@@ -273,10 +283,10 @@ WK-S10 을 하십시오. 이 단계는 사내 코드 파일을 바꾸지 않습�
 WK-S11 을 하십시오. WK-S10 판정이 A 이거나, B 이고 주인이 진행을 승인했으며, WK-S10 3번의 값을 받았을 때만 시작합니다. 아니면 멈추십시오. WK-S1 에서 P11 이 "전체 들어감"이었으면 1~3번은 건너뛰고 4·5번만 하십시오. run_tool.py 확인(4·5번)은 WK-S10 0번을 그대로 지킵니다.
 바뀐 점(요지):
 - 새 도구 get_wads_reports (tools/wads_reports.py)
-  - 입력: lot_cd(필수, 정확 일치), start_time·end_time(필수, END_TM 기준 [start, end), 오프셋 없는 시각은 KST), parameters(선택, PARAMETER 정확 일치, 최대 20개), max_reports(기본 5, 1~10)
+  - 입력: lot_cd(필수, 정확 일치), start_time·end_time(필수, END_TM 기준 [start, end), KST 벽시계 시각. 오프셋 없음이나 +09:00 만 받고 Z·+00:00 등 다른 오프셋은 "오프셋 없이 같은 KST 시각으로 다시 넣으라"는 검증 오류로 거부. 공유 시각 타입 PlantTime 은 그대로), parameters(선택, PARAMETER 정확 일치, 최대 20개), max_reports(기본 5, 1~10)
   - 조회: SET TRANSACTION READ ONLY 뒤에 고정 SELECT 한 문장만 실행합니다(SELECT LOTCD, CATEGORY, PARAMETER, END_TM, HTML FROM DF_WADS_REPORT WHERE … ORDER BY END_TM DESC). 값은 모두 바인드 변수로 넘깁니다.
   - 최신순 max_reports 건만 HTML(CLOB)을 읽고, 나머지는 키만 셉니다. 요약은 "WADS 리포트 N건 중 M건 표시(END_TM 최신순)."입니다.
-- 모델에게 가는 것은 키 표 wads_reports(lotcd, category, parameter, end_tm, displayed, html_bytes, note)뿐입니다. 원문은 리포트마다 정제한 HTML artifact(kind "wads-report") 파일로만 저장합니다. 원문이 4M자를 넘거나, 비었거나, 정제 뒤 남은 내용이 없으면 표시하지 않고 note 에 사유를 적습니다.
+- 모델에게 가는 것은 키 표 wads_reports(lotcd, category, parameter, end_tm, displayed, html_bytes, note, text)입니다. text 는 표시한 리포트마다 정제한 원문의 글자 부분입니다(제목, 표 행은 셀을 " | "로 이음, 그림은 "[그림: alt]"만, base64·style·태그 없음). 리포트당 3,000자, 호출당 15,000자 상한이고 넘으면 "…[잘림: …]" 또는 "[생략: …]"으로 표시합니다. 원문 HTML 은 리포트마다 정제한 HTML artifact(kind "wads-report") 파일로만 저장합니다. 원문이 4M자를 넘거나, 비었거나, 정제 뒤 남은 내용이 없으면 표시하지 않고 note 에 사유를 적습니다.
 - 정제(tools/wads_html.py)는 표준 라이브러리 html.parser 로 만든 허용 목록 방식입니다.
   - 내용째 지움: script, iframe, object, 인라인 svg 등
   - 속성 지움: 이벤트 속성(on*), href
@@ -287,13 +297,13 @@ WK-S11 을 하십시오. WK-S10 판정이 A 이거나, B 이고 주인이 진행
   sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
   다른 HTML artifact 의 CSP(sandbox allow-scripts ...), artifact_ref 형식, API 는 그대로입니다.
 - plugin.yaml, tools/registry.py: 등록 한 줄씩
-- instructions/behavior.md 한 줄: WADS 건수·목록·추이는 query_db(HTML 컬럼 제외)로, 원문은 get_wads_reports 로 처리합니다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않습니다.
-- instructions/domain-notes.md 한 줄: DF_WADS_REPORT 정의, HTML 은 query_db 로 읽지 않음
+- instructions/behavior.md 일곱 줄: WADS 건수·목록·추이는 query_db(HTML 컬럼 제외)로, 원문은 get_wads_reports 로 처리합니다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않습니다. good/bad wafer 는 리포트 키를 먼저 찾고 DF_GOOD_BAD_WF 를 같은 LOT_CD·OPER_PARA·END_TM 으로 조회합니다. 목록을 쪼개 load_wafer_maps 를 직접 호출합니다(execute_code·terminal 우회 금지, 예시 포함). PNG 가 'N/M lots' 이면 M lot 중 N lot 이라고 말하고 서버 경로를 쓰지 않습니다. 리포트 요약은 text 의 값만 쓰고 시각에 Z 를 붙이지 않습니다. '이번 달' 같은 기간은 END_TM 조건으로 넣습니다. 원문 도구가 0건이어도 기간 없이 다시 확인하기 전에는 없다고 단정하지 않습니다.
+- instructions/domain-notes.md 두 줄: DF_WADS_REPORT 정의(HTML 은 query_db 로 읽지 않음), DF_GOOD_BAD_WF 정의와 조인 키
 - 화면은 바꾸지 않습니다. 답변에 든 artifact 링크를 기존 화면(FW 단계)이 틀(iframe)로 띄웁니다. 갤러리에는 들어가지 않습니다.
-- 테스트: tests/test_wads_reports.py(새, 14건), test_yield_plugin.py 의 도구 목록에 get_wads_reports 추가
+- 테스트: tests/test_wads_reports.py(새, 21건), test_yield_plugin.py 의 도구 목록에 get_wads_reports 추가
 할 일:
 1. <사내 저장소> 맨 위에서 docs/porting/week/P11.patch 를 WK-1 규칙 4~5 대로 적용하십시오.
-2. <HERMES 루트> 에서 & $PY -m pytest yield_addons/tests/test_wads_reports.py yield_addons/tests/test_yield_plugin.py -q -p no:cacheprovider 를 실행하십시오. test_wads_reports.py 가 14 passed 인지 적습니다.
+2. <HERMES 루트> 에서 & $PY -m pytest yield_addons/tests/test_wads_reports.py yield_addons/tests/test_yield_plugin.py -q -p no:cacheprovider 를 실행하십시오. test_wads_reports.py 가 21 passed 인지 적습니다.
 3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
 4. CATEGORY 값 확인: WK-S10 판정이 A 일 때만 합니다. B 이면 "query_db 불가로 건너뜀"이라고 적습니다.
    WK-S10 1번처럼 & $PY -c 로 build/wads-check/cat.json 에 아래 JSON 을 쓰십시오.
@@ -2163,7 +2173,7 @@ index 9ba490b71e..b50396a720 100644
 
 ### P11. WADS 리포트 원문 표시 도구 (WK-S11)
 
-원본 커밋 `161ef6259a`(도구, 정제, CSP, 테스트)와 `52f124f95d`(지침 두 줄)를 합친 것입니다(2026-12-16). 경로는 HERMES 루트 기준입니다.
+원본 커밋 `161ef6259a`(도구, 정제, CSP, 테스트), `52f124f95d`(지침 두 줄), `d9df7f7fd3`(리포트 글자 text 열), `42804822b6`(KST 시각만), `d79d522339`(good/bad·맵·요약 지침)를 합친 것입니다(2026-12-16). 경로는 HERMES 루트 기준입니다.
 
 ````diff
 diff --git a/yield_addons/plugins/yield/dashboard/plugin_api.py b/yield_addons/plugins/yield/dashboard/plugin_api.py
@@ -2191,26 +2201,33 @@ index 685e05799a..c240d741cc 100644
          headers["Content-Length"] = str(path.stat().st_size)
          return Response(b"", media_type=ref["mime"], headers=headers)
 diff --git a/yield_addons/plugins/yield/instructions/behavior.md b/yield_addons/plugins/yield/instructions/behavior.md
-index 2753a75384..afcee3db6e 100644
+index 2753a75384..00dfa494d8 100644
 --- a/yield_addons/plugins/yield/instructions/behavior.md
 +++ b/yield_addons/plugins/yield/instructions/behavior.md
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,13 @@
  - 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다. wafer_item_id 없이 같은 LOT의 맵을 불량마다 따로 부를 때는 map_label에 불량 이름을 넣는다(검사는 oper로 제목에 붙는다).
  - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
  - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
 +- WADS 리포트의 건수·목록·추이는 query_db(DF_WADS_REPORT, HTML 컬럼 제외)로, 리포트 원문을 보여 달라는 요청은 get_wads_reports로 처리하고 그 artifact_refs markdown 줄을 그대로 답변에 넣는다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않는다.
++- WADS 리포트의 good/bad wafer는 DF_GOOD_BAD_WF를 리포트와 조인해 가져온다. 먼저 query_db로 DF_WADS_REPORT(HTML 컬럼 제외)에서 그 리포트의 LOTCD·CATEGORY·PARAMETER·END_TM을 찾고, DF_GOOD_BAD_WF를 LOT_CD=LOTCD, OPER_PARA=CATEGORY||'_'||PARAMETER, END_TM=같은 END_TM으로 조회한다. 리포트가 여러 건이면 END_TM별로 따로 답한다.
++- GOOD_WF·BAD_WF 목록의 맵은 목록을 ', '로 쪼개 마지막 '.' 앞을 LOT_ID, 뒤를 wafer 번호(정수)로 하고 같은 LOT_ID끼리 묶어 load_wafer_maps를 직접 호출한다. good과 bad는 따로 한 번씩 부르고(map_label에 good/bad, oper는 리포트 CATEGORY의 검사, 기간 없음), 목록 120장 이하는 백그라운드 대상이 아니므로 execute_code·write_file·terminal(run_tool.py)을 쓰지 않는다. 예: BAD_WF 'SYN4SA006.18, SYN4SA006.21, 4SA0LTT.20' → wafer_groups=[{"label":"bad","lot_id":"SYN4SA006","wf_ids":[18,21]},{"label":"bad","lot_id":"4SA0LTT","wf_ids":[20]}]. 목록 개수와 넘긴 wafer 수가 같은지 밝힌다.
++- 맵 PNG 제목에 'PNG N/M lots'가 있으면 lot별 그림은 M lot 중 N lot만 그려진 것이다. '전부 그렸다'고 하지 말고 'M lot 중 N lot'이라고 말한다. 답변 본문에 csv_path·result_dir 같은 서버 경로를 쓰지 않는다.
++- '이번 달'·'최근 3개월' 같은 WADS 기간 표현은 반드시 DF_WADS_REPORT.END_TM 조건(시작 ge, 끝 lt)으로 query_db filters와 get_wads_reports 기간에 넣는다. 기간 조건 없이 센 값을 그 기간의 값이라고 답하지 않는다.
++- WADS 리포트 요약·내용 질문은 get_wads_reports 결과 표의 text에 있는 값만 쓰고 근거 없는 해석을 덧붙이지 않는다. 그림(scatterplot, 맵)의 모양은 text에 없으므로 단정하지 않는다. text가 잘렸거나 생략됐으면 그렇다고 밝힌다. 도구 시각 인자는 KST 그대로 넘기고 Z(UTC)를 붙이지 않는다.
++- get_wads_reports가 0건이면 query_db로 기간 없이 그 LOTCD·PARAMETER의 리포트 유무와 END_TM 범위를 확인하기 전에는 리포트가 없다고 단정하지 않는다.
  
  ## 저수율과 그룹 기준
  
 diff --git a/yield_addons/plugins/yield/instructions/domain-notes.md b/yield_addons/plugins/yield/instructions/domain-notes.md
-index 775a1debe8..03b620db8b 100644
+index 775a1debe8..777be971d6 100644
 --- a/yield_addons/plugins/yield/instructions/domain-notes.md
 +++ b/yield_addons/plugins/yield/instructions/domain-notes.md
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,8 @@
  
  - 데이터 단위(사용자 확인, 2026-11-06): DF_BIN_JSON은 die level data이고, DF_WF_ALL_PRB_V2는 wafer level data다. wafer 수율·파라미터 조회(일별 포함)에는 DF_WF_ALL_PRB_V2만, die 위치·심볼·map 분석에는 DF_BIN_JSON을 사용한다. DF_BIN_JSON 행 수를 wafer 수로 세거나 wafer 수율 조회를 die 데이터 조회로 대체하지 않는다. DF_DIE_TO_WF_YLD는 더 이상 사용하지 않으므로 조회하지 않는다.
  - 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 DF_BIN_JSON.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. DF_BIN_JSON의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
 +- WADS 리포트(사용자 정의, 2026-12-16): DF_WADS_REPORT는 LOTCD(제품 코드), CATEGORY('PT1H_TEST'), PARAMETER(fail 파라미터 이름, 예 'IGATE(P)'), END_TM(KST), HTML(리포트 원문 CLOB: 트렌드 scatterplot, wafer list, 유사 parameter list, bad map)이다. HTML 원문은 query_db로 읽지 않는다.
++- WADS good/bad wafer(사용자 정의, 2026-12-16): DF_GOOD_BAD_WF는 리포트 1건당 1행이며 OPER_PARA(리포트 CATEGORY||'_'||PARAMETER, 예 'PT1H_TEST_IGATE(P)'), END_TM(리포트 END_TM과 같은 값, KST), LOT_CD(리포트 LOTCD), GOOD_WF·BAD_WF('LOT_ID.두 자리 wafer 번호'를 ', '로 이은 목록, 예 'TSSK226.15, TSSK545.03')다. 리포트와는 LOTCD=LOT_CD, CATEGORY||'_'||PARAMETER=OPER_PARA, END_TM=END_TM으로 조인한다. LOT_ID가 SYN으로 시작해도 같은 제품의 lot이다. DF_WADS_GOOD_BAD_LOT·DF_WADS_WF_LIST·DF_WADS_MAIN_OPER·WADS_TABLE은 쓰지 않는다.
  - 데이터 단위만으로 테이블의 한 행이 고유 wafer 하나 또는 고유 die 하나라고 단정하지 않는다. 상세 컬럼, 식별 키, 집계·재검사 규칙은 실제 schema와 확인된 업무 정의를 따른다.
  - 검사 단계가 명시되지 않은 “수율”은 PT1H를 뜻한다. 다른 test가 명시되면 해당 test를 따른다. 이 기본값은 검사를 명시한 질문의 자재(lot/wafer) 선정에 쓰지 않는다.
  - 자재 선정은 검사(공정)별로 독립이다. 여러 검사를 함께 요청하면 검사마다 그 검사의 측정 기록으로 따로 고르며 검사별 lot/wafer 목록이 달라도 된다. 한 검사로 고른 목록을 다른 검사에 쓰지 않는다.
@@ -2242,10 +2259,10 @@ index ae005419e0..e6b88380c1 100644
      return registry
 diff --git a/yield_addons/plugins/yield/tools/wads_html.py b/yield_addons/plugins/yield/tools/wads_html.py
 new file mode 100644
-index 0000000000..efceeb1729
+index 0000000000..98603c2100
 --- /dev/null
 +++ b/yield_addons/plugins/yield/tools/wads_html.py
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,181 @@
 +"""Allow-list sanitizer for WADS report HTML (standard library only).
 +
 +The reports are static documents: headings, tables, inline CSS and images (base64 ``<img>``, SVG only as a
@@ -2373,6 +2390,55 @@ index 0000000000..efceeb1729
 +    return "<img " in body or bool(re.sub(r"<[^>]*>", "", body).strip())
 +
 +
++class _Text(HTMLParser):
++    """Visible text of a sanitized report: one line per heading, paragraph, caption or table row (cells joined
++    by " | "); images become "[그림: alt]" without their data; styles are skipped."""
++    BLOCK = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "figcaption", "caption", "br", "table",
++             "figure", "section", "pre", "blockquote", "dt", "dd"}
++
++    def __init__(self):
++        super().__init__(convert_charrefs=True)
++        self.lines: list[str] = []
++        self.line: list[str] = []
++        self.skip = 0
++
++    def _flush(self):
++        text = re.sub(r"\s+", " ", "".join(self.line)).strip(" |")
++        if text:
++            self.lines.append(text)
++        self.line = []
++
++    def handle_starttag(self, tag, attrs):
++        if tag in ("style", "script"):
++            self.skip += 1
++        elif tag == "img":
++            alt = next((v for n, v in attrs if n == "alt" and v), "")
++            self.line.append(f" [그림: {alt}] " if alt else " [그림] ")
++        elif tag in ("td", "th") and self.line:
++            self.line.append(" | ")
++        elif tag in self.BLOCK:
++            self._flush()
++
++    def handle_endtag(self, tag):
++        if tag in ("style", "script"):
++            self.skip = max(0, self.skip - 1)
++        elif tag in self.BLOCK:
++            self._flush()
++
++    def handle_data(self, data):
++        if not self.skip:
++            self.line.append(data)
++
++
++def report_text(document: str) -> str:
++    """The text a reader sees in a sanitized report, without images, styles or markup."""
++    parser = _Text()
++    parser.feed(document)
++    parser.close()
++    parser._flush()
++    return "\n".join(parser.lines)
++
++
 +def sanitize_report_html(text: str) -> str:
 +    """A self-contained, script-free HTML document holding only the allowed parts of ``text``."""
 +    parser = _Sanitizer()
@@ -2380,43 +2446,65 @@ index 0000000000..efceeb1729
 +    return '<!DOCTYPE html><meta charset="utf-8">' + parser.result()
 diff --git a/yield_addons/plugins/yield/tools/wads_reports.py b/yield_addons/plugins/yield/tools/wads_reports.py
 new file mode 100644
-index 0000000000..f9a9f5125f
+index 0000000000..a01bae2dbf
 --- /dev/null
 +++ b/yield_addons/plugins/yield/tools/wads_reports.py
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,138 @@
 +"""Show WADS report originals (DF_WADS_REPORT.HTML) on screen as sanitized HTML artifacts.
 +
-+The model sees only the report keys; the HTML goes to artifact files. Counts, lists and trends of
-+reports stay with query_db.
++The model sees the report keys and, for each shown report, its text (headings, table rows, captions; no images,
++styles or markup), capped per report and per call. The HTML goes to artifact files only. Counts, lists and
++trends of reports stay with query_db.
 +"""
 +from __future__ import annotations
 +
 +import asyncio
++from datetime import datetime, timedelta
 +from typing import Annotated
 +
-+from pydantic import Field, StringConstraints, model_validator
++from pydantic import AfterValidator, Field, StringConstraints, model_validator
 +
 +from .query_db import _connection, _serialize
 +from .registry import ToolResult, ToolSpec
-+from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
-+from .wads_html import has_content, sanitize_report_html
++from .types import Contract, ResultTable, check_period_order, plant_local
++from .wads_html import has_content, report_text, sanitize_report_html
 +
 +MAX_REPORTS = 10
 +MAX_HTML_CHARS = 4 * 1024 * 1024  # a larger original is listed but not read or shown
 +KIND = "wads-report"  # the dashboard serves this kind under a script-free CSP
-+COLUMNS = ["lotcd", "category", "parameter", "end_tm", "displayed", "html_bytes", "note"]
++TEXT_CHARS = 3000         # per report; real reports are about 2,000 characters of text
++TOTAL_TEXT_CHARS = 15000  # per call
++COLUMNS = ["lotcd", "category", "parameter", "end_tm", "displayed", "html_bytes", "note", "text"]
 +SELECT = ("SELECT LOTCD, CATEGORY, PARAMETER, END_TM, HTML FROM DF_WADS_REPORT "
 +          "WHERE LOTCD = :lot_cd AND END_TM >= :start_time AND END_TM < :end_time{parameters} "
 +          "ORDER BY END_TM DESC, PARAMETER, CATEGORY")
 +
 +LotCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
 +Parameter = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
++KST_OFFSET = timedelta(hours=9)
++KST_RULE = ("KST wall time without an offset, e.g. 2026-11-01T00:00:00 (+09:00 is also accepted). "
++            "Z, +00:00 or any other offset is refused.")
++
++
++def _kst_wall_time(value: datetime) -> datetime:
++    """Report END_TM is KST wall time. A model that appends Z to a KST time would shift the period by nine hours,
++    so only naive or +09:00 bounds are accepted; the shared PlantTime conversion stays for the other tools."""
++    offset = value.utcoffset()
++    if offset is not None and offset != KST_OFFSET:
++        wall = value.replace(tzinfo=None).isoformat()
++        raise ValueError(f"start_time/end_time must be KST wall time without an offset; got offset {offset}. "
++                         f"Resend the same KST wall time without Z or offset, e.g. '{wall}', and keep every other "
++                         "argument unchanged.")
++    return plant_local(value)
++
++
++KstTime = Annotated[datetime, AfterValidator(_kst_wall_time)]
 +
 +
 +class WadsReportsInput(Contract):
 +    lot_cd: LotCode = Field(description="Product LOT code (DF_WADS_REPORT.LOTCD), exact, e.g. 4SS.")
-+    start_time: PlantTime = Field(description="Inclusive report END_TM. " + PLANT_TIME_RULE)
-+    end_time: PlantTime = Field(description="Exclusive report END_TM. " + PLANT_TIME_RULE)
++    start_time: KstTime = Field(description="Inclusive report END_TM. " + KST_RULE)
++    end_time: KstTime = Field(description="Exclusive report END_TM. " + KST_RULE)
 +    parameters: list[Parameter] = Field(default_factory=list, max_length=20, description=(
 +        "Exact PARAMETER names as stored, e.g. 'IGATE(P)'. Omit for every parameter."))
 +    max_reports: int = Field(default=5, ge=1, le=MAX_REPORTS, description=(
@@ -2440,7 +2528,7 @@ index 0000000000..f9a9f5125f
 +        cursor.execute(SELECT.format(parameters=in_list), binds)
 +        for lotcd, category, parameter, end_tm, html in cursor:
 +            row = {"lotcd": lotcd, "category": category, "parameter": parameter, "end_tm": _serialize(end_tm),
-+                   "displayed": False, "html_bytes": None, "note": ""}
++                   "displayed": False, "html_bytes": None, "note": "", "text": ""}
 +            if len(shown) < args.max_reports:
 +                # A CLOB locator knows its length: check it before reading the whole original.
 +                size = html.size() if callable(getattr(html, "size", None)) else len(html or "")
@@ -2452,11 +2540,28 @@ index 0000000000..f9a9f5125f
 +                    document = sanitize_report_html(text)
 +                    if has_content(document):
 +                        row["displayed"] = True
++                        row["text"] = report_text(document)
 +                        shown.append((f"WADS {lotcd} {parameter} {row['end_tm']}", document))
 +                    else:
 +                        row["note"] = "원문이 비어 있거나 정제 후 남은 내용이 없어 표시하지 않음"
 +            rows.append(row)
++    _cap_texts(rows)
 +    return rows, shown
++
++
++def _cap_texts(rows):
++    left = TOTAL_TEXT_CHARS
++    for row in rows:
++        text = row["text"]
++        if not text:
++            continue
++        if left <= 0:
++            row["text"] = f"[생략: 호출당 텍스트 상한 {TOTAL_TEXT_CHARS}자. max_reports를 줄이거나 parameters로 좁혀 다시 조회]"
++            continue
++        keep = min(len(text), TEXT_CHARS, left)
++        if keep < len(text):
++            row["text"] = text[:keep] + f"…[잘림: 전체 {len(text)}자 중 앞 {keep}자]"
++        left -= keep
 +
 +
 +async def get_wads_reports(args, ctx):
@@ -2477,16 +2582,18 @@ index 0000000000..f9a9f5125f
 +    registry.add(ToolSpec("get_wads_reports",
 +        "WADS 리포트(DF_WADS_REPORT) 원문을 화면에 보여 주는 전용 도구다. LOTCD와 리포트 END_TM 기간 [start, end)로 "
 +        "찾고 parameters로 PARAMETER를 정확히 거른다. END_TM 최신순 max_reports건(기본 5, 최대 10)의 원문을 "
-+        "정제한 HTML artifact로 저장하고, 표에는 키만 담는다. 답변에는 artifact_refs의 markdown 줄을 그대로 넣는다. "
++        "정제한 HTML artifact로 저장하고, 표의 text 열에 리포트마다 원문의 글자 부분(제목, 표 행, 그림 설명. 그림 자체는 없음)을 "
++        f"담는다(리포트당 {TEXT_CHARS}자, 호출당 {TOTAL_TEXT_CHARS}자 상한, 넘으면 잘림 표시). 리포트 요약·내용 질문은 이 text로 답한다. "
++        "답변에는 artifact_refs의 markdown 줄을 그대로 넣는다. "
 +        "리포트 건수·목록·추이 같은 통계는 이 도구가 아니라 query_db로 조회한다. "
 +        "리포트 END_TM 기간은 맵 측정 기간이 아니다.",
 +        WadsReportsInput, get_wads_reports, read_only=True, effect="artifact"))
 diff --git a/yield_addons/tests/test_wads_reports.py b/yield_addons/tests/test_wads_reports.py
 new file mode 100644
-index 0000000000..f050438813
+index 0000000000..3379518735
 --- /dev/null
 +++ b/yield_addons/tests/test_wads_reports.py
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,192 @@
 +"""get_wads_reports: WADS report originals shown as sanitized, script-free HTML artifacts (fake Oracle, no secrets)."""
 +import json
 +import sqlite3
@@ -2568,12 +2675,44 @@ index 0000000000..f050438813
 +                start_time="2026-11-05T00:00:00", end_time="2026-11-05T09:00:00")["status"] == "empty"
 +
 +
-+def test_html_reaches_only_the_artifact_never_the_model(registered, wads, workdir):
++def test_model_gets_report_text_but_no_markup_images_or_script(registered, wads, workdir):
 +    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD)
-+    assert "SECRET_BODY_MARKER" not in json.dumps(out, ensure_ascii=False)
-+    assert "SECRET_BODY_MARKER" in artifact_texts(out)[0]
++    text = out["tables"][0]["preview_rows"][0]["text"]
++    assert text.splitlines()[0] == "WADS IGATE(P) day 12"
++    assert "LOT_ID" in text and "4SSABCD" in text and "SECRET_BODY_MARKER" in text and "[그림: trend]" in text
++    model = json.dumps(out, ensure_ascii=False)
++    for banned in ("base64", "iVBORw0KGgo", "alert(", "<script", "<table", "<td", "inner", "color:red", "evil.example"):
++        assert banned not in model, banned
 +    csv = Path(out["tables"][0]["csv_path"]).read_text(encoding="utf-8")
-+    assert "SECRET_BODY_MARKER" not in csv and "<" not in csv
++    assert "base64" not in csv and "<td" not in csv
++    assert all(row["text"] == "" for row in out["tables"][0]["preview_rows"] if not row["displayed"])
++
++
++def test_report_text_keeps_table_rows_and_numbers():
++    text = plugin_module("tools.wads_html").report_text(plugin_module("tools.wads_html").sanitize_report_html(
++        "<html><body><style>td{color:red}</style><h3>2. Wafer list</h3>"
++        "<table><tr><th>#</th><th>LOT_ID</th><th>fail rate (%)</th></tr><tr><td>1</td><td>4SSTQXD</td><td>1.77</td></tr></table>"
++        f"<figure><img alt=\"bad map 1\" src=\"{PNG}\"><figcaption>#1 4SSTQXD.22 IGATE(P) 50/2821 chip</figcaption></figure>"
++        "<script>document.write('INJECTED')</script></body></html>"))
++    assert text.splitlines() == ["2. Wafer list", "# | LOT_ID | fail rate (%)", "1 | 4SSTQXD | 1.77",
++                                 "[그림: bad map 1]", "#1 4SSTQXD.22 IGATE(P) 50/2821 chip"]
++
++
++def test_text_is_capped_per_report_and_per_call(registered, fake_db, tmp_path, workdir):
++    module = plugin_module("tools.wads_reports")
++    long_html = "<html><body>" + "".join(f"<p>{i:05d} " + "x" * 94 + "</p>" for i in range(60)) + "</body></html>"
++    with sqlite3.connect(tmp_path / "oracle.db") as db:
++        db.execute("CREATE TABLE DF_WADS_REPORT (LOTCD, CATEGORY, PARAMETER, END_TM, HTML)")
++        db.executemany("INSERT INTO DF_WADS_REPORT VALUES (?, ?, ?, ?, ?)",
++                       [("4SC", "PT1H_TEST", f"P{day}", f"2026-11-{day:02d} 10:00:00", long_html) for day in range(1, 11)])
++    out = call(registered, "get_wads_reports", lot_cd="4SC", max_reports=10, **PERIOD)
++    texts = [row["text"] for row in out["tables"][0]["preview_rows"]]
++    full = len(module.report_text(module.sanitize_report_html(long_html)))
++    assert full > module.TEXT_CHARS
++    kept = module.TOTAL_TEXT_CHARS // module.TEXT_CHARS
++    assert all(t.endswith(f"…[잘림: 전체 {full}자 중 앞 {module.TEXT_CHARS}자]") for t in texts[:kept])
++    assert all(t.startswith("[생략: 호출당 텍스트 상한") for t in texts[kept:]) and len(texts[kept:]) == 10 - kept
++    assert len(out["artifact_refs"]) == 10
 +
 +
 +def test_sanitized_artifact_keeps_data_images_and_drops_active_content(registered, wads, workdir):
@@ -2631,6 +2770,22 @@ index 0000000000..f050438813
 +    assert out["summary"].startswith("WADS 리포트 3건 중 1건 표시") and len(out["artifact_refs"]) == 1
 +    rows = out["tables"][0]["preview_rows"]
 +    assert [row["displayed"] for row in rows] == [False, False, True] and rows[0]["note"] and rows[1]["note"]
++
++
++@pytest.mark.parametrize("suffix", ["Z", "+00:00", "-05:00"])
++def test_offset_other_than_kst_is_refused_with_the_wall_time_to_resend(registered, wads, workdir, suffix):
++    out = call(registered, "get_wads_reports", lot_cd="4SS", parameters=["GATE_OX(G)"],
++               start_time="2026-11-05T09:00:00" + suffix, end_time="2026-11-05T09:00:01" + suffix)
++    assert out["status"] == "error" and out["error_type"] == "ValidationError"
++    assert "without an offset" in out["error"] and "'2026-11-05T09:00:00'" in out["error"]
++
++
++@pytest.mark.parametrize("suffix", ["", "+09:00"])
++def test_kst_wall_time_with_or_without_plus_nine_reads_the_same_report(registered, wads, workdir, suffix):
++    out = call(registered, "get_wads_reports", lot_cd="4SS", parameters=["GATE_OX(G)"],
++               start_time="2026-11-05T09:00:00" + suffix, end_time="2026-11-05T09:00:01" + suffix)
++    assert out["summary"].startswith("WADS 리포트 1건 중 1건")
++    assert out["scope"]["get_wads_reports"]["start_time"] == "2026-11-05 09:00:00"
 diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
 index 6a210ba865..f00246840b 100644
 --- a/yield_addons/tests/test_yield_plugin.py
