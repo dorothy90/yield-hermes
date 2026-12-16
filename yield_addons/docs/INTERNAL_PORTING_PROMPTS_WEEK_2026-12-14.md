@@ -4,11 +4,14 @@
 
 이 문서는 지난 1주일 동안 원본 저장소(`yield-hermes`, 브랜치 `yield/original-plus-tools`)에 들어간 커밋 중 사내에 옮길 것만 작은 단계로 나눈 것입니다. **모든 단계는 주인의 사내 저장소(Y-agent)에 적용합니다.** 원본 저장소를 새로 clone해 고치는 것이 아닙니다. 백엔드 전체를 갱신하거나 교체하는 단계는 없습니다. 단계마다 바뀐 파일만 옮깁니다.
 
-사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P10)을 넣었습니다. 커밋 해시는 참고용입니다.
+사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P13)을 넣었습니다. 커밋 해시는 참고용입니다.
+
+2026-12-16 추가: WADS 리포트 원문 표시(WK-S10, WK-S11, 패치 P11)와 새 사번 첫 대화의 Hermes 환영·프로필 안내 끄기(WK-S12, 패치 P12·P13). 번호는 뒤에 붙였지만 배포(WK-S8) 전에 합니다.
 
 ## 쓰는 순서
 
-- WK-1을 처음 한 번 붙입니다. 그다음 WK-S1부터 WK-S9까지 하나씩 붙입니다.
+- WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -45,10 +48,15 @@
 | `c6b7c21486` | 맵 PNG 제목에 이름표·검사, 본문 맵 그림 폭을 같게 | yield 플러그인 + 웹 | 넣음 | WK-S5 (P4), WK-S6 (P6) |
 | `0a94e017e1` | 한글 글꼴(나눔고딕, OFL)을 플러그인에 넣어 PNG 제목 이름표를 항상 그림 | yield 플러그인 | 넣음 | WK-S5 (P9 + 글꼴 파일 반입) |
 | `bf8e9fc46f`, `71a69962cd` | 분해형(NFD) 한글 이름표를 조합형(NFC)으로 바꿔 PNG 제목에 □ 대신 글자를 그림 | yield 플러그인 | 넣음 | WK-S5 (P10) |
+| `161ef6259a` | WADS 리포트 원문 표시 도구 `get_wads_reports`, HTML 정제(`wads_html.py`), WADS 전용 CSP | yield 플러그인 | 넣음 | WK-S11 (P11) |
+| `52f124f95d` | behavior.md·domain-notes.md에 WADS 지침 한 줄씩 | yield 플러그인 | 넣음 | WK-S11 (P11) |
+| `bb3340c5dc` | 엔진 설정 `onboarding.first_contact: off`(첫 메시지 안내를 붙이지 않음) | 엔진(작은 패치) | 넣음 | WK-S12 (P12). 엔진 테스트 `tests/agent/test_onboarding.py` 변경은 뺌 |
+| `47cb2dcf93` | 설정 템플릿과 router.py가 사번 홈에 `first_contact: off` | yield 플러그인 | 넣음 | WK-S12 (P13) |
+| (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
 
-`src/`(회사 FastAPI 게이트웨이)를 고치는 단계는 없습니다. 바뀐 곳은 모두 `<HERMES 루트>/yield_addons` 안과 프론트 파드가 내주는 `dist`입니다. 배포(WK-S8)는 기존 배포 절차로 바뀐 파일이 이미지에 들어가게 하는 것뿐이고, 주인 승인 뒤에 합니다.
+`src/`(회사 FastAPI 게이트웨이)를 고치는 단계는 없습니다. 바뀐 곳은 `<HERMES 루트>/yield_addons` 안, 프론트 파드가 내주는 `dist`, 그리고 WK-S12의 P12가 고치는 `<HERMES 루트>` 안 엔진 파일 두 개(`agent/onboarding.py`, `hermes_cli/config_defaults.py`)입니다. 배포(WK-S8)는 기존 배포 절차로 바뀐 파일이 이미지에 들어가게 하는 것뿐이고, 주인 승인 뒤에 합니다.
 
 ---
 
@@ -67,8 +75,8 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다.
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다.
-4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P10.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S8, WK-S9 입니다.
+4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P13.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
 7. 모르는 값은 추측하지 않습니다. docs/porting/WEEK_QUESTIONS.md 에 WKQ-번호로 질문을 쓰고 멈춥니다.
@@ -85,7 +93,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S9)
+## 단계 프롬프트 (WK-S1~WK-S12)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -94,7 +102,7 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
 1. <사내 저장소>에서 git status --short 를 실행해 기록하십시오. 규칙 11 의 파일을 뺀 커밋 안 된 변경이 있으면 그 목록을 질문으로 올리고 멈추십시오.
 1-1. 부록 P 를 패치 파일로 뽑으십시오. <사내 저장소> 맨 위에서 아래 한 줄을 그대로 실행합니다(문서를 UTF-8 로 읽고, 네 개 백틱 diff 블록 안만 LF 로 저장합니다).
    & $PY -c "import re,pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').replace(chr(13)+chr(10),chr(10)); f=chr(96)*4; o=pathlib.Path('docs/porting/week'); o.mkdir(parents=True,exist_ok=True); m=re.findall('^### (P[0-9]+)[.].*?\n'+f+'diff\n(.*?)^'+f+'\n', d, re.S|re.M); [open(o/(k+'.patch'),'w',encoding='utf-8',newline=chr(10)).write(v) for k,v in m]; print(sorted(k for k,_ in m))" "<설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md"
-   출력이 P1 부터 P10 까지 열 개인지 확인하십시오. 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
+   출력이 P1 부터 P13 까지 열세 개인지 확인하십시오(문자열 순 정렬이라 'P1', 'P10', 'P11', 'P12', 'P13', 'P2', … 로 나옵니다). 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
 2. <HERMES 루트>에서 플러그인 테스트를 돌려 passed/failed/skipped 수를 기록하십시오:
    & $PY -m pytest yield_addons/tests -q -p no:cacheprovider
    이미 실패하는 테스트가 있으면 이름을 모두 적으십시오. 이후 단계는 "새 실패 0"으로 판정합니다.
@@ -106,6 +114,9 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
    P4, P9, P10 은 같은 파일을 차례로 고쳐서, 뒤 패치가 들어가 있으면 앞 패치의 --reverse --check 는 실패합니다(P9 가 들어가면 P4 가, P10 이 들어가면 P9 가 실패). 그래서 이 셋은 뒤에서부터 판정합니다. P10 의 --reverse --check 가 통과하면 P4, P9, P10 모두 "전체 들어감"입니다(P10 문맥은 P4 의 제목 코드와 P9 테스트 끝에 걸쳐 있음). P10 이 실패하면 P9 를, P9 도 실패하면 P4 를 같은 방법으로 봅니다. 앞 패치의 역방향 실패만으로 "일부만"이라 적고 손으로 다시 넣지 않습니다.
    - WK-S6: yield_addons/yagent_frontend/harness_console/src/web/web.css 에 web-inline-map-reference, artifact-presentation.tsx 에 ref.mime.startsWith('image/')
    - WK-S7: yield_addons/prepare_runtime.py 에 "npm", yield_addons/router.py 에 .no-bundled-skills, yield_addons/config.yaml.template 에 dispatch_in_gateway
+   - WK-S11 (P11): yield_addons/plugins/yield/tools/wads_reports.py 파일, yield_addons/plugins/yield/dashboard/plugin_api.py 에 HTML_CSP_BY_KIND
+   - WK-S12: P12 는 agent/onboarding.py 에 "first_contact", P13 은 yield_addons/config.yaml.template 에 first_contact
+   P11 은 P2 가 고친 test_yield_plugin.py 의 도구 목록 줄을, P13 은 P8 이 넣은 config.yaml.template 줄 바로 앞을 고칩니다. 그래서 P11·P13 이 들어간 뒤에는 P2·P8 의 --reverse --check 가 실패합니다. WK-S1 은 WK-S11·WK-S12 전에 합니다. 나중에 다시 판정할 때 P11·P13 이 "전체 들어감"이면, P2·P8 의 역방향 실패만으로 "일부만"이라 적지 말고 그 파일의 해당 줄을 직접 보고 판정하십시오.
 4. 웹 화면 폴더(yield_addons/yagent_frontend/harness_console)가 없으면 WK-S6 은 "FW 미진행으로 건너뜀"으로 적으십시오.
 5. 기록을 마치고 표를 보고한 뒤 멈추십시오.
 ```
@@ -221,14 +232,134 @@ WK-S7 을 하십시오. P7, P8 마다 WK-S1 에서 "전체 들어감"이었으�
 4. 결과를 기록하고 보고한 뒤 멈추십시오.
 ```
 
+### WK-S10. 사내 WADS 테이블 확인 (읽기만, 2026-12-16 추가)
+
+```text
+WK-S10 을 하십시오. 이 단계는 사내 코드 파일을 바꾸지 않습니다. 확인용 결과 폴더만 만들었다가 지웁니다.
+사내 WADS 테이블에는 실제 데이터가 있습니다. 원본 저장소의 더미 적재는 옮기지 않습니다. 테이블을 만들거나, 행을 넣거나, 고치지 마십시오.
+원본 도구(WK-S11)가 읽는 테이블은 DF_WADS_REPORT 하나입니다. 다른 WADS 테이블(DF_WADS_GOOD_BAD_LOT 등)은 이번 이식에서 쓰지 않습니다. 기대하는 모양은 다음과 같습니다.
+- LOTCD: 문자. 제품 코드(예: 4SS)
+- CATEGORY: 문자. 원본 데이터의 값은 'PT1H_TEST' 하나
+- PARAMETER: 문자. fail 파라미터 이름(예: 'IGATE(P)')
+- END_TM: TIMESTAMP 또는 DATE. KST 벽시계 시각
+- HTML: CLOB. 리포트 원문. 구성은 트렌드 scatterplot, wafer list 표, 유사 parameter list 표, bad map 10개입니다. 그림은 모두 <img> 의 base64(data:image/...)이고 스크립트는 없습니다.
+0. 이 단계와 WK-S11 의 run_tool.py 확인은 공통으로 다음을 지킵니다.
+   - 백엔드 PROGRESS.md 의 S5 에서 list_tables 확인을 한 곳(사내 Oracle 에 닿는 곳)에서, 그곳의 python 으로 실행합니다. 그곳이 이 Windows PC 가 아니면 쓸 python 경로와 셸을 먼저 적으십시오.
+   - 모든 명령은 Set-Location -LiteralPath <HERMES 루트> 뒤에 실행합니다. 명령마다 $LASTEXITCODE 를 적습니다.
+   - 결과 폴더 위치: HERMES_DASHBOARD_FILES_ROOT 가 설정되어 있으면 run_tool.py 는 --workdir 대신 그 폴더(사번 Files 영역)에 결과를 씁니다. Test-Path Env:HERMES_DASHBOARD_FILES_ROOT 로 있는지만 보고(값은 출력하지 않음), True 이면 이 PowerShell 세션에서만 Remove-Item Env:HERMES_DASHBOARD_FILES_ROOT 를 한 뒤 실행합니다.
+   - build/wads-check 가 이미 있으면 지우거나 재사용하지 말고 멈추십시오.
+   - 실제 리포트 HTML 과 인자 JSON 은 커밋하지 않습니다. 오류나 질문으로 멈출 때도 멈추기 전에 build/wads-check 를 지웁니다.
+1. 인자 JSON 파일은 & $PY -c 로 UTF-8(BOM 없음)로 쓰십시오. PowerShell 의 > , Out-File, Set-Content 는 BOM 때문에 JSON 읽기가 깨질 수 있어 쓰지 않습니다. 예:
+   & $PY -c "import json,pathlib; p=pathlib.Path('build/wads-check'); p.mkdir(parents=True,exist_ok=True); (p/'cols.json').write_text(json.dumps({'table':'DF_WADS_REPORT'}),encoding='utf-8')"
+   그다음:
+   & $PY yield_addons/plugins/yield/run_tool.py list_tables --args-file build/wads-check/cols.json --workdir build/wads-check
+   출력의 status, summary 를 적고, 결과 폴더(build/wads-check/yield_results/<result_id>/list_tables.csv)의 COLUMN_NAME, DATA_TYPE 을 표로 적습니다.
+2. 판정은 A, B, C 중 하나로 적습니다.
+   - A "소유 테이블, 컬럼 일치": 다섯 컬럼이 같은 이름으로 나오고 형식이 위와 맞습니다. 3번으로 갑니다.
+   - B "소유 테이블 아님": 결과가 0건입니다. list_tables 와 query_db 는 USER_TABLES, USER_TAB_COLUMNS 만 봅니다. WK-S11 도구는 스키마 이름 없이 DF_WADS_REPORT 를 읽으므로, 같은 이름의 동의어나 뷰로 다섯 컬럼을 읽을 수 있으면 원문 표시는 됩니다. 하지만 WADS 건수·추이를 query_db 로 묻는 질문은 되지 않습니다. 실제 스키마 이름, 같은 이름의 동의어나 뷰가 있는지, 그 다섯 컬럼 이름과 형식, 앱 계정 SELECT 권한, 그리고 "원문 표시만 되고 WADS 통계 질문은 안 되는 상태로 진행해도 되는지"를 WKQ 로 묻고 멈추십시오. 주인이 진행을 승인하면 3번으로 갑니다. 도구 코드에 스키마 이름을 붙이거나 지침을 바꾸지 마십시오(별도 승인).
+   - C "멈춤": 테이블이 없거나, 권한이 없거나, 아래처럼 구조가 다르거나, 확인할 수 없습니다. 답이 올 때까지 멈춥니다.
+   - 구조가 다른 경우: 이름이 다르거나(예: LOT_CD, END_TIME), 컬럼이 빠졌거나, HTML 이 CLOB 이나 문자 형식이 아니거나, 키와 원문이 다른 테이블로 나뉘어 있으면 멈추십시오. 다른 점을 "원본 기대 / 사내 실제" 표로 질문하십시오. 도구, 지침, 테스트를 사내 이름에 맞춰 혼자 고치지 마십시오.
+3. 화면 시험(WK-S9 6·7번)에 쓸 값을 WKQ 로 주인에게 물으십시오.
+   - 실제 리포트 한 건의 LOTCD, PARAMETER, END_TM 날짜
+   - 리포트가 6건 이상 있는 LOTCD 와 기간 하나
+   - 사내 리포트 한 건에 든 그림 수와 표 수. 주인이 알려 준 사내 구성(트렌드 scatterplot 1, wafer list 표, 유사 parameter list 표, bad map 10)이면 그림 11, 표 2 이상입니다
+   값은 WEEK_QUESTIONS.md 의 답 칸에서만 읽습니다. HTML 원문은 어디에도 출력하지 않습니다.
+4. build/wads-check 를 지우고, 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S11. WADS 리포트 원문 표시 도구 (원본 161ef6259a, 52f124f95d, 2026-12-16 추가)
+
+```text
+WK-S11 을 하십시오. WK-S10 판정이 A 이거나, B 이고 주인이 진행을 승인했으며, WK-S10 3번의 값을 받았을 때만 시작합니다. 아니면 멈추십시오. WK-S1 에서 P11 이 "전체 들어감"이었으면 1~3번은 건너뛰고 4·5번만 하십시오. run_tool.py 확인(4·5번)은 WK-S10 0번을 그대로 지킵니다.
+바뀐 점(요지):
+- 새 도구 get_wads_reports (tools/wads_reports.py)
+  - 입력: lot_cd(필수, 정확 일치), start_time·end_time(필수, END_TM 기준 [start, end), 오프셋 없는 시각은 KST), parameters(선택, PARAMETER 정확 일치, 최대 20개), max_reports(기본 5, 1~10)
+  - 조회: SET TRANSACTION READ ONLY 뒤에 고정 SELECT 한 문장만 실행합니다(SELECT LOTCD, CATEGORY, PARAMETER, END_TM, HTML FROM DF_WADS_REPORT WHERE … ORDER BY END_TM DESC). 값은 모두 바인드 변수로 넘깁니다.
+  - 최신순 max_reports 건만 HTML(CLOB)을 읽고, 나머지는 키만 셉니다. 요약은 "WADS 리포트 N건 중 M건 표시(END_TM 최신순)."입니다.
+- 모델에게 가는 것은 키 표 wads_reports(lotcd, category, parameter, end_tm, displayed, html_bytes, note)뿐입니다. 원문은 리포트마다 정제한 HTML artifact(kind "wads-report") 파일로만 저장합니다. 원문이 4M자를 넘거나, 비었거나, 정제 뒤 남은 내용이 없으면 표시하지 않고 note 에 사유를 적습니다.
+- 정제(tools/wads_html.py)는 표준 라이브러리 html.parser 로 만든 허용 목록 방식입니다.
+  - 내용째 지움: script, iframe, object, 인라인 svg 등
+  - 속성 지움: 이벤트 속성(on*), href
+  - img: data:image/(png|jpeg|gif|webp|svg+xml);base64 만 남기고, 외부 URL img 는 지움
+  - style: url( 이나 @import 가 든 것은 지움
+  - 남김: 표, 제목, figure, style
+- dashboard/plugin_api.py: kind 가 wads-report 인 artifact 에만 다음 CSP 를 줍니다.
+  sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  다른 HTML artifact 의 CSP(sandbox allow-scripts ...), artifact_ref 형식, API 는 그대로입니다.
+- plugin.yaml, tools/registry.py: 등록 한 줄씩
+- instructions/behavior.md 한 줄: WADS 건수·목록·추이는 query_db(HTML 컬럼 제외)로, 원문은 get_wads_reports 로 처리합니다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않습니다.
+- instructions/domain-notes.md 한 줄: DF_WADS_REPORT 정의, HTML 은 query_db 로 읽지 않음
+- 화면은 바꾸지 않습니다. 답변에 든 artifact 링크를 기존 화면(FW 단계)이 틀(iframe)로 띄웁니다. 갤러리에는 들어가지 않습니다.
+- 테스트: tests/test_wads_reports.py(새, 14건), test_yield_plugin.py 의 도구 목록에 get_wads_reports 추가
+할 일:
+1. <사내 저장소> 맨 위에서 docs/porting/week/P11.patch 를 WK-1 규칙 4~5 대로 적용하십시오.
+2. <HERMES 루트> 에서 & $PY -m pytest yield_addons/tests/test_wads_reports.py yield_addons/tests/test_yield_plugin.py -q -p no:cacheprovider 를 실행하십시오. test_wads_reports.py 가 14 passed 인지 적습니다.
+3. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
+4. CATEGORY 값 확인: WK-S10 판정이 A 일 때만 합니다. B 이면 "query_db 불가로 건너뜀"이라고 적습니다.
+   WK-S10 1번처럼 & $PY -c 로 build/wads-check/cat.json 에 아래 JSON 을 쓰십시오.
+   {"table": "DF_WADS_REPORT", "group_by": ["CATEGORY"], "aggregates": [{"function": "count", "alias": "N"}]}
+   그다음 & $PY yield_addons/plugins/yield/run_tool.py query_db --args-file build/wads-check/cat.json --workdir build/wads-check 를 실행합니다. HTML 컬럼은 고르지 않습니다.
+   'PT1H_TEST' 외의 값이 있으면 값과 건수를 적으십시오. domain-notes.md 줄을 고칠지는 질문으로 올리고, 혼자 고치지 마십시오.
+5. 실제 읽기: WK-S10 3번 답의 키로 아래 JSON 을 build/wads-check/one.json 에 쓰십시오(4번과 같은 방법).
+   {"lot_cd": "<LOTCD>", "parameters": ["<PARAMETER>"], "start_time": "<END_TM 날짜>T00:00:00", "end_time": "<다음 날짜>T00:00:00", "max_reports": 1}
+   그다음 & $PY yield_addons/plugins/yield/run_tool.py get_wads_reports --args-file build/wads-check/one.json --workdir build/wads-check 를 실행합니다.
+   - 적을 것: 출력의 status, summary, 결과 폴더 wads_reports.csv 의 displayed, html_bytes, note. 결과 폴더가 build/wads-check/yield_results 아래인지도 적습니다.
+   - status 가 empty 이거나 displayed 가 True 인 행이 없으면 아래 개수 세기는 하지 말고, note 를 적어 질문으로 올리십시오.
+   - 결과 폴더의 .html 파일 하나에서 다음 세 가지 개수를 셉니다. 원문은 출력하지 않고 개수만 적습니다.
+     & $PY -c "import pathlib,sys; t=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').lower(); print(t.count('<img '), t.count('<table'), t.count('<script'))" "<html 파일 경로>"
+     기대값: img 와 table 은 WK-S10 3번에서 주인이 알려 준 수(보통 img 11, table 2 이상), script 는 0
+   - img 가 기대보다 적으면 사내 원문에 허용하지 않는 그림 형식(외부 URL img, 인라인 svg 등)이 있을 수 있습니다. 개수만 적어 질문으로 올리십시오. 정제 규칙을 혼자 넓히지 마십시오.
+   - 오류가 나면 분류만 적고(ORA-00942 테이블 없음, ORA-01031 권한 없음, DPY-4024 시간 초과 등) 질문으로 올리십시오.
+6. build/wads-check 를 지우고, 결과를 기록하고 보고한 뒤 멈추십시오.
+```
+
+### WK-S12. 새 사번 첫 대화의 환영·프로필 안내 끄기 (원본 bb3340c5dc, 47cb2dcf93, 2026-12-16 추가)
+
+```text
+WK-S12 를 하십시오. WK-S1 에서 "전체 들어감"이었던 패치(P12, P13)는 건너뜁니다. 이 단계는 <HERMES 루트> 안 엔진 파일 두 개를 작은 패치로 고칩니다. 엔진 전체를 갱신하거나 교체하지 않습니다.
+배경:
+- 엔진(Hermes)은 설치 뒤 첫 메시지에 시스템 메모를 붙입니다. 그러면 모델이 답 끝에 "Hermes에 처음 오신 것을 환영합니다 — /help 를 치면 … 사용자 프로필을 만들어 … 만드시겠어요?" 같은 안내를 씁니다.
+- 메모 문구는 agent/onboarding.py 의 PLAIN_INTRO_NOTE 와 profile_build_directive 입니다. first_contact_turn_note 가 둘 중 하나를 고르고, tui_gateway/prompt_turn.py 와 gateway/run_turn_prepare.py 가 그 결과를 붙입니다.
+- 기존 설정 onboarding.profile_build: off 는 프로필 제안만 끄고 자기소개 안내는 남깁니다.
+바뀐 점(요지):
+- P12(엔진)
+  - agent/onboarding.py: config 의 onboarding.first_contact 가 "off"(대소문자, 앞뒤 공백 무시)이면 first_contact_turn_note 가 None 을 돌려줍니다. 메모를 붙이지 않고 profile_build_offered 표시도 남기지 않습니다.
+  - hermes_cli/config_defaults.py: DEFAULT_CONFIG["onboarding"] 에 "first_contact": "on" 한 줄
+  - 기본값 on 에서는 엔진 동작이 그대로입니다. 다른 엔진 파일은 바꾸지 않습니다.
+  - 원본의 엔진 테스트 변경(tests/agent/test_onboarding.py)은 사내에 엔진 테스트 폴더가 없을 수 있어 패치에서 뺐습니다. 대신 P13 테스트와 아래 5번 명령이 엔진 코드를 실제로 불러 확인합니다.
+- P13(yield)
+  - config.yaml.template: onboarding.first_contact: "off"
+  - router.py _prepare_home: 새 사번 홈과 이미 있는 사번 홈 모두에 onboarding.first_contact 를 "off" 로 넣습니다. 학습 끔 스위치를 넣는 자리와 같고, 다른 설정은 그대로 둡니다. 이미 있는 사번 홈에는 그 사번의 dashboard 가 다음에 시작될 때 들어갑니다.
+  - 테스트: tests/test_first_contact_off.py(새, 1건)
+할 일:
+1. 엔진 구조 확인: <HERMES 루트>/agent/onboarding.py 에 "def first_contact_turn_note" 와 "PLAIN_INTRO_NOTE" 가 있는지 Select-String -SimpleMatch 로 찾으십시오. 있으면 그 함수의 인자(config, config_path, session_history_empty, install_has_prior_sessions), 첫 조기 반환 검사, profile_build_mode 와 mark_seen 호출 위치를 적고, hermes_cli 아래에서 DEFAULT_CONFIG 의 "onboarding" 사전 위치를 적으십시오. 하나라도 원본과 대응이 불분명하면 질문하고 멈추십시오. 함수가 없으면 사내 엔진이 이 구조 이전 버전입니다. "엔진 첫 대화 안내 구조 다름"을 질문으로 올리고 멈추십시오. 엔진을 통째로 갱신하지 마십시오.
+2. docs/porting/week/P12.patch 를 WK-1 규칙 4~5 대로 적용하십시오. 손으로 옮겨야 하면 아래 두 군데만 바꿉니다.
+   - agent/onboarding.py 의 first_contact_turn_note 안: "if not session_history_empty or install_has_prior_sessions" 로 시작하는 첫 검사(return None 하는 곳) 바로 뒤에 아래 두 줄을 넣습니다. 들여쓰기는 그 함수 본문과 같게 합니다. 이 검사는 profile_build 를 보거나 mark_seen 을 부르기 전에 있어야 합니다.
+     if str(_onboarding_section(config).get("first_contact", "")).strip().lower() == "off":
+         return None
+     _onboarding_section 이 없는 버전이면 대신 아래 세 줄을 씁니다(Mapping 은 파일에 이미 import 된 것, 없으면 from collections.abc import Mapping).
+     section = config.get("onboarding") if isinstance(config, Mapping) else None
+     if isinstance(section, Mapping) and str(section.get("first_contact", "")).strip().lower() == "off":
+         return None
+     다른 설정 파일은 고치지 않습니다.
+   - DEFAULT_CONFIG 의 "onboarding" 사전: Select-String 으로 hermes_cli 아래에서 "profile_build": "ask" 를 찾아, 그 줄 바로 뒤에 "first_contact": "on", 한 줄을 넣습니다.
+3. <사내 저장소> 맨 위에서 docs/porting/week/P13.patch 를 적용하십시오. P8(WK-S7)과 P12 뒤입니다. 설정 파일에 쓰는 값은 따옴표를 붙인 "off" 입니다(따옴표 없는 off 는 YAML 에서 false 로 읽혀 꺼지지 않습니다).
+   사내에서 router.py 를 쓰지 않고 게이트웨이(src/)나 배포 설정이 사번 config.yaml 을 만들면, router.py hunk 는 적용하되 그쪽 반영은 하지 마십시오. 대신 파일 이름과 줄을 질문으로 올리십시오(WK-S3 2번과 같음).
+4. <HERMES 루트> 에서 & $PY -m pytest yield_addons/tests/test_first_contact_off.py -q -p no:cacheprovider 가 1 passed 인지 확인하십시오. 이 테스트는 엔진을 별도 프로세스로 불러, 새 사번 홈과 이미 있는 사번 홈에서 첫 대화 메모가 None 인지 봅니다.
+5. 엔진 직접 확인: <HERMES 루트> 에서 아래 명령이 "None False True" 를 출력하는지 확인하십시오. off 이면 안내가 없고(None), 그때 프로필 제안 표시 파일도 쓰지 않으며(False), 설정이 없으면(기본값) 예전처럼 안내가 붙는다(True)는 뜻입니다. 쓰는 파일은 임시 폴더 안입니다.
+   & $PY -c "import pathlib,tempfile; from agent.onboarding import first_contact_turn_note as f; p=pathlib.Path(tempfile.mkdtemp())/'c.yaml'; a=f({'onboarding':{'first_contact':'off'}}, p, session_history_empty=True, install_has_prior_sessions=False); e=p.exists(); print(a, e, f({}, p, session_history_empty=True, install_has_prior_sessions=False) is not None)"
+6. 전체 플러그인 테스트로 새 실패가 0 인지 확인하십시오.
+7. 결과를 기록하고 보고한 뒤 멈추십시오. 화면 확인은 배포(WK-S8) 뒤 WK-S9 8번에서 합니다.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오.
+WK-S8 을 하십시오. WK-S12 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
-4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하고(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음), 보고하십시오.
+4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다.
 하지 말 것: 기존 백엔드 이식 절차(F-S 단계)를 처음부터 다시 돌리기, third_party/hermes 전체 복사·교체, 회사 src/ 수정, 기존 배포 설정 덮어쓰기, 이미지·매니페스트에 비밀값 넣기.
 ```
 
@@ -238,6 +369,7 @@ WK-S8 을 하십시오. 이 단계는 바뀐 파일이 실제 이미지에 들�
 WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니다. WK-S8 배포가 끝나 있어야 합니다. 아니면 멈추십시오.
 화면 시험은 내가 준비한 시험 계정으로 합니다. 브라우저를 직접 쓸 수 없으면 아래 항목과 방법을 나에게 주고 멈추십시오. 나는 결과를 WEEK_PROGRESS.md 에 적습니다.
 항목마다 통과 / 실패 / 검증 불가 / 정상 대체 동작 중 하나로 적습니다.
+순서: 8번을 맨 먼저 하고 그다음 1~7번을 합니다. 시작 전에 TEST0001·TEST0002 중 세션 이력이 없는 사번 하나를 주인에게 확인받아, 그 사번의 첫 질문으로 8번을 봅니다. 시험을 위해 사번 홈이나 세션을 지우지 않습니다.
 1. fail 이름 색: DF_BIN_SYMBOL_CD_REGEXP 에 그 LOT_CD·검사 행이 있고 fail die 가 있는 lot 하나의 PT1H 맵을 물어봅니다. PNG 제목이 "... by fail name" 이고 범례에 fail 이름(die 수)이 있으면 통과. "(red = fail)" 이면 bin_fail_colors.fallback_reason 의 분류(조회 실패/행 없음)를 적고 "정상 대체 동작"으로 판정합니다.
 2. lot마다 PNG: wafer 가 25장 안팎인 lot 2개 이상의 맵을 물어봅니다. lot마다 그림이 한 장씩 답변 본문에 보이고, 그림마다 "갤러리에서 보기" 버튼이 있으면 통과.
 3. 같은 폭: 2번 화면에서 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다.
@@ -245,6 +377,9 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
    naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 min(원본 폭, 본문 폭, 640px)입니다. 새로고침 뒤에 한 번 더 봅니다.
 4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목도 같은 문구여야 합니다(P9 글꼴 동봉). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모. P10 이 들어갔으면 고쳐졌어야 하므로 WK-S5 4-1 이 통과했는지도 적음)를 질문으로 올리십시오.
 5. 사번 격리: TEST0001, TEST0002 가 서로 다른 이름의 아이템을 하나씩 등록합니다. 양쪽에서 kanban_list 호출이 성공하고, 자기 아이템은 보이고 상대 아이템은 보이지 않아야 통과입니다. 호출 자체가 실패하면 실패입니다.
+6. WADS 리포트 원문: 새 대화에서 WK-S10 3번 답의 키로 "<LOTCD> <PARAMETER> WADS 리포트 보여줘. 기간은 <시작 날짜>부터 <끝 날짜> 전까지." 라고 묻습니다. 답변 본문에 리포트마다 틀(iframe)이 하나씩 보이고, 틀 안을 스크롤하거나 "원본 열기"로 열었을 때 트렌드 scatterplot, wafer list 표, 유사 parameter list 표, bad map 10개가 모두 보이면 통과입니다. 틀 높이가 고정이라 안에서 스크롤해야 하고, 넓은 scatterplot 의 오른쪽이 틀 폭에서 잘리는 것은 알려진 동작이라 실패로 보지 않습니다. 개발자 도구 Network 에서 그 artifact 응답의 content-security-policy 가 "sandbox; default-src 'none'; img-src data:" 로 시작하는지 적습니다. 그림이나 표가 빠졌으면 화면 캡처와 함께 질문으로 올리고, 정제 규칙을 고치지 마십시오.
+7. 상한: WK-S10 3번에서 받은 리포트 6건 이상인 LOTCD·기간으로 원문을 묻습니다. 답의 "N건 중 M건"에서 M 이 max_reports(기본 5, 최대 10) 이하이고, 화면의 틀 수가 M 과 같으면 통과입니다. 원문이 비었거나 너무 커서 표시하지 않은 리포트는 M 에 들지 않으니, M 이 5 보다 작으면 표의 note 를 함께 적습니다.
+8. 환영 안내 없음: 위 "순서"에서 확인한 세션 이력 없는 시험 사번으로 아무 질문(예: 6번 질문)을 합니다. 답 끝에 "Hermes에 처음 오신 것을 환영합니다", "/help", 사용자 프로필을 만들겠냐는 제안이 없으면 통과입니다. 그런 사번이 없으면 "검증 불가"로 적습니다. 이미 대화한 적이 있는 사번은 원래 안내가 안 나오므로 판정에 쓰지 않습니다.
 항목마다 통과/실패와 근거(캡처 파일 이름 또는 출력 핵심 줄)를 적고, 결과표를 보고하십시오. 화면이나 백엔드 코드를 고쳐서 통과시키지 마십시오.
 ```
 
@@ -272,7 +407,7 @@ WK-1 의 규칙 1~11 은 그대로 지킵니다.
 
 ## 부록 P. 패치 원문
 
-아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤, P10 은 P9 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
+아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤, P10 은 P9 뒤, P11·P12·P13 은 P1~P10 뒤이고 P13 은 P12 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
 
 ### P1. fail 이름 색 (WK-S2)
 
@@ -2024,4 +2159,604 @@ index 9ba490b71e..b50396a720 100644
 +    assert [str(w.message) for w in caught if "missing from font" in str(w.message)] == []
 +    long = unicodedata.normalize("NFD", "가" * 45)  # 90 code points: within map_label's 100, cut only once composed
 +    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
+````
+
+### P11. WADS 리포트 원문 표시 도구 (WK-S11)
+
+원본 커밋 `161ef6259a`(도구, 정제, CSP, 테스트)와 `52f124f95d`(지침 두 줄)를 합친 것입니다(2026-12-16). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/yield_addons/plugins/yield/dashboard/plugin_api.py b/yield_addons/plugins/yield/dashboard/plugin_api.py
+index 685e05799a..c240d741cc 100644
+--- a/yield_addons/plugins/yield/dashboard/plugin_api.py
++++ b/yield_addons/plugins/yield/dashboard/plugin_api.py
+@@ -35,6 +35,10 @@ LINE_MARK_STRIDE = 256
+ INLINE_MIMES = {"text/html", "image/png"}
+ HTML_CSP = ("sandbox allow-scripts; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; "
+             "form-action 'none'")
++# WADS report originals are static documents: no script at all, images only from data: URIs.
++SCRIPT_FREE_HTML_CSP = ("sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
++                        "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
++HTML_CSP_BY_KIND = {"wads-report": SCRIPT_FREE_HTML_CSP}
+ PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+ 
+ 
+@@ -269,7 +273,7 @@ async def artifact(artifact_id: str, session_id: str, request: Request, download
+     ref = entry["ref"]
+     headers = {**PRIVATE, "Content-Disposition": _disposition(ref, bool(download))}
+     if ref["mime"] == "text/html":
+-        headers["Content-Security-Policy"] = HTML_CSP
++        headers["Content-Security-Policy"] = HTML_CSP_BY_KIND.get(ref.get("kind"), HTML_CSP)
+     if request.method == "HEAD":
+         headers["Content-Length"] = str(path.stat().st_size)
+         return Response(b"", media_type=ref["mime"], headers=headers)
+diff --git a/yield_addons/plugins/yield/instructions/behavior.md b/yield_addons/plugins/yield/instructions/behavior.md
+index 2753a75384..afcee3db6e 100644
+--- a/yield_addons/plugins/yield/instructions/behavior.md
++++ b/yield_addons/plugins/yield/instructions/behavior.md
+@@ -13,6 +13,7 @@
+ - 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다. wafer_item_id 없이 같은 LOT의 맵을 불량마다 따로 부를 때는 map_label에 불량 이름을 넣는다(검사는 oper로 제목에 붙는다).
+ - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
+ - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
++- WADS 리포트의 건수·목록·추이는 query_db(DF_WADS_REPORT, HTML 컬럼 제외)로, 리포트 원문을 보여 달라는 요청은 get_wads_reports로 처리하고 그 artifact_refs markdown 줄을 그대로 답변에 넣는다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않는다.
+ 
+ ## 저수율과 그룹 기준
+ 
+diff --git a/yield_addons/plugins/yield/instructions/domain-notes.md b/yield_addons/plugins/yield/instructions/domain-notes.md
+index 775a1debe8..03b620db8b 100644
+--- a/yield_addons/plugins/yield/instructions/domain-notes.md
++++ b/yield_addons/plugins/yield/instructions/domain-notes.md
+@@ -8,6 +8,7 @@
+ 
+ - 데이터 단위(사용자 확인, 2026-11-06): DF_BIN_JSON은 die level data이고, DF_WF_ALL_PRB_V2는 wafer level data다. wafer 수율·파라미터 조회(일별 포함)에는 DF_WF_ALL_PRB_V2만, die 위치·심볼·map 분석에는 DF_BIN_JSON을 사용한다. DF_BIN_JSON 행 수를 wafer 수로 세거나 wafer 수율 조회를 die 데이터 조회로 대체하지 않는다. DF_DIE_TO_WF_YLD는 더 이상 사용하지 않으므로 조회하지 않는다.
+ - 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 DF_BIN_JSON.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. DF_BIN_JSON의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
++- WADS 리포트(사용자 정의, 2026-12-16): DF_WADS_REPORT는 LOTCD(제품 코드), CATEGORY('PT1H_TEST'), PARAMETER(fail 파라미터 이름, 예 'IGATE(P)'), END_TM(KST), HTML(리포트 원문 CLOB: 트렌드 scatterplot, wafer list, 유사 parameter list, bad map)이다. HTML 원문은 query_db로 읽지 않는다.
+ - 데이터 단위만으로 테이블의 한 행이 고유 wafer 하나 또는 고유 die 하나라고 단정하지 않는다. 상세 컬럼, 식별 키, 집계·재검사 규칙은 실제 schema와 확인된 업무 정의를 따른다.
+ - 검사 단계가 명시되지 않은 “수율”은 PT1H를 뜻한다. 다른 test가 명시되면 해당 test를 따른다. 이 기본값은 검사를 명시한 질문의 자재(lot/wafer) 선정에 쓰지 않는다.
+ - 자재 선정은 검사(공정)별로 독립이다. 여러 검사를 함께 요청하면 검사마다 그 검사의 측정 기록으로 따로 고르며 검사별 lot/wafer 목록이 달라도 된다. 한 검사로 고른 목록을 다른 검사에 쓰지 않는다.
+diff --git a/yield_addons/plugins/yield/plugin.yaml b/yield_addons/plugins/yield/plugin.yaml
+index 65b7b057bd..c51c3dd79c 100644
+--- a/yield_addons/plugins/yield/plugin.yaml
++++ b/yield_addons/plugins/yield/plugin.yaml
+@@ -9,5 +9,6 @@ provides_tools:
+   - load_wafer_maps
+   - render_yield_table
+   - query_lot_history
++  - get_wads_reports
+ provides_hooks:
+   - pre_llm_call
+diff --git a/yield_addons/plugins/yield/tools/registry.py b/yield_addons/plugins/yield/tools/registry.py
+index ae005419e0..e6b88380c1 100644
+--- a/yield_addons/plugins/yield/tools/registry.py
++++ b/yield_addons/plugins/yield/tools/registry.py
+@@ -96,8 +96,9 @@ def yield_registry():
+     from .load_wafer_maps import register as load_wafer_maps
+     from .table_artifact import register as table_artifact
+     from .lot_history import register as lot_history
++    from .wads_reports import register as wads_reports
+ 
+     registry = ToolRegistry()
+-    for register in (query_db, list_tables, load_wafer_maps, table_artifact, lot_history):
++    for register in (query_db, list_tables, load_wafer_maps, table_artifact, lot_history, wads_reports):
+         register(registry)
+     return registry
+diff --git a/yield_addons/plugins/yield/tools/wads_html.py b/yield_addons/plugins/yield/tools/wads_html.py
+new file mode 100644
+index 0000000000..efceeb1729
+--- /dev/null
++++ b/yield_addons/plugins/yield/tools/wads_html.py
+@@ -0,0 +1,132 @@
++"""Allow-list sanitizer for WADS report HTML (standard library only).
++
++The reports are static documents: headings, tables, inline CSS and images (base64 ``<img>``, SVG only as a
++``data:image/svg+xml`` image, where it cannot run script). Inline ``<svg>`` is dropped with its content.
++Everything else is removed: scripts and other active elements with their content, event-handler
++attributes, links, and any URL that is not a ``data:image`` URI. The dashboard serves the result under a
++script-free CSP as a second line of defence.
++"""
++from __future__ import annotations
++
++import re
++from html import escape
++from html.parser import HTMLParser
++
++DOCUMENT_TAGS = {
++    "html", "body", "div", "span", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "b", "i", "u", "s",
++    "strong", "em", "small", "sub", "sup", "pre", "code", "blockquote", "ul", "ol", "li", "dl", "dt", "dd",
++    "table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td", "figure", "figcaption",
++    "img", "section", "header", "footer", "center", "font", "label",
++}
++# Dropped together with everything inside them.
++CONTENT_DROPPED = {
++    "script", "noscript", "template", "iframe", "frameset", "object", "applet", "title",
++    "textarea", "select", "option", "button", "math", "svg", "audio", "video", "canvas", "xmp", "plaintext", "noembed",
++    "noframes",
++}
++VOID = {"br", "hr", "img", "col"}
++# Void elements that are dropped: they have no content and no end tag to wait for.
++VOID_DROPPED = {"embed", "frame", "source", "track", "param", "base", "link", "meta", "input", "keygen"}
++ATTRIBUTES = {
++    "class", "id", "title", "alt", "width", "height", "align", "valign", "border", "cellpadding", "cellspacing",
++    "colspan", "rowspan", "span", "scope", "bgcolor", "color", "face", "size", "style", "dir", "lang",
++}
++DATA_IMAGE = re.compile(r"data:image/(?:png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+", re.IGNORECASE)
++UNSAFE_CSS = re.compile(r"url\s*\(|@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding|<", re.IGNORECASE)
++
++
++def _safe_value(name: str, value: str) -> bool:
++    if name == "style":
++        return not UNSAFE_CSS.search(value)
++    return "javascript:" not in value.lower()
++
++
++class _Sanitizer(HTMLParser):
++    def __init__(self):
++        super().__init__(convert_charrefs=True)
++        self.out: list[str] = []
++        self.dropping: list[str] = []  # open content-dropped elements
++        self.open: list[str] = []      # open allowed elements, for balanced closing
++        self.style: list[str] | None = None
++
++    def _attrs(self, tag, attrs):
++        parts = []
++        for name, value in attrs:
++            name = name.lower()
++            value = value or ""
++            if tag == "img" and name == "src":
++                if DATA_IMAGE.fullmatch(value.strip()):
++                    parts.append(f' src="{escape(value.strip())}"')
++                continue
++            if name in ATTRIBUTES and _safe_value(name, value):
++                parts.append(f' {name}="{escape(value)}"')
++        return "".join(parts)
++
++    def handle_starttag(self, tag, attrs):
++        if self.dropping:
++            if tag in CONTENT_DROPPED and tag not in VOID:
++                self.dropping.append(tag)
++            return
++        if tag in VOID_DROPPED:
++            return
++        if tag in CONTENT_DROPPED:
++            self.dropping.append(tag)
++            return
++        if tag == "style":
++            self.style = []
++            return
++        if tag in DOCUMENT_TAGS:
++            if tag == "img" and not any(n.lower() == "src" and DATA_IMAGE.fullmatch((v or "").strip())
++                                        for n, v in attrs):
++                return
++            self.out.append(f"<{tag}{self._attrs(tag, attrs)}>")
++            if tag not in VOID:
++                self.open.append(tag)
++
++    def handle_startendtag(self, tag, attrs):
++        self.handle_starttag(tag, attrs)
++        if tag in CONTENT_DROPPED and self.dropping and self.dropping[-1] == tag:
++            self.dropping.pop()
++
++    def handle_endtag(self, tag):
++        if self.dropping:
++            if tag in self.dropping:
++                del self.dropping[len(self.dropping) - 1 - self.dropping[::-1].index(tag):]
++            return
++        if tag == "style" and self.style is not None:
++            css = "".join(self.style)
++            if not UNSAFE_CSS.search(css):
++                self.out.append(f"<style>{css}</style>")
++            self.style = None
++            return
++        if tag in self.open:
++            while self.open:
++                last = self.open.pop()
++                self.out.append(f"</{last}>")
++                if last == tag:
++                    break
++
++    def handle_data(self, data):
++        if self.dropping:
++            return
++        if self.style is not None:
++            self.style.append(data)
++            return
++        self.out.append(escape(data, quote=False))
++
++    def result(self) -> str:
++        self.close()
++        return "".join(self.out) + "".join(f"</{tag}>" for tag in reversed(self.open))
++
++
++def has_content(document: str) -> bool:
++    """Whether a sanitized document shows anything: text outside tags and styles, or an image."""
++    body = re.sub(r"<style>.*?</style>", "", document, flags=re.DOTALL)
++    return "<img " in body or bool(re.sub(r"<[^>]*>", "", body).strip())
++
++
++def sanitize_report_html(text: str) -> str:
++    """A self-contained, script-free HTML document holding only the allowed parts of ``text``."""
++    parser = _Sanitizer()
++    parser.feed(text)
++    return '<!DOCTYPE html><meta charset="utf-8">' + parser.result()
+diff --git a/yield_addons/plugins/yield/tools/wads_reports.py b/yield_addons/plugins/yield/tools/wads_reports.py
+new file mode 100644
+index 0000000000..f9a9f5125f
+--- /dev/null
++++ b/yield_addons/plugins/yield/tools/wads_reports.py
+@@ -0,0 +1,97 @@
++"""Show WADS report originals (DF_WADS_REPORT.HTML) on screen as sanitized HTML artifacts.
++
++The model sees only the report keys; the HTML goes to artifact files. Counts, lists and trends of
++reports stay with query_db.
++"""
++from __future__ import annotations
++
++import asyncio
++from typing import Annotated
++
++from pydantic import Field, StringConstraints, model_validator
++
++from .query_db import _connection, _serialize
++from .registry import ToolResult, ToolSpec
++from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
++from .wads_html import has_content, sanitize_report_html
++
++MAX_REPORTS = 10
++MAX_HTML_CHARS = 4 * 1024 * 1024  # a larger original is listed but not read or shown
++KIND = "wads-report"  # the dashboard serves this kind under a script-free CSP
++COLUMNS = ["lotcd", "category", "parameter", "end_tm", "displayed", "html_bytes", "note"]
++SELECT = ("SELECT LOTCD, CATEGORY, PARAMETER, END_TM, HTML FROM DF_WADS_REPORT "
++          "WHERE LOTCD = :lot_cd AND END_TM >= :start_time AND END_TM < :end_time{parameters} "
++          "ORDER BY END_TM DESC, PARAMETER, CATEGORY")
++
++LotCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
++Parameter = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
++
++
++class WadsReportsInput(Contract):
++    lot_cd: LotCode = Field(description="Product LOT code (DF_WADS_REPORT.LOTCD), exact, e.g. 4SS.")
++    start_time: PlantTime = Field(description="Inclusive report END_TM. " + PLANT_TIME_RULE)
++    end_time: PlantTime = Field(description="Exclusive report END_TM. " + PLANT_TIME_RULE)
++    parameters: list[Parameter] = Field(default_factory=list, max_length=20, description=(
++        "Exact PARAMETER names as stored, e.g. 'IGATE(P)'. Omit for every parameter."))
++    max_reports: int = Field(default=5, ge=1, le=MAX_REPORTS, description=(
++        f"Reports to show, newest END_TM first (default 5, at most {MAX_REPORTS})."))
++
++    @model_validator(mode="after")
++    def validate_period(self):
++        check_period_order(self.start_time, self.end_time)
++        return self
++
++
++def _read(args):
++    """(rows for the key table, [(title, sanitized html)]) for the newest ``max_reports`` matching reports."""
++    binds = {"lot_cd": args.lot_cd, "start_time": args.start_time, "end_time": args.end_time}
++    names = list(dict.fromkeys(args.parameters))
++    binds.update({f"p{index}": name for index, name in enumerate(names)})
++    in_list = (" AND PARAMETER IN (" + ", ".join(f":p{index}" for index in range(len(names))) + ")") if names else ""
++    rows, shown = [], []
++    with _connection() as connection, connection.cursor() as cursor:
++        cursor.execute("SET TRANSACTION READ ONLY")
++        cursor.execute(SELECT.format(parameters=in_list), binds)
++        for lotcd, category, parameter, end_tm, html in cursor:
++            row = {"lotcd": lotcd, "category": category, "parameter": parameter, "end_tm": _serialize(end_tm),
++                   "displayed": False, "html_bytes": None, "note": ""}
++            if len(shown) < args.max_reports:
++                # A CLOB locator knows its length: check it before reading the whole original.
++                size = html.size() if callable(getattr(html, "size", None)) else len(html or "")
++                if size > MAX_HTML_CHARS:
++                    row["note"] = f"원문이 {MAX_HTML_CHARS // 1024 // 1024}M자를 넘어 표시하지 않음"
++                else:
++                    text = _serialize(html) or ""
++                    row["html_bytes"] = len(text.encode("utf-8"))
++                    document = sanitize_report_html(text)
++                    if has_content(document):
++                        row["displayed"] = True
++                        shown.append((f"WADS {lotcd} {parameter} {row['end_tm']}", document))
++                    else:
++                        row["note"] = "원문이 비어 있거나 정제 후 남은 내용이 없어 표시하지 않음"
++            rows.append(row)
++    return rows, shown
++
++
++async def get_wads_reports(args, ctx):
++    rows, shown = await asyncio.to_thread(_read, args)
++    total = len(rows)
++    summary = (f"WADS 리포트 {total}건 중 {len(shown)}건 표시(END_TM 최신순)." if total
++               else "조건에 맞는 WADS 리포트 0건.")
++    return ToolResult(
++        tables=[ResultTable(table_id="wads_reports", title="WADS 리포트 키", columns=COLUMNS, rows=rows, complete=True)],
++        artifacts=[{"title": title, "data": html, "kind": KIND} for title, html in shown],
++        summary=summary, status="success" if total else "empty",
++        scope={"get_wads_reports": {"lot_cd": args.lot_cd, "start_time": args.start_time.isoformat(sep=" "),
++                                    "end_time": args.end_time.isoformat(sep=" "), "parameters": args.parameters,
++                                    "matched": total, "displayed": len(shown)}})
++
++
++def register(registry):
++    registry.add(ToolSpec("get_wads_reports",
++        "WADS 리포트(DF_WADS_REPORT) 원문을 화면에 보여 주는 전용 도구다. LOTCD와 리포트 END_TM 기간 [start, end)로 "
++        "찾고 parameters로 PARAMETER를 정확히 거른다. END_TM 최신순 max_reports건(기본 5, 최대 10)의 원문을 "
++        "정제한 HTML artifact로 저장하고, 표에는 키만 담는다. 답변에는 artifact_refs의 markdown 줄을 그대로 넣는다. "
++        "리포트 건수·목록·추이 같은 통계는 이 도구가 아니라 query_db로 조회한다. "
++        "리포트 END_TM 기간은 맵 측정 기간이 아니다.",
++        WadsReportsInput, get_wads_reports, read_only=True, effect="artifact"))
+diff --git a/yield_addons/tests/test_wads_reports.py b/yield_addons/tests/test_wads_reports.py
+new file mode 100644
+index 0000000000..f050438813
+--- /dev/null
++++ b/yield_addons/tests/test_wads_reports.py
+@@ -0,0 +1,144 @@
++"""get_wads_reports: WADS report originals shown as sanitized, script-free HTML artifacts (fake Oracle, no secrets)."""
++import json
++import sqlite3
++from pathlib import Path
++
++import pytest
++
++from conftest import plugin_module
++from test_plugin_api import A, client, employees, get, publish
++from test_yield_plugin import call, registered
++
++PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
++HOSTILE = (
++    "<html><body><h2>WADS IGATE(P)</h2><script>alert('x')</script>"
++    "<img src=\"x\" onerror=\"alert(1)\"><img src=\"https://evil.example/t.png\" alt=\"external\">"
++    f"<img src=\"{PNG}\" alt=\"trend\" onload=\"alert(2)\">"
++    "<table><tr><th>LOT_ID</th></tr><tr><td onclick=\"alert(3)\">4SSABCD</td></tr></table>"
++    "<a href=\"javascript:alert(4)\">link text</a><iframe src=\"https://evil.example\"><p>inner</p></iframe>"
++    "<style>body{background:url(https://evil.example/b.png)}</style><style>td{color:red}</style>"
++    "<p style=\"background:url(https://evil.example/c.png)\">styled</p><svg><script>alert(5)</script></svg>"
++    "<p>SECRET_BODY_MARKER</p></body></html>")
++
++
++@pytest.fixture
++def wads(fake_db, tmp_path):
++    """DF_WADS_REPORT in the fake Oracle: 12 IGATE(P) reports a day apart plus one other parameter."""
++    with sqlite3.connect(tmp_path / "oracle.db") as db:
++        db.execute("CREATE TABLE DF_WADS_REPORT (LOTCD, CATEGORY, PARAMETER, END_TM, HTML)")
++        rows = [("4SS", "PT1H_TEST", "IGATE(P)", f"2026-11-{day:02d} 10:00:00",
++                 HOSTILE.replace("WADS IGATE(P)", f"WADS IGATE(P) day {day}")) for day in range(1, 13)]
++        rows.append(("4SS", "PT1H_TEST", "GATE_OX(G)", "2026-11-05 09:00:00", "<html><body><p>gate</p></body></html>"))
++        rows.append(("4SA", "PT1H_TEST", "IGATE(P)", "2026-11-05 09:00:00", "<html><body><p>other lot</p></body></html>"))
++        db.executemany("INSERT INTO DF_WADS_REPORT VALUES (?, ?, ?, ?, ?)", rows)
++    return fake_db
++
++
++PERIOD = dict(start_time="2026-11-01T00:00:00", end_time="2026-12-01T00:00:00")
++
++
++def artifact_texts(out):
++    directory = Path(out["result_dir"])
++    return [(directory / ref["filename"]).read_text(encoding="utf-8") for ref in out["artifact_refs"]]
++
++
++@pytest.mark.parametrize("args", [
++    dict(start_time="2026-11-01T00:00:00", end_time="2026-12-01T00:00:00"),      # no lot_cd
++    dict(lot_cd="4SS", start_time="2026-11-01T00:00:00"),                        # no end_time
++    dict(lot_cd="4SS", start_time="2026-12-01T00:00:00", end_time="2026-11-01T00:00:00"),
++    dict(lot_cd="4SS", max_reports=11, **PERIOD),
++    dict(lot_cd="4SS", max_reports=0, **PERIOD),
++    dict(lot_cd="4SS", html=True, **PERIOD),
++])
++def test_invalid_input_is_refused(registered, wads, workdir, args):
++    out = call(registered, "get_wads_reports", **args)
++    assert out["status"] == "error" and out["error_type"] == "ValidationError"
++
++
++def test_newest_reports_up_to_the_cap_with_n_of_m(registered, wads, workdir):
++    out = call(registered, "get_wads_reports", lot_cd="4SS", parameters=["IGATE(P)"], **PERIOD)
++    assert out["summary"].startswith("WADS 리포트 12건 중 5건 표시")
++    table = out["tables"][0]
++    assert table["table_id"] == "wads_reports" and table["total_rows"] == 12
++    shown = [row for row in table["preview_rows"] if row["displayed"]]
++    assert [row["end_tm"][:10] for row in shown] == [f"2026-11-{day:02d}" for day in (12, 11, 10, 9, 8)]
++    assert [ref["title"][:24] for ref in out["artifact_refs"]] == ["WADS 4SS IGATE(P) 2026-1"] * 5
++    assert [f"day {day}<" in text for text, day in zip(artifact_texts(out), (12, 11, 10, 9, 8))] == [True] * 5
++
++    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=10, **PERIOD)
++    assert out["summary"].startswith("WADS 리포트 13건 중 10건 표시") and len(out["artifact_refs"]) == 10
++
++
++def test_parameters_and_period_match_exactly(registered, wads, workdir):
++    assert call(registered, "get_wads_reports", lot_cd="4SS", parameters=["IGATE"], **PERIOD)["status"] == "empty"
++    out = call(registered, "get_wads_reports", lot_cd="4SS", parameters=["GATE_OX(G)"],
++               start_time="2026-11-05T09:00:00", end_time="2026-11-05T09:00:01")
++    assert out["summary"].startswith("WADS 리포트 1건 중 1건") and "<p>gate</p>" in artifact_texts(out)[0]
++    # end_time is exclusive.
++    assert call(registered, "get_wads_reports", lot_cd="4SS", parameters=["GATE_OX(G)"],
++                start_time="2026-11-05T00:00:00", end_time="2026-11-05T09:00:00")["status"] == "empty"
++
++
++def test_html_reaches_only_the_artifact_never_the_model(registered, wads, workdir):
++    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD)
++    assert "SECRET_BODY_MARKER" not in json.dumps(out, ensure_ascii=False)
++    assert "SECRET_BODY_MARKER" in artifact_texts(out)[0]
++    csv = Path(out["tables"][0]["csv_path"]).read_text(encoding="utf-8")
++    assert "SECRET_BODY_MARKER" not in csv and "<" not in csv
++
++
++def test_sanitized_artifact_keeps_data_images_and_drops_active_content(registered, wads, workdir):
++    text = artifact_texts(call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD))[0]
++    lowered = text.lower()
++    for banned in ("<script", "alert(", "onerror", "onload", "onclick", "evil.example", "javascript:", "<iframe",
++                   "<svg", "href=", "url("):
++        assert banned not in lowered, banned
++    assert f'<img src="{PNG}" alt="trend">' in text
++    assert "<td>4SSABCD</td>" in text and "link text" in text and "<style>td{color:red}</style>" in text
++    assert "<p>styled</p>" in text and "inner" not in text
++
++
++def test_sanitizer_passes_a_real_report_shape_through():
++    sanitize = plugin_module("tools.wads_html").sanitize_report_html
++    report = (f"<html><body><style>.maps{{display:flex}}</style><h2>WADS 4SS</h2><figure><img alt=\"m\" src=\"{PNG}\">"
++              "<figcaption>#1 &lt;LOT&gt;</figcaption></figure><table border=\"1\"><tr><td colspan=\"2\">1.5</td></tr>"
++              "</table></body></html>")
++    assert sanitize(report) == '<!DOCTYPE html><meta charset="utf-8">' + report
++
++
++def test_wads_artifact_is_served_script_free_and_other_html_keeps_its_csp(client, employees, registered, wads,
++                                                                           tmp_path):
++    employees.session(A, "s1")
++    employees.act_as(A)
++    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD)
++    ref = out["artifact_refs"][0]
++    assert ref["kind"] == "wads-report" and ref["mime"] == "text/html"
++    for method in ("GET", "HEAD"):
++        page = get(client, f"/artifacts/{ref['artifact_id']}", method, session_id="s1")
++        assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
++        policy = [part.strip() for part in page.headers["content-security-policy"].split(";")]
++        assert policy[0] == "sandbox" and "default-src 'none'" in policy and "img-src data:" in policy
++        assert not any("script" in part for part in policy)
++    other = publish(employees, A, "s1", tmp_path)["artifact_refs"][1]
++    page = get(client, f"/artifacts/{other['artifact_id']}", session_id="s1")
++    assert page.headers["content-security-policy"].startswith("sandbox allow-scripts;")
++
++
++def test_head_styles_and_void_embeds_do_not_swallow_the_report():
++    sanitize = plugin_module("tools.wads_html").sanitize_report_html
++    text = sanitize("<html><head><title>t</title><style>td{color:red}</style></head><body>"
++                    "<embed src=\"https://evil.example/x\"><p>after embed</p><frame><p>after frame</p></body></html>")
++    assert "<style>td{color:red}</style>" in text and "<p>after embed</p>" in text and "<p>after frame</p>" in text
++    assert "evil.example" not in text and ">t<" not in text
++
++
++def test_empty_original_is_listed_but_not_counted_as_shown(registered, wads, tmp_path, workdir):
++    with sqlite3.connect(tmp_path / "oracle.db") as db:
++        db.executemany("INSERT INTO DF_WADS_REPORT VALUES (?, ?, ?, ?, ?)", [
++            ("4SB", "PT1H_TEST", "IGATE(P)", "2026-11-03 10:00:00", None),
++            ("4SB", "PT1H_TEST", "IGATE(P)", "2026-11-02 10:00:00", "<html><body><script>x()</script></body></html>"),
++            ("4SB", "PT1H_TEST", "IGATE(P)", "2026-11-01 10:00:00", "<html><body><p>ok</p></body></html>")])
++    out = call(registered, "get_wads_reports", lot_cd="4SB", **PERIOD)
++    assert out["summary"].startswith("WADS 리포트 3건 중 1건 표시") and len(out["artifact_refs"]) == 1
++    rows = out["tables"][0]["preview_rows"]
++    assert [row["displayed"] for row in rows] == [False, False, True] and rows[0]["note"] and rows[1]["note"]
+diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
+index 6a210ba865..f00246840b 100644
+--- a/yield_addons/tests/test_yield_plugin.py
++++ b/yield_addons/tests/test_yield_plugin.py
+@@ -9,7 +9,7 @@ import pytest
+ 
+ from conftest import plugin_module
+ 
+-TOOLS = {"query_db", "list_tables", "load_wafer_maps", "render_yield_table", "query_lot_history"}
++TOOLS = {"query_db", "list_tables", "load_wafer_maps", "render_yield_table", "query_lot_history", "get_wads_reports"}
+ WAFER_ITEM_TOOLS = {"kanban_create", "kanban_comment", "kanban_list"}
+ 
+ 
+````
+
+### P12. 첫 메시지 안내 끄는 엔진 설정 (WK-S12)
+
+원본 커밋 `bb3340c5dc`(2026-12-16)에서 엔진 파일 두 개만 뽑은 것입니다(엔진 테스트 `tests/agent/test_onboarding.py` 변경은 뺌). 경로는 HERMES 루트 기준입니다.
+
+````diff
+diff --git a/agent/onboarding.py b/agent/onboarding.py
+index 9724666610..bc1f8b74dd 100644
+--- a/agent/onboarding.py
++++ b/agent/onboarding.py
+@@ -159,9 +159,12 @@ def first_contact_turn_note(
+     return the plain intro note. Returns ``None`` when this is not the first
+     contact (non-empty session history or prior sessions exist on the install).
+     ``onboarding_run_active``: the chat is running first-run onboarding, whose opening replaces this note.
++    ``onboarding.first_contact: off`` returns ``None``: no intro and no offer (a managed deployment's own UI).
+     """
+     if not session_history_empty or install_has_prior_sessions or onboarding_run_active:
+         return None
++    if str(_onboarding_section(config).get("first_contact", "")).strip().lower() == "off":
++        return None
+     try:
+         if (
+             profile_build_mode(config) == "ask"
+diff --git a/hermes_cli/config_defaults.py b/hermes_cli/config_defaults.py
+index 69f5eefc2f..6935e111f9 100644
+--- a/hermes_cli/config_defaults.py
++++ b/hermes_cli/config_defaults.py
+@@ -2318,6 +2318,7 @@ DEFAULT_CONFIG = {
+     "onboarding": {
+         "seen": {},
+         "profile_build": "ask",  # first-ever message: ask = offer; off = plain intro only
++        "first_contact": "on",  # off = no first-ever-message note at all (no intro, no offer)
+         # Desktop first run, root profile only (onboarding_run.py): None = fresh install; true = next launch; false = done
+         "run": None,
+     },
+````
+
+### P13. 사번 홈에 첫 대화 안내 끔 (WK-S12)
+
+원본 커밋 `47cb2dcf93`(2026-12-16). 경로는 HERMES 루트 기준입니다. P12 뒤에 적용합니다(테스트가 P12 의 엔진 설정을 씁니다).
+
+````diff
+diff --git a/yield_addons/config.yaml.template b/yield_addons/config.yaml.template
+index cfc191a4a0..7fb8ffbb2c 100644
+--- a/yield_addons/config.yaml.template
++++ b/yield_addons/config.yaml.template
+@@ -37,6 +37,10 @@ auxiliary:
+ curator:
+   enabled: false
+ 
++# Y-Agent has its own welcome: no Hermes self-introduction or profile offer on the first message.
++onboarding:
++  first_contact: "off"
++
+ # The original kanban board is unused (wafer items live in the yield plugin), so its gateway
+ # watchers stay off. Not disabled_toolsets: [kanban], which would also drop the yield kanban_* tools.
+ kanban:
+diff --git a/yield_addons/router.py b/yield_addons/router.py
+index 7bb51a4381..845c44f86e 100644
+--- a/yield_addons/router.py
++++ b/yield_addons/router.py
+@@ -275,9 +275,11 @@ class Router:
+ 
+         # Homes made before automatic learning was switched off get the same switches.
+         learning = (section(section(settings, "auxiliary"), "background_review"), section(settings, "curator"))
+-        if fresh or any(block.get("enabled") is not False for block in learning):
++        onboarding = section(settings, "onboarding")  # and no Hermes intro/profile offer on a first message
++        if fresh or any(block.get("enabled") is not False for block in learning) or onboarding.get("first_contact") != "off":
+             for block in learning:
+                 block["enabled"] = False
++            onboarding["first_contact"] = "off"
+             temp = home / "config.yaml.tmp"
+             temp.write_text(yaml.safe_dump(settings, allow_unicode=True, sort_keys=False), encoding="utf-8")
+             os.replace(temp, config)
+diff --git a/yield_addons/tests/test_first_contact_off.py b/yield_addons/tests/test_first_contact_off.py
+new file mode 100644
+index 0000000000..df726c334d
+--- /dev/null
++++ b/yield_addons/tests/test_first_contact_off.py
+@@ -0,0 +1,34 @@
++"""Y-Agent homes get no Hermes first-message intro or profile offer, new homes and existing ones alike."""
++import os
++import subprocess
++import sys
++
++from conftest import REPO
++
++PROBE = ("from agent.onboarding import first_contact_turn_note\n"
++         "from hermes_cli.config import load_config\n"
++         "from hermes_constants import get_hermes_home\n"
++         "print(repr(first_contact_turn_note(load_config(), get_hermes_home() / 'config.yaml', "
++         "session_history_empty=True, install_has_prior_sessions=False)))")
++
++
++def _first_message_note(home):
++    env = {key: value for key, value in os.environ.items() if not key.startswith(("ORACLE_", "HERMES_"))}
++    env["HERMES_HOME"] = str(home)
++    done = subprocess.run([sys.executable, "-c", PROBE], cwd=REPO, env=env,
++                          capture_output=True, text=True, timeout=120, check=True)
++    return done.stdout.strip().splitlines()[-1]
++
++
++def test_existing_and_new_homes_send_no_first_contact_note(tmp_path):
++    from test_router import _router
++
++    proxy = _router(tmp_path, "none")
++    old = proxy.workspace("T9000001") / ".hermes"
++    old.mkdir(parents=True)
++    (old / "config.yaml").write_text("model:\n  default: kept/model\n", encoding="utf-8")
++    assert "first message ever" in _first_message_note(old)
++
++    for employee in ("T9000001", "T9000002"):
++        _, home = proxy._prepare_home(employee)
++        assert _first_message_note(home) == "None"
 ````
