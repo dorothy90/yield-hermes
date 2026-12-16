@@ -7,13 +7,14 @@ trends of reports stay with query_db.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta
 from typing import Annotated
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from .query_db import _connection, _serialize
 from .registry import ToolResult, ToolSpec
-from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
+from .types import Contract, ResultTable, check_period_order, plant_local
 from .wads_html import has_content, report_text, sanitize_report_html
 
 MAX_REPORTS = 10
@@ -28,12 +29,30 @@ SELECT = ("SELECT LOTCD, CATEGORY, PARAMETER, END_TM, HTML FROM DF_WADS_REPORT "
 
 LotCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
 Parameter = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+KST_OFFSET = timedelta(hours=9)
+KST_RULE = ("KST wall time without an offset, e.g. 2026-11-01T00:00:00 (+09:00 is also accepted). "
+            "Z, +00:00 or any other offset is refused.")
+
+
+def _kst_wall_time(value: datetime) -> datetime:
+    """Report END_TM is KST wall time. A model that appends Z to a KST time would shift the period by nine hours,
+    so only naive or +09:00 bounds are accepted; the shared PlantTime conversion stays for the other tools."""
+    offset = value.utcoffset()
+    if offset is not None and offset != KST_OFFSET:
+        wall = value.replace(tzinfo=None).isoformat()
+        raise ValueError(f"start_time/end_time must be KST wall time without an offset; got offset {offset}. "
+                         f"Resend the same KST wall time without Z or offset, e.g. '{wall}', and keep every other "
+                         "argument unchanged.")
+    return plant_local(value)
+
+
+KstTime = Annotated[datetime, AfterValidator(_kst_wall_time)]
 
 
 class WadsReportsInput(Contract):
     lot_cd: LotCode = Field(description="Product LOT code (DF_WADS_REPORT.LOTCD), exact, e.g. 4SS.")
-    start_time: PlantTime = Field(description="Inclusive report END_TM. " + PLANT_TIME_RULE)
-    end_time: PlantTime = Field(description="Exclusive report END_TM. " + PLANT_TIME_RULE)
+    start_time: KstTime = Field(description="Inclusive report END_TM. " + KST_RULE)
+    end_time: KstTime = Field(description="Exclusive report END_TM. " + KST_RULE)
     parameters: list[Parameter] = Field(default_factory=list, max_length=20, description=(
         "Exact PARAMETER names as stored, e.g. 'IGATE(P)'. Omit for every parameter."))
     max_reports: int = Field(default=5, ge=1, le=MAX_REPORTS, description=(
