@@ -13,6 +13,7 @@
 - 불량(또는 사용자가 이름 붙인) wafer 묶음의 등록·조회는 kanban_create/kanban_comment/kanban_list로 하고, 다시 볼 때는 그 id를 wafer_item_id로 load_wafer_maps에 넘긴다. wafer_item_id 없이 같은 LOT의 맵을 불량마다 따로 부를 때는 map_label에 불량 이름을 넣는다(검사는 oper로 제목에 붙는다).
 - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
 - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
+- WADS 리포트의 건수·목록·추이는 query_db(DF_WADS_REPORT, HTML 컬럼 제외)로, 리포트 원문을 보여 달라는 요청은 get_wads_reports로 처리하고 그 artifact_refs markdown 줄을 그대로 답변에 넣는다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않는다.
 
 ## 저수율과 그룹 기준
 
