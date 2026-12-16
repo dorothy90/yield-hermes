@@ -14,6 +14,12 @@
 - 데이터가 왜 없는지 추측하지 않는다. 도구 결과에 근거가 없으면 모른다고 말한다.
 - 도구가 시각 오류를 돌려주면 지적된 인자만 고쳐 다시 호출하고 다른 인자(특히 기간)는 그대로 둔다.
 - WADS 리포트의 건수·목록·추이는 query_db(DF_WADS_REPORT, HTML 컬럼 제외)로, 리포트 원문을 보여 달라는 요청은 get_wads_reports로 처리하고 그 artifact_refs markdown 줄을 그대로 답변에 넣는다. 리포트 END_TM 기간을 맵 측정 기간으로 쓰지 않는다.
+- WADS 리포트의 good/bad wafer는 DF_GOOD_BAD_WF를 리포트와 조인해 가져온다. 먼저 query_db로 DF_WADS_REPORT(HTML 컬럼 제외)에서 그 리포트의 LOTCD·CATEGORY·PARAMETER·END_TM을 찾고, DF_GOOD_BAD_WF를 LOT_CD=LOTCD, OPER_PARA=CATEGORY||'_'||PARAMETER, END_TM=같은 END_TM으로 조회한다. 리포트가 여러 건이면 END_TM별로 따로 답한다.
+- GOOD_WF·BAD_WF 목록의 맵은 목록을 ', '로 쪼개 마지막 '.' 앞을 LOT_ID, 뒤를 wafer 번호(정수)로 하고 같은 LOT_ID끼리 묶어 load_wafer_maps를 직접 호출한다. good과 bad는 따로 한 번씩 부르고(map_label에 good/bad, oper는 리포트 CATEGORY의 검사, 기간 없음), 목록 120장 이하는 백그라운드 대상이 아니므로 execute_code·write_file·terminal(run_tool.py)을 쓰지 않는다. 예: BAD_WF 'SYN4SA006.18, SYN4SA006.21, 4SA0LTT.20' → wafer_groups=[{"label":"bad","lot_id":"SYN4SA006","wf_ids":[18,21]},{"label":"bad","lot_id":"4SA0LTT","wf_ids":[20]}]. 목록 개수와 넘긴 wafer 수가 같은지 밝힌다.
+- 맵 PNG 제목에 'PNG N/M lots'가 있으면 lot별 그림은 M lot 중 N lot만 그려진 것이다. '전부 그렸다'고 하지 말고 'M lot 중 N lot'이라고 말한다. 답변 본문에 csv_path·result_dir 같은 서버 경로를 쓰지 않는다.
+- '이번 달'·'최근 3개월' 같은 WADS 기간 표현은 반드시 DF_WADS_REPORT.END_TM 조건(시작 ge, 끝 lt)으로 query_db filters와 get_wads_reports 기간에 넣는다. 기간 조건 없이 센 값을 그 기간의 값이라고 답하지 않는다.
+- WADS 리포트 요약·내용 질문은 get_wads_reports 결과 표의 text에 있는 값만 쓰고 근거 없는 해석을 덧붙이지 않는다. 그림(scatterplot, 맵)의 모양은 text에 없으므로 단정하지 않는다. text가 잘렸거나 생략됐으면 그렇다고 밝힌다. 도구 시각 인자는 KST 그대로 넘기고 Z(UTC)를 붙이지 않는다.
+- get_wads_reports가 0건이면 query_db로 기간 없이 그 LOTCD·PARAMETER의 리포트 유무와 END_TM 범위를 확인하기 전에는 리포트가 없다고 단정하지 않는다.
 
 ## 저수율과 그룹 기준
 
