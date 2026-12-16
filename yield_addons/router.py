@@ -275,9 +275,11 @@ class Router:
 
         # Homes made before automatic learning was switched off get the same switches.
         learning = (section(section(settings, "auxiliary"), "background_review"), section(settings, "curator"))
-        if fresh or any(block.get("enabled") is not False for block in learning):
+        onboarding = section(settings, "onboarding")  # and no Hermes intro/profile offer on a first message
+        if fresh or any(block.get("enabled") is not False for block in learning) or onboarding.get("first_contact") != "off":
             for block in learning:
                 block["enabled"] = False
+            onboarding["first_contact"] = "off"
             temp = home / "config.yaml.tmp"
             temp.write_text(yaml.safe_dump(settings, allow_unicode=True, sort_keys=False), encoding="utf-8")
             os.replace(temp, config)

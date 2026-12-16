@@ -37,6 +37,10 @@ auxiliary:
 curator:
   enabled: false
 
+# Y-Agent has its own welcome: no Hermes self-introduction or profile offer on the first message.
+onboarding:
+  first_contact: "off"
+
 # The original kanban board is unused (wafer items live in the yield plugin), so its gateway
 # watchers stay off. Not disabled_toolsets: [kanban], which would also drop the yield kanban_* tools.
 kanban:
