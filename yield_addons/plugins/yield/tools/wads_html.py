@@ -125,6 +125,55 @@ def has_content(document: str) -> bool:
     return "<img " in body or bool(re.sub(r"<[^>]*>", "", body).strip())
 
 
+class _Text(HTMLParser):
+    """Visible text of a sanitized report: one line per heading, paragraph, caption or table row (cells joined
+    by " | "); images become "[그림: alt]" without their data; styles are skipped."""
+    BLOCK = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "figcaption", "caption", "br", "table",
+             "figure", "section", "pre", "blockquote", "dt", "dd"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.lines: list[str] = []
+        self.line: list[str] = []
+        self.skip = 0
+
+    def _flush(self):
+        text = re.sub(r"\s+", " ", "".join(self.line)).strip(" |")
+        if text:
+            self.lines.append(text)
+        self.line = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script"):
+            self.skip += 1
+        elif tag == "img":
+            alt = next((v for n, v in attrs if n == "alt" and v), "")
+            self.line.append(f" [그림: {alt}] " if alt else " [그림] ")
+        elif tag in ("td", "th") and self.line:
+            self.line.append(" | ")
+        elif tag in self.BLOCK:
+            self._flush()
+
+    def handle_endtag(self, tag):
+        if tag in ("style", "script"):
+            self.skip = max(0, self.skip - 1)
+        elif tag in self.BLOCK:
+            self._flush()
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.line.append(data)
+
+
+def report_text(document: str) -> str:
+    """The text a reader sees in a sanitized report, without images, styles or markup."""
+    parser = _Text()
+    parser.feed(document)
+    parser.close()
+    parser._flush()
+    return "\n".join(parser.lines)
+
+
 def sanitize_report_html(text: str) -> str:
     """A self-contained, script-free HTML document holding only the allowed parts of ``text``."""
     parser = _Sanitizer()

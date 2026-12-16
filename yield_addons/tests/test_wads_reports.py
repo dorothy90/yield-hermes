@@ -79,12 +79,44 @@ def test_parameters_and_period_match_exactly(registered, wads, workdir):
                 start_time="2026-11-05T00:00:00", end_time="2026-11-05T09:00:00")["status"] == "empty"
 
 
-def test_html_reaches_only_the_artifact_never_the_model(registered, wads, workdir):
+def test_model_gets_report_text_but_no_markup_images_or_script(registered, wads, workdir):
     out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD)
-    assert "SECRET_BODY_MARKER" not in json.dumps(out, ensure_ascii=False)
-    assert "SECRET_BODY_MARKER" in artifact_texts(out)[0]
+    text = out["tables"][0]["preview_rows"][0]["text"]
+    assert text.splitlines()[0] == "WADS IGATE(P) day 12"
+    assert "LOT_ID" in text and "4SSABCD" in text and "SECRET_BODY_MARKER" in text and "[그림: trend]" in text
+    model = json.dumps(out, ensure_ascii=False)
+    for banned in ("base64", "iVBORw0KGgo", "alert(", "<script", "<table", "<td", "inner", "color:red", "evil.example"):
+        assert banned not in model, banned
     csv = Path(out["tables"][0]["csv_path"]).read_text(encoding="utf-8")
-    assert "SECRET_BODY_MARKER" not in csv and "<" not in csv
+    assert "base64" not in csv and "<td" not in csv
+    assert all(row["text"] == "" for row in out["tables"][0]["preview_rows"] if not row["displayed"])
+
+
+def test_report_text_keeps_table_rows_and_numbers():
+    text = plugin_module("tools.wads_html").report_text(plugin_module("tools.wads_html").sanitize_report_html(
+        "<html><body><style>td{color:red}</style><h3>2. Wafer list</h3>"
+        "<table><tr><th>#</th><th>LOT_ID</th><th>fail rate (%)</th></tr><tr><td>1</td><td>4SSTQXD</td><td>1.77</td></tr></table>"
+        f"<figure><img alt=\"bad map 1\" src=\"{PNG}\"><figcaption>#1 4SSTQXD.22 IGATE(P) 50/2821 chip</figcaption></figure>"
+        "<script>document.write('INJECTED')</script></body></html>"))
+    assert text.splitlines() == ["2. Wafer list", "# | LOT_ID | fail rate (%)", "1 | 4SSTQXD | 1.77",
+                                 "[그림: bad map 1]", "#1 4SSTQXD.22 IGATE(P) 50/2821 chip"]
+
+
+def test_text_is_capped_per_report_and_per_call(registered, fake_db, tmp_path, workdir):
+    module = plugin_module("tools.wads_reports")
+    long_html = "<html><body>" + "".join(f"<p>{i:05d} " + "x" * 94 + "</p>" for i in range(60)) + "</body></html>"
+    with sqlite3.connect(tmp_path / "oracle.db") as db:
+        db.execute("CREATE TABLE DF_WADS_REPORT (LOTCD, CATEGORY, PARAMETER, END_TM, HTML)")
+        db.executemany("INSERT INTO DF_WADS_REPORT VALUES (?, ?, ?, ?, ?)",
+                       [("4SC", "PT1H_TEST", f"P{day}", f"2026-11-{day:02d} 10:00:00", long_html) for day in range(1, 11)])
+    out = call(registered, "get_wads_reports", lot_cd="4SC", max_reports=10, **PERIOD)
+    texts = [row["text"] for row in out["tables"][0]["preview_rows"]]
+    full = len(module.report_text(module.sanitize_report_html(long_html)))
+    assert full > module.TEXT_CHARS
+    kept = module.TOTAL_TEXT_CHARS // module.TEXT_CHARS
+    assert all(t.endswith(f"…[잘림: 전체 {full}자 중 앞 {module.TEXT_CHARS}자]") for t in texts[:kept])
+    assert all(t.startswith("[생략: 호출당 텍스트 상한") for t in texts[kept:]) and len(texts[kept:]) == 10 - kept
+    assert len(out["artifact_refs"]) == 10
 
 
 def test_sanitized_artifact_keeps_data_images_and_drops_active_content(registered, wads, workdir):
