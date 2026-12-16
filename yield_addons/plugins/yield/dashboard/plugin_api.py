@@ -35,6 +35,10 @@ LINE_MARK_STRIDE = 256
 INLINE_MIMES = {"text/html", "image/png"}
 HTML_CSP = ("sandbox allow-scripts; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; "
             "form-action 'none'")
+# WADS report originals are static documents: no script at all, images only from data: URIs.
+SCRIPT_FREE_HTML_CSP = ("sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
+                        "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+HTML_CSP_BY_KIND = {"wads-report": SCRIPT_FREE_HTML_CSP}
 PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 
 
@@ -269,7 +273,7 @@ async def artifact(artifact_id: str, session_id: str, request: Request, download
     ref = entry["ref"]
     headers = {**PRIVATE, "Content-Disposition": _disposition(ref, bool(download))}
     if ref["mime"] == "text/html":
-        headers["Content-Security-Policy"] = HTML_CSP
+        headers["Content-Security-Policy"] = HTML_CSP_BY_KIND.get(ref.get("kind"), HTML_CSP)
     if request.method == "HEAD":
         headers["Content-Length"] = str(path.stat().st_size)
         return Response(b"", media_type=ref["mime"], headers=headers)

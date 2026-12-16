@@ -96,8 +96,9 @@ def yield_registry():
     from .load_wafer_maps import register as load_wafer_maps
     from .table_artifact import register as table_artifact
     from .lot_history import register as lot_history
+    from .wads_reports import register as wads_reports
 
     registry = ToolRegistry()
-    for register in (query_db, list_tables, load_wafer_maps, table_artifact, lot_history):
+    for register in (query_db, list_tables, load_wafer_maps, table_artifact, lot_history, wads_reports):
         register(registry)
     return registry

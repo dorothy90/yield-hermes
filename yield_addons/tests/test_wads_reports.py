@@ -1,0 +1,144 @@
+"""get_wads_reports: WADS report originals shown as sanitized, script-free HTML artifacts (fake Oracle, no secrets)."""
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from conftest import plugin_module
+from test_plugin_api import A, client, employees, get, publish
+from test_yield_plugin import call, registered
+
+PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+HOSTILE = (
+    "<html><body><h2>WADS IGATE(P)</h2><script>alert('x')</script>"
+    "<img src=\"x\" onerror=\"alert(1)\"><img src=\"https://evil.example/t.png\" alt=\"external\">"
+    f"<img src=\"{PNG}\" alt=\"trend\" onload=\"alert(2)\">"
+    "<table><tr><th>LOT_ID</th></tr><tr><td onclick=\"alert(3)\">4SSABCD</td></tr></table>"
+    "<a href=\"javascript:alert(4)\">link text</a><iframe src=\"https://evil.example\"><p>inner</p></iframe>"
+    "<style>body{background:url(https://evil.example/b.png)}</style><style>td{color:red}</style>"
+    "<p style=\"background:url(https://evil.example/c.png)\">styled</p><svg><script>alert(5)</script></svg>"
+    "<p>SECRET_BODY_MARKER</p></body></html>")
+
+
+@pytest.fixture
+def wads(fake_db, tmp_path):
+    """DF_WADS_REPORT in the fake Oracle: 12 IGATE(P) reports a day apart plus one other parameter."""
+    with sqlite3.connect(tmp_path / "oracle.db") as db:
+        db.execute("CREATE TABLE DF_WADS_REPORT (LOTCD, CATEGORY, PARAMETER, END_TM, HTML)")
+        rows = [("4SS", "PT1H_TEST", "IGATE(P)", f"2026-11-{day:02d} 10:00:00",
+                 HOSTILE.replace("WADS IGATE(P)", f"WADS IGATE(P) day {day}")) for day in range(1, 13)]
+        rows.append(("4SS", "PT1H_TEST", "GATE_OX(G)", "2026-11-05 09:00:00", "<html><body><p>gate</p></body></html>"))
+        rows.append(("4SA", "PT1H_TEST", "IGATE(P)", "2026-11-05 09:00:00", "<html><body><p>other lot</p></body></html>"))
+        db.executemany("INSERT INTO DF_WADS_REPORT VALUES (?, ?, ?, ?, ?)", rows)
+    return fake_db
+
+
+PERIOD = dict(start_time="2026-11-01T00:00:00", end_time="2026-12-01T00:00:00")
+
+
+def artifact_texts(out):
+    directory = Path(out["result_dir"])
+    return [(directory / ref["filename"]).read_text(encoding="utf-8") for ref in out["artifact_refs"]]
+
+
+@pytest.mark.parametrize("args", [
+    dict(start_time="2026-11-01T00:00:00", end_time="2026-12-01T00:00:00"),      # no lot_cd
+    dict(lot_cd="4SS", start_time="2026-11-01T00:00:00"),                        # no end_time
+    dict(lot_cd="4SS", start_time="2026-12-01T00:00:00", end_time="2026-11-01T00:00:00"),
+    dict(lot_cd="4SS", max_reports=11, **PERIOD),
+    dict(lot_cd="4SS", max_reports=0, **PERIOD),
+    dict(lot_cd="4SS", html=True, **PERIOD),
+])
+def test_invalid_input_is_refused(registered, wads, workdir, args):
+    out = call(registered, "get_wads_reports", **args)
+    assert out["status"] == "error" and out["error_type"] == "ValidationError"
+
+
+def test_newest_reports_up_to_the_cap_with_n_of_m(registered, wads, workdir):
+    out = call(registered, "get_wads_reports", lot_cd="4SS", parameters=["IGATE(P)"], **PERIOD)
+    assert out["summary"].startswith("WADS 리포트 12건 중 5건 표시")
+    table = out["tables"][0]
+    assert table["table_id"] == "wads_reports" and table["total_rows"] == 12
+    shown = [row for row in table["preview_rows"] if row["displayed"]]
+    assert [row["end_tm"][:10] for row in shown] == [f"2026-11-{day:02d}" for day in (12, 11, 10, 9, 8)]
+    assert [ref["title"][:24] for ref in out["artifact_refs"]] == ["WADS 4SS IGATE(P) 2026-1"] * 5
+    assert [f"day {day}<" in text for text, day in zip(artifact_texts(out), (12, 11, 10, 9, 8))] == [True] * 5
+
+    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=10, **PERIOD)
+    assert out["summary"].startswith("WADS 리포트 13건 중 10건 표시") and len(out["artifact_refs"]) == 10
+
+
+def test_parameters_and_period_match_exactly(registered, wads, workdir):
+    assert call(registered, "get_wads_reports", lot_cd="4SS", parameters=["IGATE"], **PERIOD)["status"] == "empty"
+    out = call(registered, "get_wads_reports", lot_cd="4SS", parameters=["GATE_OX(G)"],
+               start_time="2026-11-05T09:00:00", end_time="2026-11-05T09:00:01")
+    assert out["summary"].startswith("WADS 리포트 1건 중 1건") and "<p>gate</p>" in artifact_texts(out)[0]
+    # end_time is exclusive.
+    assert call(registered, "get_wads_reports", lot_cd="4SS", parameters=["GATE_OX(G)"],
+                start_time="2026-11-05T00:00:00", end_time="2026-11-05T09:00:00")["status"] == "empty"
+
+
+def test_html_reaches_only_the_artifact_never_the_model(registered, wads, workdir):
+    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD)
+    assert "SECRET_BODY_MARKER" not in json.dumps(out, ensure_ascii=False)
+    assert "SECRET_BODY_MARKER" in artifact_texts(out)[0]
+    csv = Path(out["tables"][0]["csv_path"]).read_text(encoding="utf-8")
+    assert "SECRET_BODY_MARKER" not in csv and "<" not in csv
+
+
+def test_sanitized_artifact_keeps_data_images_and_drops_active_content(registered, wads, workdir):
+    text = artifact_texts(call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD))[0]
+    lowered = text.lower()
+    for banned in ("<script", "alert(", "onerror", "onload", "onclick", "evil.example", "javascript:", "<iframe",
+                   "<svg", "href=", "url("):
+        assert banned not in lowered, banned
+    assert f'<img src="{PNG}" alt="trend">' in text
+    assert "<td>4SSABCD</td>" in text and "link text" in text and "<style>td{color:red}</style>" in text
+    assert "<p>styled</p>" in text and "inner" not in text
+
+
+def test_sanitizer_passes_a_real_report_shape_through():
+    sanitize = plugin_module("tools.wads_html").sanitize_report_html
+    report = (f"<html><body><style>.maps{{display:flex}}</style><h2>WADS 4SS</h2><figure><img alt=\"m\" src=\"{PNG}\">"
+              "<figcaption>#1 &lt;LOT&gt;</figcaption></figure><table border=\"1\"><tr><td colspan=\"2\">1.5</td></tr>"
+              "</table></body></html>")
+    assert sanitize(report) == '<!DOCTYPE html><meta charset="utf-8">' + report
+
+
+def test_wads_artifact_is_served_script_free_and_other_html_keeps_its_csp(client, employees, registered, wads,
+                                                                           tmp_path):
+    employees.session(A, "s1")
+    employees.act_as(A)
+    out = call(registered, "get_wads_reports", lot_cd="4SS", max_reports=1, **PERIOD)
+    ref = out["artifact_refs"][0]
+    assert ref["kind"] == "wads-report" and ref["mime"] == "text/html"
+    for method in ("GET", "HEAD"):
+        page = get(client, f"/artifacts/{ref['artifact_id']}", method, session_id="s1")
+        assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+        policy = [part.strip() for part in page.headers["content-security-policy"].split(";")]
+        assert policy[0] == "sandbox" and "default-src 'none'" in policy and "img-src data:" in policy
+        assert not any("script" in part for part in policy)
+    other = publish(employees, A, "s1", tmp_path)["artifact_refs"][1]
+    page = get(client, f"/artifacts/{other['artifact_id']}", session_id="s1")
+    assert page.headers["content-security-policy"].startswith("sandbox allow-scripts;")
+
+
+def test_head_styles_and_void_embeds_do_not_swallow_the_report():
+    sanitize = plugin_module("tools.wads_html").sanitize_report_html
+    text = sanitize("<html><head><title>t</title><style>td{color:red}</style></head><body>"
+                    "<embed src=\"https://evil.example/x\"><p>after embed</p><frame><p>after frame</p></body></html>")
+    assert "<style>td{color:red}</style>" in text and "<p>after embed</p>" in text and "<p>after frame</p>" in text
+    assert "evil.example" not in text and ">t<" not in text
+
+
+def test_empty_original_is_listed_but_not_counted_as_shown(registered, wads, tmp_path, workdir):
+    with sqlite3.connect(tmp_path / "oracle.db") as db:
+        db.executemany("INSERT INTO DF_WADS_REPORT VALUES (?, ?, ?, ?, ?)", [
+            ("4SB", "PT1H_TEST", "IGATE(P)", "2026-11-03 10:00:00", None),
+            ("4SB", "PT1H_TEST", "IGATE(P)", "2026-11-02 10:00:00", "<html><body><script>x()</script></body></html>"),
+            ("4SB", "PT1H_TEST", "IGATE(P)", "2026-11-01 10:00:00", "<html><body><p>ok</p></body></html>")])
+    out = call(registered, "get_wads_reports", lot_cd="4SB", **PERIOD)
+    assert out["summary"].startswith("WADS 리포트 3건 중 1건 표시") and len(out["artifact_refs"]) == 1
+    rows = out["tables"][0]["preview_rows"]
+    assert [row["displayed"] for row in rows] == [False, False, True] and rows[0]["note"] and rows[1]["note"]

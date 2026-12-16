@@ -9,5 +9,6 @@ provides_tools:
   - load_wafer_maps
   - render_yield_table
   - query_lot_history
+  - get_wads_reports
 provides_hooks:
   - pre_llm_call
