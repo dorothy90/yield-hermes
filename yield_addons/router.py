@@ -7,8 +7,8 @@ and WebSocket traffic to it unchanged except for the dashboard's own session tok
 
 Hermes is a single-owner agent: its chat socket grants the owner shell.exec, cli.exec and config
 writes. Isolation between employees is therefore one process per employee, confined by the OS:
-Seatbelt on macOS, pasta + bubblewrap on Linux. Windows has no sandbox here; it runs only as an
-explicit, unconfined local test (``--sandbox none``).
+Seatbelt on macOS, pasta + bubblewrap on Linux, when asked for with ``--sandbox``. The default is
+``none``: in-house deployments need no isolation between employees, and a pod may have no bwrap.
 
     python yield_addons/router.py --port 9141 --backend-ports 9142-9149 [--allowed-origin URL ...]
                                   [--sandbox auto|seatbelt|bwrap|none] [--ui yagent|console]
@@ -61,10 +61,11 @@ REPO = ADDONS.parent
 COOKIE = "lastuser"
 EMPLOYEE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
-# Sandbox -> the executables it needs. "none" is the unconfined local-test mode (Windows).
+# Sandbox -> the executables it needs. "none", the default, runs every dashboard unconfined.
 SANDBOX_TOOLS = {"seatbelt": [SANDBOX_EXEC], "bwrap": ["bwrap", "pasta"], "none": []}
 AUTO_SANDBOX = {"darwin": "seatbelt", "linux": "bwrap"}
-NO_SANDBOX_WARNING = "NO SANDBOX, LOCAL TEST MODE: every employee's dashboard runs unconfined as this OS user"
+NO_SANDBOX_WARNING = ("NO SANDBOX: every employee's dashboard runs unconfined as this OS user and can read "
+                      "every other employee's folder")
 # What a Linux dashboard sees of the host besides the code, the Python install and its workspace.
 LINUX_SYSTEM = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/alternatives", "/etc/ssl", "/etc/pki",
                 "/etc/ca-certificates", "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf", "/etc/passwd",
@@ -529,9 +530,9 @@ def main() -> None:
     parser.add_argument("--backend-ports", type=_port_range, default=_port_range("9142-9149"))
     parser.add_argument("--allowed-origin", action="append", default=[],
                         help="Extra browser Origin allowed besides same-origin (repeatable)")
-    parser.add_argument("--sandbox", default=os.environ.get("YIELD_SANDBOX", "auto"),
-                        help="auto (Seatbelt on macOS, bwrap on Linux), seatbelt, bwrap, or none: an unconfined "
-                             "local test, the only way to start on Windows (env YIELD_SANDBOX)")
+    parser.add_argument("--sandbox", default=os.environ.get("YIELD_SANDBOX", "none"),
+                        help="none (the default: every dashboard unconfined), auto (Seatbelt on macOS, bwrap on "
+                             "Linux), seatbelt, or bwrap (env YIELD_SANDBOX)")
     parser.add_argument("--ui", choices=UI_CHOICES, default=os.environ.get("YIELD_UI", "yagent"),
                         help="screen at /: yagent (yagent_frontend) or console (web_console, also always at "
                              "/legacy/) (env YIELD_UI)")

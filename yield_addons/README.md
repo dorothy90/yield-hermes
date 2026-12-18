@@ -127,10 +127,10 @@ OPENROUTER_API_KEY=... YIELD_ORACLE_ENV_FILE=/path/to/.env \
                                 [--sandbox auto|seatbelt|bwrap|none]
 ```
 
-`--sandbox` (or `YIELD_SANDBOX`) picks the confinement. `auto`, the default, is Seatbelt on macOS and bwrap on
-Linux. Any other OS, Windows included, refuses to start unless `none` is given by name: that is the local-test
-mode, where every dashboard runs unconfined and can read every other employee's folder. The router logs
-`NO SANDBOX, LOCAL TEST MODE` as a warning at startup and again for every dashboard it starts.
+`--sandbox` (or `YIELD_SANDBOX`) picks the confinement. `none`, the default, runs every dashboard unconfined,
+so it can read every other employee's folder: in-house deployments need no isolation between employees, and a
+pod may have no bwrap. The router logs `NO SANDBOX` as a warning at startup and again for every dashboard it
+starts. `auto` is Seatbelt on macOS and bwrap on Linux; any other OS refuses `auto`.
 
 Hermes is a single-owner agent: the chat socket grants its owner `shell.exec`, `cli.exec` and config
 writes (`tui_gateway/methods_tools.py`, `tui_gateway/ws_legacy_fallback.py`). So each employee gets their own

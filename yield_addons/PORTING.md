@@ -275,7 +275,7 @@ dashboard로 넘기지 않습니다(`router.py:254-256`).
 | `--port` | `9141` | 라우터 포트 |
 | `--backend-ports` | `9142-9149` | 사번 dashboard 포트 범위. 범위 크기가 동시 사용자 수의 상한입니다 |
 | `--allowed-origin` | 없음 | 같은 origin 말고 허용할 브라우저 Origin. 여러 번 줄 수 있습니다 |
-| `--sandbox` | `YIELD_SANDBOX` 또는 `auto` | `auto`는 macOS에서 seatbelt, Linux에서 bwrap. 다른 OS는 거부 |
+| `--sandbox` | `YIELD_SANDBOX` 또는 `none` | `none`은 샌드박스 없음(기본). `auto`는 macOS에서 seatbelt, Linux에서 bwrap. 다른 OS는 `auto`를 거부 |
 | `--tools-dir` | `YIELD_TOOLS_DIR` 또는 `<repo>/.build/yield-tools` | 공용 PM 도구 저장소 |
 | `--node` | `YIELD_NODE` 또는 저장소에 PM이 설치한 node | stdio MCP 서버를 돌릴 node |
 | `--ui` | `YIELD_UI` 또는 `yagent` | `/`에 낼 화면. `yagent`는 Y-Agent 화면, `console`은 예전 web_console. web_console은 어느 쪽이든 `/legacy/`에 있습니다 |
@@ -319,7 +319,7 @@ export YIELD_ORACLE_ENV_FILE=/srv/yield/oracle.env     # 예시 경로
 /srv/yield/venv/bin/python yield_addons/router.py --port 9141 --backend-ports 9142-9149
 ```
 
-`--sandbox`를 생략하면 `auto`, 곧 `bwrap`입니다. `bwrap`이나 `pasta`가 없으면 다음과 같이 거부합니다.
+`--sandbox`를 생략하면 `none`(샌드박스 없음)입니다. `--sandbox bwrap`(또는 `auto`)을 주면 bwrap을 쓰고, `bwrap`이나 `pasta`가 없으면 다음과 같이 거부합니다.
 `sandbox 'bwrap' is missing bwrap, pasta; refusing to start`
 
 **Windows (로컬 테스트, PowerShell)**
@@ -330,8 +330,8 @@ $env:YIELD_ORACLE_ENV_FILE = 'C:\yield\oracle.env'      # 예시 경로
 C:\yield\venv\Scripts\python.exe yield_addons\router.py --port 9141 --backend-ports 9142-9149 --sandbox none
 ```
 
-- 시작할 때와 dashboard를 띄울 때마다 `NO SANDBOX, LOCAL TEST MODE` 경고가 로그에 남습니다.
-- `--sandbox none` 없이 실행하면 `no employee sandbox exists for 'win32'; refusing to start.`로 거부합니다.
+- 시작할 때와 dashboard를 띄울 때마다 `NO SANDBOX` 경고가 로그에 남습니다.
+- `--sandbox auto`를 주면 `no employee sandbox exists for 'win32'; refusing to start.`로 거부합니다.
 
 **macOS**
 

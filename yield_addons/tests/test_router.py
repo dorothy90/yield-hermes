@@ -340,6 +340,29 @@ def test_router_startup_without_sandbox_says_so(monkeypatch, caplog, fake_runtim
     assert any(router.NO_SANDBOX_WARNING in r.message for r in caplog.records)
 
 
+@pytest.mark.parametrize("flag, environ, expected", [
+    ([], None, "none"), (["--sandbox", "bwrap"], None, "bwrap"), ([], "bwrap", "bwrap"),
+    (["--sandbox", "seatbelt"], None, "seatbelt"), (["--sandbox", "none"], "bwrap", "none"),
+])
+def test_router_starts_unconfined_unless_a_sandbox_is_named(flag, environ, expected, monkeypatch, caplog,
+                                                            fake_runtime):
+    started = []
+    monkeypatch.delenv("YIELD_SANDBOX", raising=False)
+    if environ:
+        monkeypatch.setenv("YIELD_SANDBOX", environ)
+    monkeypatch.setattr(sys, "argv", ["router.py", *flag, "--backend-ports", "9151",
+                                      "--tools-dir", str(fake_runtime["tools_dir"]),
+                                      "--node", str(fake_runtime["node"])])
+    monkeypatch.setattr(router, "oracle_env", dict)
+    monkeypatch.setattr(router.shutil, "which", lambda tool: f"/usr/bin/{tool}")
+    monkeypatch.setattr(router.web, "run_app", lambda app, **kw: started.append(app["router"]))
+    with caplog.at_level(logging.INFO, logger="yield.router"):
+        router.main()
+    assert started[0].sandbox == expected
+    warned = any(router.NO_SANDBOX_WARNING in r.message for r in caplog.records)
+    assert warned == (expected == "none")
+
+
 def _pairs(command, flag):
     return [tuple(command[i + 1:i + 3]) for i, part in enumerate(command) if part == flag]
 

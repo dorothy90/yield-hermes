@@ -1710,7 +1710,7 @@ PY scripts/ws_session_check.py chat "$R" TEST0001 "오늘 fabout된 자재들 pt
 | `--port` | `9141` | 게이트웨이 포트 | `router.py:525` |
 | `--backend-ports` | `9142-9149` | 사번 dashboard 포트 범위. 동시 사용자 상한 | `router.py:526` |
 | `--allowed-origin` (여러 번) | 없음 | 같은 origin 외 허용 Origin | `router.py:527` |
-| `--sandbox` / `YIELD_SANDBOX` | `auto` | `auto`, `seatbelt`, `bwrap`, `none` | `router.py:529` |
+| `--sandbox` / `YIELD_SANDBOX` | `none` | `auto`, `seatbelt`, `bwrap`, `none` | `router.py:529` |
 | `YIELD_USERS_ROOT` → `users_root` | 없음. 반드시 지정 | 사번 폴더 루트. 저장소 밖 영속 위치. 지정하지 않으면 지금 코드는 `<Hermes 루트 상위>/SYLDAIX`, 곧 `vendor/SYLDAIX`를 고르므로 쓰지 않습니다(2.5절) | `router.py:205-208`, `:547` |
 | `--tools-dir` / `YIELD_TOOLS_DIR` → `tools_dir` | `<hermes_repo>/.build/yield-tools` | 공용 PM 도구 저장소. 운영은 저장소 밖 버전별 폴더 | `shared_runtime.py:87-89` |
 | `--node` / `YIELD_NODE` → `node` | `tools_dir`에 PM이 설치한 node | stdio MCP 서버용 node | `shared_runtime.py`의 `add_arguments` |
