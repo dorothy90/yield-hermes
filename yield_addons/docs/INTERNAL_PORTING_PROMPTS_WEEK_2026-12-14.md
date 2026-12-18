@@ -4,14 +4,16 @@
 
 이 문서는 지난 1주일 동안 원본 저장소(`yield-hermes`, 브랜치 `yield/original-plus-tools`)에 들어간 커밋 중 사내에 옮길 것만 작은 단계로 나눈 것입니다. **모든 단계는 주인의 사내 저장소(Y-agent)에 적용합니다.** 원본 저장소를 새로 clone해 고치는 것이 아닙니다. 백엔드 전체를 갱신하거나 교체하는 단계는 없습니다. 단계마다 바뀐 파일만 옮깁니다.
 
-사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P13)을 넣었습니다. 커밋 해시는 참고용입니다.
+사내에서는 GitHub에 접근하지 못할 수 있습니다. 그래서 바뀐 내용은 이 문서 안에 모두 있습니다. 단계 프롬프트에 바뀐 점의 요지를, 부록 P에 패치 원문(P1~P14)을 넣었습니다. 커밋 해시는 참고용입니다.
 
 2026-12-16 추가: WADS 리포트 원문 표시와 글자 요약, good/bad wafer(DF_GOOD_BAD_WF) 지침(WK-S10, WK-S11, 패치 P11)와 새 사번 첫 대화의 Hermes 환영·프로필 안내 끄기(WK-S12, 패치 P12·P13). 번호는 뒤에 붙였지만 배포(WK-S8) 전에 합니다.
+
+2026-12-18 추가: 사번 dashboard 를 기본으로 샌드박스 없이(none) 띄움(WK-S13, 패치 P14). 사내에서는 사번 간 격리가 필요 없고 쿠버네티스 파드에 bwrap 이 없을 수 있다는 주인 결정입니다. seatbelt·bwrap·auto 는 남아 있어 이름을 주면 그대로 씁니다. WK-S12 다음, 배포(WK-S8) 전에 합니다.
 
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -55,11 +57,12 @@
 | `d79d522339` | WADS 지침: domain-notes.md에 `DF_GOOD_BAD_WF` 정의, behavior.md에 good/bad 조인, 맵 직접 호출, PNG 'M lot 중 N lot', 경로 금지, END_TM 기간, 요약은 text 값만, 0건 재확인 | yield 플러그인 | 넣음 | WK-S11 (P11) |
 | `bb3340c5dc` | 엔진 설정 `onboarding.first_contact: off`(첫 메시지 안내를 붙이지 않음) | 엔진(작은 패치) | 넣음 | WK-S12 (P12). 엔진 테스트 `tests/agent/test_onboarding.py` 변경은 뺌 |
 | `47cb2dcf93` | 설정 템플릿과 router.py가 사번 홈에 `first_contact: off` | yield 플러그인 | 넣음 | WK-S12 (P13) |
+| `988c7aa948` | router.py `--sandbox`(`YIELD_SANDBOX`) 기본값 `auto` → `none`, none 경고 문구에서 `LOCAL TEST MODE` 뺌 | yield 플러그인 | 넣음 | WK-S13 (P14). README·PORTING·백엔드/프론트 설명서 문장 수정은 문서라 뺌 |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
 
-`src/`(회사 FastAPI 게이트웨이)를 고치는 단계는 없습니다. 바뀐 곳은 `<HERMES 루트>/yield_addons` 안, 프론트 파드가 내주는 `dist`, 그리고 WK-S12의 P12가 고치는 `<HERMES 루트>` 안 엔진 파일 두 개(`agent/onboarding.py`, `hermes_cli/config_defaults.py`)입니다. 배포(WK-S8)는 기존 배포 절차로 바뀐 파일이 이미지에 들어가게 하는 것뿐이고, 주인 승인 뒤에 합니다.
+`src/`(회사 FastAPI 게이트웨이)를 고치는 단계는 없습니다. 예외는 WK-S13 3번 하나입니다. 사내 게이트웨이가 router.py 대신 사번 프로세스를 띄우면, 그 샌드박스 기본값(설정·환경변수)만 `none`으로 바꿉니다(코드는 지우지 않음). 바뀐 곳은 `<HERMES 루트>/yield_addons` 안, 프론트 파드가 내주는 `dist`, 그리고 WK-S12의 P12가 고치는 `<HERMES 루트>` 안 엔진 파일 두 개(`agent/onboarding.py`, `hermes_cli/config_defaults.py`)입니다. 배포(WK-S8)는 기존 배포 절차로 바뀐 파일이 이미지에 들어가게 하는 것뿐이고, 주인 승인 뒤에 합니다.
 
 ---
 
@@ -77,9 +80,9 @@
 
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
-2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다.
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S8, WK-S9 입니다.
-4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P13.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
+2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S8, WK-S9 입니다.
+4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
 7. 모르는 값은 추측하지 않습니다. docs/porting/WEEK_QUESTIONS.md 에 WKQ-번호로 질문을 쓰고 멈춥니다.
@@ -96,7 +99,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S12)
+## 단계 프롬프트 (WK-S1~WK-S13)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -105,7 +108,7 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
 1. <사내 저장소>에서 git status --short 를 실행해 기록하십시오. 규칙 11 의 파일을 뺀 커밋 안 된 변경이 있으면 그 목록을 질문으로 올리고 멈추십시오.
 1-1. 부록 P 를 패치 파일로 뽑으십시오. <사내 저장소> 맨 위에서 아래 한 줄을 그대로 실행합니다(문서를 UTF-8 로 읽고, 네 개 백틱 diff 블록 안만 LF 로 저장합니다).
    & $PY -c "import re,pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').replace(chr(13)+chr(10),chr(10)); f=chr(96)*4; o=pathlib.Path('docs/porting/week'); o.mkdir(parents=True,exist_ok=True); m=re.findall('^### (P[0-9]+)[.].*?\n'+f+'diff\n(.*?)^'+f+'\n', d, re.S|re.M); [open(o/(k+'.patch'),'w',encoding='utf-8',newline=chr(10)).write(v) for k,v in m]; print(sorted(k for k,_ in m))" "<설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md"
-   출력이 P1 부터 P13 까지 열세 개인지 확인하십시오(문자열 순 정렬이라 'P1', 'P10', 'P11', 'P12', 'P13', 'P2', … 로 나옵니다). 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
+   출력이 P1 부터 P14 까지 열네 개인지 확인하십시오(문자열 순 정렬이라 'P1', 'P10', 'P11', 'P12', 'P13', 'P14', 'P2', … 로 나옵니다). 이 단계에서 파일을 바꾸는 것은 이 패치 파일 저장뿐입니다.
 2. <HERMES 루트>에서 플러그인 테스트를 돌려 passed/failed/skipped 수를 기록하십시오:
    & $PY -m pytest yield_addons/tests -q -p no:cacheprovider
    이미 실패하는 테스트가 있으면 이름을 모두 적으십시오. 이후 단계는 "새 실패 0"으로 판정합니다.
@@ -119,6 +122,7 @@ WK-S1 "기준선"을 하십시오. 이 단계는 사내 코드 파일을 바꾸�
    - WK-S7: yield_addons/prepare_runtime.py 에 "npm", yield_addons/router.py 에 .no-bundled-skills, yield_addons/config.yaml.template 에 dispatch_in_gateway
    - WK-S11 (P11): yield_addons/plugins/yield/tools/wads_reports.py 파일, yield_addons/plugins/yield/dashboard/plugin_api.py 에 HTML_CSP_BY_KIND
    - WK-S12: P12 는 agent/onboarding.py 에 "first_contact", P13 은 yield_addons/config.yaml.template 에 first_contact
+   - WK-S13 (P14): yield_addons/router.py 에 os.environ.get("YIELD_SANDBOX", "none"). router.py 에 LOCAL TEST MODE 가 남아 있으면 아직 안 들어간 것입니다.
    P11 은 P2 가 고친 test_yield_plugin.py 의 도구 목록 줄을, P13 은 P8 이 넣은 config.yaml.template 줄 바로 앞을 고칩니다. 그래서 P11·P13 이 들어간 뒤에는 P2·P8 의 --reverse --check 가 실패합니다. WK-S1 은 WK-S11·WK-S12 전에 합니다. 나중에 다시 판정할 때 P11·P13 이 "전체 들어감"이면, P2·P8 의 역방향 실패만으로 "일부만"이라 적지 말고 그 파일의 해당 줄을 직접 보고 판정하십시오.
 4. 웹 화면 폴더(yield_addons/yagent_frontend/harness_console)가 없으면 WK-S6 은 "FW 미진행으로 건너뜀"으로 적으십시오.
 5. 기록을 마치고 표를 보고한 뒤 멈추십시오.
@@ -362,14 +366,44 @@ WK-S12 를 하십시오. WK-S1 에서 "전체 들어감"이었던 패치(P12, P1
 7. 결과를 기록하고 보고한 뒤 멈추십시오. 화면 확인은 배포(WK-S8) 뒤 WK-S9 8번에서 합니다.
 ```
 
+### WK-S13. 사번 dashboard 샌드박스 기본 끔 (원본 988c7aa948, 2026-12-18 추가)
+
+```text
+WK-S13 을 하십시오. WK-S1 에서 P14 가 "전체 들어감"이었으면 2번 적용은 건너뛰고 1번과 3~6번만 합니다.
+배경:
+- 주인 결정: 사내에서는 사번끼리 격리할 필요가 없습니다(서로의 대화와 파일을 봐도 됩니다). 쿠버네티스 파드에 bwrap·pasta 가 없을 수 있으므로 사번 dashboard 는 기본으로 샌드박스 없이(none) 띄웁니다.
+- seatbelt, bwrap, auto 는 지우지 않습니다. --sandbox 나 YIELD_SANDBOX 로 이름을 주면 이전과 똑같이 동작합니다(auto 는 macOS 에서 seatbelt, Linux 에서 bwrap. 필요한 명령이 없으면 시작을 거부).
+바뀐 점(요지):
+- P14(yield)
+  - router.py: --sandbox 의 기본값을 os.environ.get("YIELD_SANDBOX", "auto") 에서 os.environ.get("YIELD_SANDBOX", "none") 으로. 도움말과 모듈 설명 문장도 같은 뜻으로.
+  - router.py: NO_SANDBOX_WARNING 문구에서 "LOCAL TEST MODE" 를 빼고 "NO SANDBOX: every employee's dashboard runs unconfined as this OS user and can read every other employee's folder" 로. 시작할 때 한 번, 사번 dashboard 를 띄울 때마다 한 번 남는 경고 로그는 그대로입니다.
+  - tests/test_router.py: 새 테스트 test_router_starts_unconfined_unless_a_sandbox_is_named(5건). 아무것도 주지 않으면 none 이고 경고가 남습니다. --sandbox bwrap, YIELD_SANDBOX=bwrap, --sandbox seatbelt 는 그 값 그대로이고 경고가 없습니다. --sandbox none 은 YIELD_SANDBOX=bwrap 보다 앞섭니다.
+  - 사번 홈 만들기, 포트 배정, Oracle 터널 포트, 공용 런타임, 중계, 화면은 바꾸지 않습니다.
+할 일:
+1. 사번 dashboard 프로세스를 누가 띄우는지 확인하십시오(읽기만). 배포 설정(Deployment 의 command·args, Dockerfile 의 CMD·ENTRYPOINT)이 <HERMES 루트>/yield_addons/router.py 를 실행하는지, <사내 저장소>/src/ 게이트웨이(예: choose_sandbox 를 옮긴 app/services/sandbox.py)가 띄우는지 보십시오. src/ 와 배포 설정 폴더에서 Select-String -SimpleMatch 로 "choose_sandbox", "YIELD_SANDBOX", "--sandbox", "LOCAL TEST MODE" 를 찾아 파일:줄로 적습니다. 둘 다 쓰면 둘 다 적습니다.
+2. router.py 쪽: docs/porting/week/P14.patch 를 WK-1 규칙 4~5 대로 적용하십시오(P13 뒤). 손으로 옮겨야 하면 parser.add_argument("--sandbox", ...) 의 기본값 "auto" 를 "none" 으로, NO_SANDBOX_WARNING 문자열을 위 문구로 바꾸고, 테스트는 패치의 새 함수를 그대로 옮깁니다. choose_sandbox, SANDBOX_TOOLS, AUTO_SANDBOX, sandbox_policy, bwrap_command, dashboard_command, 시작 거부 검사, 경고 로그 호출은 지우지도 고치지도 않습니다.
+3. 게이트웨이 쪽(1번에서 src/ 가 사번 프로세스를 띄운다고 나왔을 때만): 게이트웨이의 샌드박스 기본값만 "none" 으로 바꾸십시오. 기본값은 설정 클래스의 필드 기본값과 그것을 덮는 환경변수 이름(예: YIELD_SANDBOX)의 기본값입니다. 이 한 곳 수정만 WK-1 규칙 2 의 "src/ 는 고치지 않습니다"의 예외입니다. app/services/sandbox.py 의 choose_sandbox, seatbelt·bwrap 명령 함수, 시작 거부 검사, 경고 로그 코드는 지우지 않습니다. 게이트웨이에 "LOCAL TEST MODE" 경고 문구가 있으면 문구만 위와 같이 바꾸고 로그 호출은 남깁니다. 기본값을 정하는 곳이 둘 이상이거나 불분명하면 후보 파일:줄을 질문(WKQ)으로 올리고 멈추십시오. 배포 매니페스트(ConfigMap, Deployment 의 env)에 YIELD_SANDBOX 나 게이트웨이의 같은 설정이 auto·bwrap·seatbelt 로 박혀 있으면 여기서 고치지 말고 파일:줄과 값 이름만 적습니다. 그 변경은 WK-S8 에서 주인 승인과 함께 합니다.
+4. 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_router.py -q -p no:cacheprovider -rs -k "unconfined or sandbox"
+   새 테스트 5건이 passed 인지 보고, 전체 플러그인 테스트(& $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs)가 새 실패 0 인지 확인하십시오. 3번에서 게이트웨이를 고쳤으면 게이트웨이 테스트(템플릿 테스트 폴더 전체, test_gateway_sandbox.py 포함)도 -rs 로 돌립니다.
+   bwrap skip 기록: 백엔드 가이드 S11 의 "Linux bwrap은 반드시 실제 실행", "skip이면 완료가 아닙니다"는 bwrap 이 기본이던 때의 조건입니다. 이제 bwrap 은 이름을 줄 때만 쓰므로, bwrap·pasta 가 없는 곳(Windows PC, bwrap 없는 파드)에서 test_gateway_sandbox.py 와 test_router.py 의 bwrap 테스트가 skip 되면 실패로 적지 말고 "skip: bwrap 없음(기본 none)"으로 skip 수와 -rs 의 이유 줄을 WEEK_PROGRESS.md 에 기록하십시오. 그 밖의 skip 이나 실패는 평소대로 적습니다. 테스트를 지우거나 skip 조건을 고치지 않습니다(규칙 9).
+5. 기본값 직접 확인(<HERMES 루트>에서, YIELD_SANDBOX 를 비운 세션: Remove-Item Env:YIELD_SANDBOX -ErrorAction SilentlyContinue):
+   & $PY yield_addons/router.py --help | Select-String -SimpleMatch "none (the default"
+   & $PY -c "import sys; sys.path[0:0]=['yield_addons','.']; import router; print('LOCAL TEST MODE' in router.NO_SANDBOX_WARNING, router.choose_sandbox('auto','linux'), router.choose_sandbox('none','linux'))"
+   첫 명령은 한 줄이 나와야 하고, 둘째 명령은 "False bwrap none" 이어야 합니다(auto 를 이름으로 주면 여전히 bwrap).
+6. 실행 확인(router.py 를 쓸 때만, Windows PC): 프론트 설명서 W3 할 일 2 의 PowerShell 명령에서 --sandbox none 만 빼고 같은 인자로 라우터를 띄우십시오. 시작 로그에 "NO SANDBOX:" 로 시작하는 경고가 있고 "LOCAL TEST MODE" 는 없는지 보십시오. 이어서 curl.exe -s -o NUL -w "%{http_code}" -H "Cookie: lastuser=TEST0001" http://127.0.0.1:<라우터 포트>/api/health 가 200 이고, 로그에 "starting TEST0001's dashboard on port ... without a sandbox" 가 남는지 확인한 뒤 라우터를 끄십시오(Ctrl+C). 게이트웨이가 띄우는 경우 같은 확인은 WK-S8 4번에서 파드로 합니다.
+7. 결과를 기록하고 보고한 뒤 멈추십시오.
+하지 말 것: seatbelt·bwrap·auto 코드나 경고 로그 지우기, bwrap 테스트 지우기·skip 조건 바꾸기, 배포 매니페스트 직접 고치기(WK-S8 에서 승인 뒤), 사번 홈·포트 배정·Oracle 터널 포트·공용 런타임·화면 코드 고치기.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S12 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오.
+WK-S8 을 하십시오. WK-S13 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
-4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다.
+4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
 하지 말 것: 기존 백엔드 이식 절차(F-S 단계)를 처음부터 다시 돌리기, third_party/hermes 전체 복사·교체, 회사 src/ 수정, 기존 배포 설정 덮어쓰기, 이미지·매니페스트에 비밀값 넣기.
 ```
 
@@ -403,7 +437,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
@@ -417,7 +451,7 @@ WK-1 의 규칙 1~11 은 그대로 지킵니다.
 
 ## 부록 P. 패치 원문
 
-아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤, P10 은 P9 뒤, P11·P12·P13 은 P1~P10 뒤이고 P13 은 P12 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
+아래 블록은 원본 저장소에서 스크립트로 뽑은 그대로입니다. 블록 안(````diff 와 ```` 사이)만 파일로 저장합니다. 경로(`a/yield_addons/...`)는 HERMES 루트 기준이라, 사내 저장소 맨 위에서 `git apply --directory=third_party/hermes`로 적용합니다. 순서대로 적용해야 합니다(P3 은 P1 뒤, P4 는 P2·P3 뒤, P6 은 P5 뒤, P8 은 P2 뒤, P9 는 P4 뒤, P10 은 P9 뒤, P11·P12·P13 은 P1~P10 뒤이고 P13 은 P12 뒤, P14 는 P13 뒤). 손으로 복사하지 말고 WK-S1 1-1 의 명령으로 뽑습니다.
 
 ### P1. fail 이름 색 (WK-S2)
 
@@ -2914,4 +2948,87 @@ index 0000000000..df726c334d
 +    for employee in ("T9000001", "T9000002"):
 +        _, home = proxy._prepare_home(employee)
 +        assert _first_message_note(home) == "None"
+````
+
+### P14. 사번 dashboard 샌드박스 기본 끔 (WK-S13)
+
+원본 커밋 `988c7aa948`(2026-12-18)에서 `router.py`와 `tests/test_router.py`만 뽑은 것입니다(README·PORTING·설명서 문장 수정은 뺌). 경로는 HERMES 루트 기준입니다. P13 뒤에 적용합니다.
+
+````diff
+diff --git a/yield_addons/router.py b/yield_addons/router.py
+index 845c44f86e..8e16101a36 100644
+--- a/yield_addons/router.py
++++ b/yield_addons/router.py
+@@ -7,8 +7,8 @@ and WebSocket traffic to it unchanged except for the dashboard's own session tok
+ 
+ Hermes is a single-owner agent: its chat socket grants the owner shell.exec, cli.exec and config
+ writes. Isolation between employees is therefore one process per employee, confined by the OS:
+-Seatbelt on macOS, pasta + bubblewrap on Linux. Windows has no sandbox here; it runs only as an
+-explicit, unconfined local test (``--sandbox none``).
++Seatbelt on macOS, pasta + bubblewrap on Linux, when asked for with ``--sandbox``. The default is
++``none``: in-house deployments need no isolation between employees, and a pod may have no bwrap.
+ 
+     python yield_addons/router.py --port 9141 --backend-ports 9142-9149 [--allowed-origin URL ...]
+                                   [--sandbox auto|seatbelt|bwrap|none] [--ui yagent|console]
+@@ -61,10 +61,11 @@ REPO = ADDONS.parent
+ COOKIE = "lastuser"
+ EMPLOYEE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
+ SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+-# Sandbox -> the executables it needs. "none" is the unconfined local-test mode (Windows).
++# Sandbox -> the executables it needs. "none", the default, runs every dashboard unconfined.
+ SANDBOX_TOOLS = {"seatbelt": [SANDBOX_EXEC], "bwrap": ["bwrap", "pasta"], "none": []}
+ AUTO_SANDBOX = {"darwin": "seatbelt", "linux": "bwrap"}
+-NO_SANDBOX_WARNING = "NO SANDBOX, LOCAL TEST MODE: every employee's dashboard runs unconfined as this OS user"
++NO_SANDBOX_WARNING = ("NO SANDBOX: every employee's dashboard runs unconfined as this OS user and can read "
++                      "every other employee's folder")
+ # What a Linux dashboard sees of the host besides the code, the Python install and its workspace.
+ LINUX_SYSTEM = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/alternatives", "/etc/ssl", "/etc/pki",
+                 "/etc/ca-certificates", "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf", "/etc/passwd",
+@@ -529,9 +530,9 @@ def main() -> None:
+     parser.add_argument("--backend-ports", type=_port_range, default=_port_range("9142-9149"))
+     parser.add_argument("--allowed-origin", action="append", default=[],
+                         help="Extra browser Origin allowed besides same-origin (repeatable)")
+-    parser.add_argument("--sandbox", default=os.environ.get("YIELD_SANDBOX", "auto"),
+-                        help="auto (Seatbelt on macOS, bwrap on Linux), seatbelt, bwrap, or none: an unconfined "
+-                             "local test, the only way to start on Windows (env YIELD_SANDBOX)")
++    parser.add_argument("--sandbox", default=os.environ.get("YIELD_SANDBOX", "none"),
++                        help="none (the default: every dashboard unconfined), auto (Seatbelt on macOS, bwrap on "
++                             "Linux), seatbelt, or bwrap (env YIELD_SANDBOX)")
+     parser.add_argument("--ui", choices=UI_CHOICES, default=os.environ.get("YIELD_UI", "yagent"),
+                         help="screen at /: yagent (yagent_frontend) or console (web_console, also always at "
+                              "/legacy/) (env YIELD_UI)")
+diff --git a/yield_addons/tests/test_router.py b/yield_addons/tests/test_router.py
+index 900ec38ca5..e65dca8092 100644
+--- a/yield_addons/tests/test_router.py
++++ b/yield_addons/tests/test_router.py
+@@ -340,6 +340,29 @@ def test_router_startup_without_sandbox_says_so(monkeypatch, caplog, fake_runtim
+     assert any(router.NO_SANDBOX_WARNING in r.message for r in caplog.records)
+ 
+ 
++@pytest.mark.parametrize("flag, environ, expected", [
++    ([], None, "none"), (["--sandbox", "bwrap"], None, "bwrap"), ([], "bwrap", "bwrap"),
++    (["--sandbox", "seatbelt"], None, "seatbelt"), (["--sandbox", "none"], "bwrap", "none"),
++])
++def test_router_starts_unconfined_unless_a_sandbox_is_named(flag, environ, expected, monkeypatch, caplog,
++                                                            fake_runtime):
++    started = []
++    monkeypatch.delenv("YIELD_SANDBOX", raising=False)
++    if environ:
++        monkeypatch.setenv("YIELD_SANDBOX", environ)
++    monkeypatch.setattr(sys, "argv", ["router.py", *flag, "--backend-ports", "9151",
++                                      "--tools-dir", str(fake_runtime["tools_dir"]),
++                                      "--node", str(fake_runtime["node"])])
++    monkeypatch.setattr(router, "oracle_env", dict)
++    monkeypatch.setattr(router.shutil, "which", lambda tool: f"/usr/bin/{tool}")
++    monkeypatch.setattr(router.web, "run_app", lambda app, **kw: started.append(app["router"]))
++    with caplog.at_level(logging.INFO, logger="yield.router"):
++        router.main()
++    assert started[0].sandbox == expected
++    warned = any(router.NO_SANDBOX_WARNING in r.message for r in caplog.records)
++    assert warned == (expected == "none")
++
++
+ def _pairs(command, flag):
+     return [tuple(command[i + 1:i + 3]) for i, part in enumerate(command) if part == flag]
+ 
 ````
