@@ -143,9 +143,8 @@ class LoadWaferMapsInput(Contract):
         "This contract overrides any skill or memory tip that says otherwise."
     ))
     aggregate: CummapAggregation | None = Field(default=None, description=(
-        "For one grouping dimension use group_by. For two dimensions use matrix.rows and matrix.columns "
-        "to return one cumulative map per observed pair in a single call. DF_BIN_JSON.WF_ID groups the same "
-        "wafer number across LOTs; group_by=wafer keeps LOT and wafer together. "
+        "Group with matrix.rows for one map per value, adding matrix.columns for a rows × columns grid, "
+        "in a single call. DF_BIN_JSON.WF_ID groups the same wafer number across LOTs. "
         "list_tables can show the physical fields of DF_BIN_JSON or DF_WF_LEGEND when a field is unknown."
     ))
     lot_ids: list[str] = Field(default_factory=list, max_length=1000, description=(
@@ -165,7 +164,7 @@ class LoadWaferMapsInput(Contract):
         "The measured test on the source wafer maps, exact DF_BIN_JSON.OPER_DET_DESC for this lot_cd. "
         "Applies to every selection (lot_ids, wafer_groups, lot_result_id); send it whenever a test is "
         "requested, because wafers measured by several tests are refused without it. "
-        "Scope the manufacturing operation separately in group_oper or in each legend axis's operation."))
+        "Scope the manufacturing operation separately in each legend axis's operation."))
     recent_weeks: int | None = Field(default=None, strict=True, gt=0, description=(
         "Count of calendar weeks ending at the latest DF_BIN_JSON measurement for this product and test."))
     all_time: bool = Field(default=False, strict=True, description="True only for an explicitly unbounded period.")
@@ -739,7 +738,10 @@ def _query_maps(args, source_id, *, spool_dir=None):
 
 
 async def _run_maps(args, source_id):
-    spool = args.aggregate.matrix is not None if args.aggregate else not args.measurement_offset
+    if args.aggregate:
+        spool = args.aggregate.matrix is not None and args.aggregate.matrix.columns is not None
+    else:
+        spool = not args.measurement_offset
     if spool:
         return await run_map_query(run_blocking, _query_maps, args, source_id)
     return await run_blocking(_query_maps, args, source_id)
@@ -791,10 +793,10 @@ def register(registry):
     registry.add(ToolSpec(
         "load_wafer_maps",
         "공정별 누적 맵(cummap)은 공정명·ID의 오타까지 원문 그대로 먼저 조회하고, 공정이 하나로 식별되지 않을 때만 목록을 확인한다. "
-        "누적 맵은 aggregate에 요청한 집계 그룹을 지정해 한 번 호출한다. 공정 이력별 그룹은 "
-        "aggregate.group_by에 이력 열(recipe=RCP/RECIPE_ID, equipment=EQP_ID, chamber=EQP_CH, "
-        "stepper_recipe=STEPPER_RECIPE_ID)을 선택하고 aggregate.group_oper에 DF_WF_LEGEND 공정명 또는 공정 ID를 넣는다. "
-        "두 기준을 교차할 때는 aggregate.matrix의 rows와 columns에 각각 원본과 필드를 지정한다. "
+        "누적 맵은 aggregate.matrix에 요청한 집계 기준을 지정해 한 번 호출한다. 기준이 하나면 rows만 지정해 값별 맵을, "
+        "두 기준을 교차하면 rows와 columns에 각각 원본과 필드를 지정해 행×열 격자를 받는다. 전체 1장은 matrix를 생략한다. "
+        "공정 이력별 기준은 source=legend에 이력 열(RCP=RECIPE_ID, 설비=EQP_ID, 챔버=EQP_CH, "
+        "스테퍼 RCP=STEPPER_RECIPE_ID)과 operation에 DF_WF_LEGEND 공정명 또는 공정 ID를 넣는다. "
         "map은 DF_BIN_JSON의 측정값, legend는 지정한 operation에서의 DF_WF_LEGEND 값이다. "
         "oper는 원본 웨이퍼 맵을 측정한 검사(DF_BIN_JSON.OPER_DET_DESC)다. 도구가 전체 원본을 "
         "조회해 좌표별 불량·관측 횟수와 완성된 맵을 반환하므로 lot 목록 사전 조회, 페이지 순회, Python 재집계가 필요 없다. "

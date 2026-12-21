@@ -41,3 +41,18 @@ it('pages tables with monotonic offsets and rejects changing totals',async () =>
  })
  await expect(readWaferMaps(src,new AbortController().signal)).rejects.toThrow('Incomplete wafer map page')
 })
+
+it.each([[{rows:{source:'legend',field:'EQP_ID',operation:'OP1'}},'설비'],[{rows:{source:'map',field:'END_TM',bucket:'iso_week'}},'주'],[null,undefined]])('reads a rows-only matrix as a gallery captioned by its axis %j',async (matrix,label) => {
+ const fetcher=setup()
+ const maps=await readWaferMaps(src,new AbortController().signal,fetcher,{...result,scope:{map_aggregate:{matrix}}} as any)
+ expect(maps?.groups[0].id).toBe('g');expect(maps?.label).toBe(label)
+})
+it('leaves a rows × columns matrix to the matrix page',async () => {
+ const fetcher=setup(),matrix={rows:{source:'legend',field:'EQP_ID'},columns:{source:'legend',field:'EQP_CH'}}
+ expect(await readWaferMaps(src,new AbortController().signal,fetcher,{...result,scope:{map_aggregate:{matrix}}} as any)).toBeNull()
+ expect(fetcher).not.toHaveBeenCalled()
+})
+it('keeps the caption of a result saved with group_by',async () => {
+ const fetcher=setup()
+ expect((await readWaferMaps(src,new AbortController().signal,fetcher,{...result,scope:{map_aggregate:{group_by:'equipment'}}} as any))?.label).toBe('설비')
+})

@@ -70,7 +70,7 @@ def _output_table(name, rows, directory):
                                total_rows=count, source=path, source_digest=digest.hexdigest())
 
 
-def summarize_matrix(rows, spec, is_fail, source_id, matrix, lot_ids, wf_ids, directory, render):
+def summarize_matrix(rows, spec, is_fail, source_id, matrix, lot_ids, wf_ids, directory):
     from .load_wafer_maps import _measurement_id, _parse_payload
 
     identify = matrix_grouping(matrix)
@@ -159,7 +159,7 @@ def summarize_matrix(rows, spec, is_fail, source_id, matrix, lot_ids, wf_ids, di
         member_table = _output_table('wafer_map_members', members, directory)
         missing = missing_history + missing_value
         facts = dict(missing_requests=absent, source_exhausted=True, grouping_complete=not (missing or conflicts),
-                     group_by=spec.group_by, group_oper=spec.group_oper, matrix=matrix, wafer_count=wafer_count,
+                     matrix=matrix, wafer_count=wafer_count,
                      measurement_count=total, included_measurement_count=included, included_wafer_count=included_wafers,
                      missing_group_measurements=missing, conflicting_group_measurements=conflicts,
                      missing_history_measurements=missing_history, missing_value_measurements=missing_value,
@@ -172,11 +172,10 @@ def summarize_matrix(rows, spec, is_fail, source_id, matrix, lot_ids, wf_ids, di
         summary = (f'Cummap: {len(group_rows)} groups, {included}/{total} measurements grouped; '
                    f'{missing} missing and {conflicts} ambiguous group assignments.')
         result = ToolResult(scope={'map_aggregate': facts}, tables=tables, status=status, summary=summary)
-        if render:
-            from .map_matrix_plot import matrix_artifact
-            result.artifacts.append(matrix_artifact(group_rows, group_cells, matrix, facts))  # inline panels: a saved HTML file has no host to serve packed ones
-            result.summary = (f"Rendered interactive matrix: {facts['row_count']} {matrix['rows']['field']} rows × "
-                              f"{facts['column_count']} {matrix['columns']['field']} columns. "
-                              "Display the finished, zoomable map using the returned artifact_refs[0].markdown. "
-                              + summary)
+        from .map_matrix_plot import matrix_artifact
+        result.artifacts.append(matrix_artifact(group_rows, group_cells, matrix, facts))  # inline panels: a saved HTML file has no host to serve packed ones
+        result.summary = (f"Rendered interactive matrix: {facts['row_count']} {matrix['rows']['field']} rows × "
+                          f"{facts['column_count']} {matrix['columns']['field']} columns. "
+                          "Display the finished, zoomable map using the returned artifact_refs[0].markdown. "
+                          + summary)
         return result

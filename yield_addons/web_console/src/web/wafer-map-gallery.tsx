@@ -9,11 +9,6 @@ import './wafer-map-gallery.css'
 const palette = [[232, 244, 238], [145, 204, 195], [70, 132, 163], [77, 69, 126]]
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
 const count = new Intl.NumberFormat('ko-KR')
-const dimensions: Record<string, string> = {
-  recipe: 'RCP', equipment: '설비', chamber: '챔버', stepper_recipe: '스테퍼 RCP',
-  lot: 'LOT', wafer: '웨이퍼', product: '제품', test: '검사', day: '일', week: '주', month: '월',
-}
-
 function MapCanvas({ maps, group, size }: { maps: WaferMaps; group: WaferMapGroup; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -76,8 +71,7 @@ export function WaferMapGallery({ src, title, children, fetcher=fetch, result }:
   if (maps === null) return <>{children}</>
   const original = result ? null : <a className="web-report-link" href={src} target="_blank" rel="noopener noreferrer">원본 열기</a>
   if (!maps) return <span className="wafer-map-loading"><span role="status">맵 불러오는 중…</span>{original}</span>
-  const groupLabel = dimensions[maps.groupBy ?? '']
-  const caption = groupLabel ? groupLabel + '별 누적 웨이퍼 맵' : title
+  const caption = maps.label ? maps.label + '별 누적 웨이퍼 맵' : title
   return <span className="wafer-map-gallery" role="figure" aria-label={caption}>
     <span className="wafer-map-heading"><strong>{caption}</strong>
       <span className="wafer-map-scale"><span>좌표별 불량률</span>{percent.format(maps.low)}

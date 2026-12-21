@@ -153,7 +153,7 @@ def test_lot_history_reads_a_mixed_period_as_kst(registered, workdir):
 def test_cumulative_map_states_its_period(registered, workdir, tmp_path):
     with sqlite3.connect(tmp_path / "oracle.db") as db:
         db.execute("INSERT INTO DF_SYMBOL_BIN VALUES ('4SS', ?, 'AB', 'AB')", (PT1H,))
-    result = call(registered, "load_wafer_maps", lot_cd="4SS", oper=PT1H, all_time=True, aggregate={"group_by": "all"})
+    result = call(registered, "load_wafer_maps", lot_cd="4SS", oper=PT1H, all_time=True, aggregate={})
 
     assert result["status"] == "success", result
     assert result["summary"].startswith("기간: 전체 기간(all_time 명시)")

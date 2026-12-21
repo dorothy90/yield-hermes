@@ -1,11 +1,22 @@
 import { artifactUrl, requestJson, YIELD_API, type ResultSummary } from './yield-api'
 type GroupRow = { group_id: string; wafer_count: number; fail_rate: number }
 type CellRow = { group_id: string; row: number; col: number; fail_rate: number }
+type MatrixAxis = { field?: string; bucket?: string }
+const axisLabels: Record<string, string> = {
+  RECIPE_ID: 'RCP', EQP_ID: '설비', EQP_CH: '챔버', STEPPER_RECIPE_ID: '스테퍼 RCP',
+  LOT_ID: 'LOT', LOT_CD: '제품', OPER_DET_DESC: '검사', WF_ID: '웨이퍼 번호',
+}
+// Results saved before aggregate.matrix took over record group_by instead.
+const legacyLabels: Record<string, string> = {
+  recipe: 'RCP', equipment: '설비', chamber: '챔버', stepper_recipe: '스테퍼 RCP',
+  lot: 'LOT', wafer: '웨이퍼', product: '제품', test: '검사', day: '일', week: '주', month: '월',
+}
+const bucketLabels: Record<string, string> = { day: '일', iso_week: '주', month: '월' }
 
 export type WaferMapGroup = { id: string; waferCount: number; failRate: number; cells: CellRow[] }
 export type WaferMaps = {
   groups: WaferMapGroup[]
-  groupBy?: string
+  label?: string
   minCol: number
   minRow: number
   columns: number
@@ -34,7 +45,12 @@ async function readTable<T>(sessionId: string, resultId: string, tableId: string
   }
 }
 
-function groupMaps(groups: GroupRow[], cells: CellRow[], groupBy?: string): WaferMaps | null {
+function axisLabel(axis?: MatrixAxis) {
+  if (!axis?.field) return undefined
+  return (axis.bucket && bucketLabels[axis.bucket]) || axisLabels[axis.field] || axis.field
+}
+
+function groupMaps(groups: GroupRow[], cells: CellRow[], label?: string): WaferMaps | null {
   const byId = new Map<string, WaferMapGroup>()
   const isRate = (rate: number) => Number.isFinite(rate) && rate >= 0 && rate <= 1
   for (const group of groups) {
@@ -57,7 +73,7 @@ function groupMaps(groups: GroupRow[], cells: CellRow[], groupBy?: string): Wafe
   }
   const result = [...byId.values()]
   if (!result.length || result.some(group => !group.cells.length)) return null
-  return { groups: result, groupBy, minCol, minRow, columns: maxCol - minCol + 1, rows: maxRow - minRow + 1, low, high }
+  return { groups: result, label, minCol, minRow, columns: maxCol - minCol + 1, rows: maxRow - minRow + 1, low, high }
 }
 
 
@@ -73,11 +89,12 @@ export async function readWaferMaps(src: string, signal: AbortSignal, fetcher: t
   if(!ref || ref.kind!=='wafer-map' || !result.is_wafer_map) return null
   const complete=new Set(result.tables.filter(table => table.complete).map(table => table.table_id))
   if(!complete.has('wafer_map_groups') || !complete.has('wafer_map_cells')) return null
-  const aggregate=result.scope?.map_aggregate as {group_by?:string;matrix?:object}|undefined
-  if(aggregate?.matrix) return null
+  const aggregate=result.scope?.map_aggregate as {group_by?:string;matrix?:{rows?:MatrixAxis;columns?:MatrixAxis}|null}|undefined
+  const matrix=aggregate?.matrix
+  if(matrix?.columns) return null
   const [groups,cells]=await Promise.all([
     readTable<GroupRow>(sid,rid,'wafer_map_groups',signal,fetcher),
     readTable<CellRow>(sid,rid,'wafer_map_cells',signal,fetcher),
   ])
-  return groupMaps(groups,cells,aggregate?.group_by)
+  return groupMaps(groups,cells,axisLabel(matrix?.rows) ?? legacyLabels[aggregate?.group_by ?? ''])
 }

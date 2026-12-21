@@ -15,9 +15,14 @@ from .types import Contract
 class MatrixAxis(Contract):
     source: Literal['map', 'legend'] = Field(description='map = DF_BIN_JSON measurement, legend = DF_WF_LEGEND process visit.')
     field: str = Field(min_length=1, max_length=128, description=(
-        'Exact scalar column name from list_tables for the source. DF_BIN_JSON.WF_ID is the wafer slot across LOTs.'))
+        'Exact scalar column name from list_tables for the source. Process history is legend RECIPE_ID (RCP), '
+        'EQP_ID (equipment), EQP_CH (chamber) or STEPPER_RECIPE_ID; map LOT_ID, LOT_CD (product) and '
+        'OPER_DET_DESC (test) group the measurements themselves. DF_BIN_JSON.WF_ID is the wafer slot across LOTs; '
+        'rows LOT_ID with columns WF_ID gives one map per wafer.'))
     operation: str | None = Field(default=None, min_length=1, max_length=500, description=(
-        'For legend only, the manufacturing process name or ID as requested. On no unique match check its process list.'))
+        'For legend only, the manufacturing process name or ID as requested. For the first call copy it verbatim '
+        'from the user message, including any apparent misspelling; it matches DF_WF_LEGEND.OPER_DET_DESC '
+        'case-insensitively or OPER_ID exactly within the product. On no unique match check its process list.'))
     bucket: Literal['day', 'iso_week', 'month'] | None = Field(default=None, description=(
         'Optional time bucket on an explicit date/time field. DF_BIN_JSON.END_TM uses the map measurement end, '
         'legend.END_TM uses the selected process visit end.'))
@@ -30,11 +35,20 @@ class MatrixAxis(Contract):
 
 
 class MapMatrix(Contract):
-    rows: MatrixAxis
-    columns: MatrixAxis
+    rows: MatrixAxis = Field(description='One cumulative map per observed value of this axis.')
+    columns: MatrixAxis | None = Field(default=None, description=(
+        'Optional second axis. With it, each observed rows × columns pair produces one map in a grid.'))
 
 
 _TABLES = {'map': 'DF_BIN_JSON', 'legend': 'DF_WF_LEGEND'}
+# Fields the former group_by option read without the dictionary: a table reached through a synonym or view
+# has no USER_TAB_COLUMNS rows, and its grouped maps must keep working.
+_KNOWN_FIELDS = {
+    ('DF_BIN_JSON', 'LOT_ID'): 'text', ('DF_BIN_JSON', 'LOT_CD'): 'text', ('DF_BIN_JSON', 'OPER_DET_DESC'): 'text',
+    ('DF_BIN_JSON', 'WF_ID'): 'number', ('DF_BIN_JSON', 'START_TM'): 'time', ('DF_BIN_JSON', 'END_TM'): 'time',
+    ('DF_WF_LEGEND', 'RECIPE_ID'): 'text', ('DF_WF_LEGEND', 'EQP_ID'): 'text', ('DF_WF_LEGEND', 'EQP_CH'): 'text',
+    ('DF_WF_LEGEND', 'STEPPER_RECIPE_ID'): 'text',
+}
 _TIME_FORMATS = {'day': 'YYYY-MM-DD', 'iso_week': 'IYYY-"W"IW', 'month': 'YYYY-MM'}
 
 
@@ -60,36 +74,42 @@ def _kind(data_type):
     return None
 
 
+def _resolve_axis(cursor, axis, columns, operations, product):
+    field = axis.field.strip().upper()
+    table = _TABLES[axis.source]
+    kind = columns.get((table, field))
+    if not kind:
+        available = ', '.join(name for owner, name in columns if table == owner)
+        raise ValueError(f'Unsupported {table} axis {field!r}. Eligible fields: {available}.')
+    legacy_time_text = (axis.source, field, kind) == ('legend', 'END_TM', 'text')
+    if legacy_time_text:
+        kind = 'time'
+    if axis.bucket and kind != 'time':
+        raise ValueError(f'Time bucket requires a date/time axis, got {table}.{field}.')
+    descriptor = dict(source=axis.source, field=field, value_type=kind)
+    if legacy_time_text:
+        descriptor['legacy_time_text'] = True
+    if axis.operation:
+        if axis.operation not in operations:
+            operations[axis.operation] = resolve_operation(cursor, axis.operation, product)
+        descriptor.update(operation=operations[axis.operation], operation_name=axis.operation)
+    if axis.bucket:
+        descriptor['bucket'] = axis.bucket
+    return descriptor
+
+
 def resolve_matrix(cursor, args):
+    """Resolve the requested axes; the result has a 'columns' key only for a two-axis grid."""
     cursor.execute("""SELECT table_name,column_name,data_type FROM USER_TAB_COLUMNS
         WHERE table_name IN ('DF_BIN_JSON','DF_WF_LEGEND') ORDER BY column_id""")
     columns = { (table, name): _kind(typ) for table, name, typ in cursor.fetchall() if _kind(typ) }
+    owned = {table for table, _ in columns}
+    columns.update({key: kind for key, kind in _KNOWN_FIELDS.items() if key[0] not in owned})
     operations = {}
-    matrix = {}
-    for role in ('rows', 'columns'):
-        axis = getattr(args.aggregate.matrix, role)
-        field = axis.field.strip().upper()
-        table = _TABLES[axis.source]
-        kind = columns.get((table, field))
-        if not kind:
-            available = ', '.join(name for owner, name in columns if table == owner)
-            raise ValueError(f'Unsupported {table} axis {field!r}. Eligible fields: {available}.')
-        legacy_time_text = (axis.source, field, kind) == ('legend', 'END_TM', 'text')
-        if legacy_time_text:
-            kind = 'time'
-        if axis.bucket and kind != 'time':
-            raise ValueError(f'Time bucket requires a date/time axis, got {table}.{field}.')
-        descriptor = dict(source=axis.source, field=field, value_type=kind)
-        if legacy_time_text:
-            descriptor['legacy_time_text'] = True
-        if axis.operation:
-            if axis.operation not in operations:
-                operations[axis.operation] = resolve_operation(cursor, axis.operation, args.lot_cd)
-            descriptor.update(operation=operations[axis.operation], operation_name=axis.operation)
-        if axis.bucket:
-            descriptor['bucket'] = axis.bucket
-        matrix[role] = descriptor
-    if _axis_identity(matrix['rows']) == _axis_identity(matrix['columns']):
+    requested = args.aggregate.matrix
+    matrix = {role: _resolve_axis(cursor, axis, columns, operations, args.lot_cd)
+              for role, axis in (('rows', requested.rows), ('columns', requested.columns)) if axis is not None}
+    if 'columns' in matrix and _axis_identity(matrix['rows']) == _axis_identity(matrix['columns']):
         raise ValueError('Choose two distinct axes.')
     return matrix
 
