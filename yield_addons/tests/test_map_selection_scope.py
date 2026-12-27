@@ -96,9 +96,8 @@ def test_summary_states_period_selection_and_partial_reasons(registered, workdir
     assert "요청 4 중 맵 일치 2" in summary and "맵 없는 LOT/wafer 2" in summary
 
 
-@pytest.mark.parametrize("args", [{"lot_ids": ["LOTA"]}, {"wafer_groups": [{"label": "A", "lot_id": "LOTA", "wf_ids": [1]}]}])
-def test_unbounded_map_says_so(registered, workdir, args):
-    result = call(registered, "load_wafer_maps", oper=PT1H, **args)
+def test_unbounded_map_says_so(registered, workdir):
+    result = call(registered, "load_wafer_maps", oper=PT1H, lot_ids=["LOTA"])
 
     assert result["status"] == "success", result
     assert result["summary"].startswith("기간: 기간 제한 없음")

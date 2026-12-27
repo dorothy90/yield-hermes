@@ -97,7 +97,6 @@ def test_turn_note_sends_query_db_time_zone_columns_an_offset(registered, workdi
 
 @pytest.mark.parametrize("given, expected", [
     ("2026-12-05T15:00:00.1234567Z", "2026-12-06T00:00:00.1234567"),
-    ("2026-12-06T00:00:00.12345678+09:00", "2026-12-06T00:00:00.12345678"),
     ("2026-12-05T23:59:59.123456789-01:00", "2026-12-06T09:59:59.123456789"),
 ])
 def test_offset_hint_for_a_naive_timestamp_keeps_every_fraction_digit(

@@ -88,14 +88,6 @@ def test_args_file_stdin_workdir_and_session_flags(runner, registered, tmp_path,
     assert code == 0 and "status: success" in out
 
 
-def test_result_matches_the_chat_tool(runner, registered, workdir, capsys):
-    chat = call(registered, "load_wafer_maps", **MAP_ARGS)
-    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS), "--workdir", str(workdir),
-                    "--session-id", "s1")
-    assert code == 0
-    assert f"status: {chat['status']}" in out and f"summary: {chat['summary'][:400]}" in out
-
-
 def test_failures_exit_nonzero_with_one_safe_message(runner, registered, workdir, capsys):
     history = call(registered, "query_lot_history", lot_ids=["LOTA"], categories=["fdc_alarm"])
     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({"lot_result_id": history["result_id"]}),

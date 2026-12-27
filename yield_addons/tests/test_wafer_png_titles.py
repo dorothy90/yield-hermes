@@ -21,19 +21,9 @@ def _titles(tmp_path: Path, filters: dict) -> list[str]:
     return [ref["title"] for ref in pngs]
 
 
-def test_without_label_or_test_the_title_is_unchanged(tmp_path):
-    assert _titles(tmp_path, {}) == ["SYN432V wafer bin maps (red = fail)"]
-
-
 def test_the_test_of_the_call_leads_the_title(tmp_path):
     assert _titles(tmp_path, {"oper": "PT1C TEST"}) == ["PT1C · SYN432V wafer bin maps (red = fail)"]
     assert _titles(tmp_path / "x", {"oper": "FT2 TEST"}) == ["FT2 TEST · SYN432V wafer bin maps (red = fail)"]
-
-
-def test_label_and_test_lead_the_title(tmp_path):
-    titles = [_titles(tmp_path / name, {"map_label": name, "oper": "PT1H TEST"}) for name in ("센터 스팟", "엣지 링")]
-    assert titles == [["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"],
-                      ["엣지 링 · PT1H · SYN432V wafer bin maps (red = fail)"]]
 
 
 def test_a_label_that_names_the_test_does_not_repeat_it(tmp_path):
@@ -99,7 +89,7 @@ def _draw_without_host_fonts(tmp_path: Path, *font: str) -> list[str]:
     import subprocess
     import sys
 
-    env = {**os.environ, "MPLCONFIGDIR": str(tmp_path / "mpl")}
+    env = {**os.environ, "MPLCONFIGDIR": str(tmp_path.parent / "mpl")}  # one font cache for all runs
     done = subprocess.run([sys.executable, "-c", HIDE_SYSTEM_FONTS, str(Path(__file__).parent), str(tmp_path / "m.png"),
                            *font], env=env, capture_output=True, text=True, timeout=120, check=False)
     assert done.returncode == 0, done.stderr

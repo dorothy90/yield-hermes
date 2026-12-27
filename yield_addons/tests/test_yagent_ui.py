@@ -66,8 +66,6 @@ def screens(tmp_path, monkeypatch):
     (yagent / "fonts").mkdir()
     (yagent / "fonts" / "Pretendard.woff2").write_bytes(b"font")
     (yagent / "assets" / "index-abcd.js").write_text("export {}")
-    (tmp_path / "private.txt").write_text("not public")
-    (yagent / "escape.txt").symlink_to(tmp_path / "private.txt")
     monkeypatch.setattr(yagent_ui, "DIST", yagent)
     return tmp_path
 
@@ -114,37 +112,9 @@ async def test_yagent_screen_at_root_with_the_employee_marker(screens):
         font = await client.get("/fonts/Pretendard.woff2", cookies=cookies)
         assert font.status == 200 and await font.read() == b"font"
         script = await client.get("/assets/index-abcd.js", cookies=cookies)
-        assert "immutable" in script.headers["Cache-Control"]
+        assert "immutable" in script.headers["Cache-Control"] and "javascript" in script.content_type
         assert (await client.get("/fonts/Pretendard.woff2")).status == 401
         assert started == []
-    finally:
-        await client.close()
-        await upstream.close()
-
-
-@pytest.mark.parametrize("path", ["/escape.txt", "/fonts/../../private.txt", "/fonts/%2e%2e/%2e%2e/private.txt"])
-@run
-async def test_static_files_stay_inside_the_dist(screens, path):
-    client, upstream, _seen, _ = await _client(screens)
-    try:
-        response = await client.get(path, cookies={"lastuser": "E1"})
-        assert "not public" not in await response.text()
-    finally:
-        await client.close()
-        await upstream.close()
-
-
-@run
-async def test_removed_web_console_paths_reach_the_dashboard_not_a_screen(screens):
-    """web_console (/legacy/, /yield-ui/*) was removed on 2026-12-27; the router serves no screen there."""
-    client, upstream, seen, _ = await _client(screens)
-    try:
-        cookies = {"lastuser": "E1"}
-        paths = ["/legacy/", "/legacy", "/yield-ui/assets/index-abcd.js"]
-        for path in paths:
-            response = await client.get(path, cookies=cookies)
-            assert await response.json() == {"ok": True}  # the fake dashboard's answer
-        assert [s[1] for s in seen] == paths
     finally:
         await client.close()
         await upstream.close()

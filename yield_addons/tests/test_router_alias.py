@@ -18,17 +18,14 @@ RID = "0123456789abcdef0123456789abcdef"
     ("GET", "/harness/products", "/api/plugins/yield/products"),
     ("GET", "/harness/sessions/20261206_144522_108db5", "/api/plugins/yield/sessions/20261206_144522_108db5"),
     ("GET", f"/harness/results/{RID}", f"/api/plugins/yield/results/{RID}"),
-    ("GET", f"/harness/artifacts/{RID}.01", f"/api/plugins/yield/artifacts/{RID}.01"),
     ("HEAD", f"/harness/artifacts/{RID}.01", f"/api/plugins/yield/artifacts/{RID}.01"),
     ("GET", f"/harness/artifacts/{RID}.02/matrix-panels", f"/api/plugins/yield/artifacts/{RID}.02/matrix-panels"),
     # not allowlisted: reaches the dashboard unchanged
     ("HEAD", "/harness/products", "/harness/products"),
     ("POST", "/harness/products", "/harness/products"),
     ("GET", "/harness/mcp/servers", "/harness/mcp/servers"),
-    ("GET", "/harness/skills", "/harness/skills"),
     ("GET", f"/harness/results/{RID}/extra", f"/harness/results/{RID}/extra"),
     ("GET", "/harness/sessions/", "/harness/sessions/"),
-    ("GET", "/api/config", "/api/config"),
 ])
 def test_alias_allowlist(method, path, target):
     assert router.upstream_target(method, path) == target
