@@ -109,6 +109,12 @@ th.th-section-pt1c {
   background: #f5f3f7 !important;
   color: #4a4454 !important;
 }
+th.th-section-pt2h {
+  border-top: 2px solid #aa9c8a;
+  border-left: 2px solid #bfbfbf !important;
+  background: #f7f5f0 !important;
+  color: #544a3d !important;
+}
 th.th-section-gms  {
   border-top: 2px solid #8a9a8a;
   border-left: 2px solid #bfbfbf !important;
@@ -124,7 +130,7 @@ th.th-param {
   border-bottom: 1px solid #f0f0f0;
   border-left: 1px solid #f0f0f0;
 }
-th.th-blue, th.th-amber, th.th-blue-pt1c, th.th-amber-pt1c, th.th-gms {
+th.th-blue, th.th-amber, th.th-blue-pt1c, th.th-amber-pt1c, th.th-amber-pt2h, th.th-gms {
   background: #fafafa;
 }
 
@@ -226,6 +232,7 @@ td.improved {
   font-weight: 500;
 }
 td.td-pt1c-sep { border-left: 2px solid #bfbfbf !important; }
+td.td-pt2h-sep { border-left: 2px solid #bfbfbf !important; }
 td.td-gms-sep  { border-left: 2px solid #bfbfbf !important; }
 
 tr.delta td {

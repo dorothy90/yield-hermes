@@ -13,6 +13,7 @@ toolset:
 | `query_lot_history` | FDC alarm, Q-time, trouble/hold, future action and sample split events per LOT |
 | `load_wafer_maps` | Individual bin maps or cumulative maps from `DF_BIN_JSON` |
 | `render_yield_table` | The standard yield report table (period, group, analysis) |
+| `get_latest_measurement` | Latest measurement time and date of a product, per test |
 
 Each call saves its results in `yield_results/<result_id>/` (`results.results_root`: the employee's
 Files root under the dashboard, else the session working directory): the full tables as CSV (plus
@@ -215,6 +216,13 @@ without writing a result. The same happens when Hermes cancels the handler corou
 while the bit is set is not published either. Background `run_tool.py` processes are separate processes and are
 not killed by /stop.
 
+## Oracle statement log
+
+Every Oracle statement, in a chat call, a background run or a dashboard route, logs one INFO line on
+`hermes_plugins.yield.oracle` when it ends (next statement, cursor close or error):
+`oracle_sql tool=<tool> tag=<label, verb, tables> execute_ms= total_ms= rows= error=`. It never holds a
+literal or a bind value. `execute_ms` is the time inside `execute`; `total_ms` also covers the fetches.
+
 ## Y-Agent screen (`yagent_frontend/`)
 
 taeuk8's Y-Agent screen and Windows app, taken from `y-agent-yield-hermes` commit `d12b3f09f0` and fitted to this
@@ -290,7 +298,7 @@ own dashboard, behind the router's cookie (401) and origin (403) checks and the 
 
 | Method | Path (under `/api/plugins/yield`) | Success | Errors |
 | --- | --- | --- | --- |
-| GET | `/products` | 200 `{"products": [...]}` distinct trimmed codes in DB order (`fetch_product_codes`) | 503 Oracle unavailable |
+| GET | `/products` | 200 `{"products": [...]}` distinct trimmed codes in DB order (`fetch_product_codes`: `DF_ALL_PARA_PRB`, cached 5 minutes) | 503 Oracle unavailable |
 | GET | `/sessions/{sid}` | 200 `{"session_id", "results": ResultSummary[]}`: results of `sid` and its `parent_session_id` chain (≤ 20 hops), by `meta.json` mtime then id | 404 unknown session, 503 store |
 | GET | `/results/{rid}?session_id=` | 200 `ResultSummary` | 404, 422, 503 |
 | GET | `/results/{rid}?session_id=&table_id=&offset=0&limit=50` | 200 table page (`limit` 1..1000, `offset` ≥ 0; `truncated`, `complete`, `missing_reason`) | 404 (also unknown table), 422, 503 |

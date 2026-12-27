@@ -129,11 +129,13 @@ class YieldPlugin:
                                invocation_id=result_id)
 
     async def invoke(self, name, args, task_id=None, session_id=None, interrupt_tid=None, **_):
+        from .oracle import TOOL
         from .results import publish
         from .tools.domain_process import safe_error_message
 
         session_id = session_id or ""
         result_id = uuid.uuid4().hex
+        tool = TOOL.set(name)
         try:
             ctx = self._context(session_id, task_id, result_id)
             result = await self._run(name, args, ctx, interrupt_tid)
@@ -143,6 +145,8 @@ class YieldPlugin:
                               result=result, result_id=result_id)
         except Exception as exc:
             payload = {"status": "error", "error_type": type(exc).__name__, "error": safe_error_message(exc)}
+        finally:
+            TOOL.reset(tool)
         if name == "load_wafer_maps" and self.workdir is None:
             self._add_background_hint(name, payload)
         return json.dumps(payload, ensure_ascii=False, default=str)

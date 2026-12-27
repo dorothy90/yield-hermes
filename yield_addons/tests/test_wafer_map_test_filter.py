@@ -36,7 +36,7 @@ def test_unnamed_test_over_mixed_tests_is_refused_with_choices(registered, workd
 
 
 def test_unknown_test_lists_exact_choices_for_any_selection(registered, workdir, tmp_path):
-    result = call(registered, "load_wafer_maps", oper="PT1H",
+    result = call(registered, "load_wafer_maps", oper="PT9",
                   wafer_groups=[{"label": "A1", "lot_id": "LOTA", "wf_ids": [1]}])
     assert result["status"] == "error", result
     assert "PT1H TEST" in result["error"]

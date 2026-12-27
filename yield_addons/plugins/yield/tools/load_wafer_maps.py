@@ -19,6 +19,7 @@ from ..domain.bin_mapping import PASS_BIN
 from .domain_process import run_blocking
 from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
 from .map_aggregate import CummapAggregation
+from .process_names import ProcessName, canonical_process_sql, bind_slots, spelling_binds
 from .map_page_result import finalize_map_pages, map_period, map_selection, map_summary, run_map_query
 from .registry import ToolResult, ToolSpec
 
@@ -160,8 +161,9 @@ class LoadWaferMapsInput(Contract):
         "lot can be told apart. The test (oper) is added on its own; a wafer_item_id call defaults to the item title."))
     lot_cd: str | None = Field(default=None, min_length=1, max_length=100)
     wf_ids: list[int] = Field(default_factory=list, max_length=100)
-    oper: str | None = Field(default=None, min_length=1, max_length=100, description=(
+    oper: ProcessName | None = Field(default=None, min_length=1, max_length=100, description=(
         "The measured test on the source wafer maps, exact DF_BIN_JSON.OPER_DET_DESC for this lot_cd. "
+        "'PT1H' and 'PT1H TEST' are one test: either spelling finds rows stored under both. "
         "Applies to every selection (lot_ids, wafer_groups, lot_result_id); send it whenever a test is "
         "requested, because wafers measured by several tests are refused without it. "
         "Scope the manufacturing operation separately in each legend axis's operation."))
@@ -387,10 +389,11 @@ def _connection():
 
 def recent_map_window(lot_cd: str, oper: str, weeks: int) -> tuple[datetime, datetime]:
     """Anchor the requested week count at this product and test's latest DF_BIN_JSON measurement."""
+    spellings = spelling_binds("oper_", [oper])
     with _connection() as connection, connection.cursor() as cursor:
         cursor.execute(
-            "SELECT TRUNC(MAX(END_TM)) FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND OPER_DET_DESC = :oper",
-            {"lot_cd": lot_cd, "oper": oper},
+            f"SELECT TRUNC(MAX(END_TM)) FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND OPER_DET_DESC IN ({bind_slots(spellings)})",
+            {"lot_cd": lot_cd, **spellings},
         )
         anchor, = cursor.fetchone()
         if anchor is None:
@@ -454,8 +457,9 @@ def _filters(args: LoadWaferMapsInput):
             wafer_slots.append(f":{key}")
         predicates.append(f"WF_ID IN ({', '.join(wafer_slots)})")
     if args.oper is not None:
-        binds["oper"] = args.oper
-        predicates.append("OPER_DET_DESC = :oper")
+        spellings = spelling_binds("oper_", [args.oper])
+        binds.update(spellings)
+        predicates.append(f"OPER_DET_DESC IN ({bind_slots(spellings)})")
     time_column = args.time_column.upper()
     if args.start_time is not None:
         binds["start_time"] = args.start_time
@@ -482,9 +486,9 @@ def _load_symbol_patterns(cursor, rows: list[dict]) -> dict:
         binds[key] = value
         process_slots.append(f":{key}")
     cursor.execute(
-        "SELECT LOT_CD, PROCESS, PARAM_NM, REGEX_PATTERN FROM DF_SYMBOL_BIN "
+        f"SELECT LOT_CD, {canonical_process_sql('PROCESS')}, PARAM_NM, REGEX_PATTERN FROM DF_SYMBOL_BIN "
         f"WHERE LOT_CD IN ({', '.join(lot_slots)}) AND PROCESS IN ({', '.join(process_slots)}) "
-        "ORDER BY LOT_CD, PROCESS, PARAM_NM",
+        "ORDER BY 1, 2, 3, PROCESS",  # both spellings define a name: the 'PT1H TEST' row is read last and wins
         binds,
     )
     definitions = cursor.fetchall()
@@ -500,8 +504,9 @@ def _load_symbol_patterns(cursor, rows: list[dict]) -> dict:
     return result
 
 
+OPER = canonical_process_sql("OPER_DET_DESC")  # every map row carries its test's canonical name
 FAIL_COLOR_SOURCE = "DF_BIN_SYMBOL_CD_REGEXP"
-FAIL_COLOR_TESTS = {"PT1H TEST": "PT1H", "PT1C TEST": "PT1C"}
+FAIL_COLOR_TESTS = {"PT1H TEST": "PT1H", "PT1C TEST": "PT1C", "PT2H TEST": "PT2H"}
 PASS_LABEL, OTHER_LABEL = "통과", "기타/미분류"
 PASS_COLOR, OTHER_COLOR = "#c7d8ce", "#9e9e9e"
 
@@ -518,7 +523,7 @@ def _load_fail_colors(cursor, pairs) -> dict:
     """Code → fail name (lowest PRMT_SEQ wins) per (LOT_CD, test) for the bin map colors, or why it falls back."""
     colors = dict(source=FAIL_COLOR_SOURCE, status="fallback", fallback_reason=None, fails={}, codes={})
     try:
-        cursor.execute("SELECT DISTINCT LOT_CD, OPER_DESC, PRMT_NM, PRMT_SEQ, PRB_PRMT_SYM_CD "
+        cursor.execute(f"SELECT DISTINCT LOT_CD, {canonical_process_sql('OPER_DESC')}, PRMT_NM, PRMT_SEQ, PRB_PRMT_SYM_CD "
                        f"FROM {FAIL_COLOR_SOURCE}")
         rows = cursor.fetchall()
     except Exception as exc:
@@ -531,7 +536,7 @@ def _load_fail_colors(cursor, pairs) -> dict:
     ranks = {name: rank for rank, name in enumerate(sorted({str(row[2]) for row in rows}))}
     missing = []
     for lot_cd, test in sorted(pair for pair in pairs if all(pair)):
-        fails = lists.get((str(lot_cd), FAIL_COLOR_TESTS.get(str(test), str(test))))
+        fails = lists.get((str(lot_cd), str(test)))
         if not fails:
             missing.append(f"{lot_cd} {test}")
             continue
@@ -558,7 +563,7 @@ def _open_map_source(args):
     with closing(_connection()) as connection, closing(connection.cursor()) as cursor:
         _configure_cursor(cursor)
         cursor.execute("SET TRANSACTION READ ONLY")
-        cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC FROM DF_BIN_JSON WHERE {where}", binds)
+        cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, LOT_CD, {OPER} FROM DF_BIN_JSON WHERE {where}", binds)
         coverage = cursor.fetchall()
         tests = sorted({str(row[3]) for row in coverage if row[3] is not None})
         if args.oper is None and len(tests) > 1:
@@ -585,7 +590,7 @@ def _open_map_source(args):
             probe = args.model_copy(update={"wafer_groups": [], "lot_ids": lots,
                                             "oper": args.oper or (tests[0] if len(tests) == 1 else None)})
             probe_where, probe_binds = _filters(probe)
-            cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, OPER_DET_DESC FROM DF_BIN_JSON WHERE {probe_where}", probe_binds)
+            cursor.execute(f"SELECT DISTINCT LOT_ID, WF_ID, {OPER} FROM DF_BIN_JSON WHERE {probe_where}", probe_binds)
             probed = cursor.fetchall()
             # With no oper and no requested wafer in DF_BIN_JSON, the widened LOTs can hold several tests: one comparison
             # must not count wafers of different tests together.
@@ -605,7 +610,7 @@ def _open_map_source(args):
             patterns = {}
         found["fail_colors"] = _load_fail_colors(cursor, pairs)
         sql = (
-            "SELECT LOT_ID, WF_ID, LOT_CD, OPER_DET_DESC AS OPER, START_TM, END_TM, MAP_VAL_JSON "
+            f"SELECT LOT_ID, WF_ID, LOT_CD, {OPER} AS OPER, START_TM, END_TM, MAP_VAL_JSON "
             f"FROM DF_BIN_JSON WHERE {where} ORDER BY LOT_ID, WF_ID, {args.time_column.upper()}, START_TM, ROWID"
         )
         if args.measurement_offset:

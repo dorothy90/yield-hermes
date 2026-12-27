@@ -11,6 +11,7 @@ from ..domain.bin_mapping import PASS_BIN
 from .types import WAFER_MAP_CONTRACT_VERSION
 from .types import Contract, ResultTable
 from .map_matrix import MapMatrix, _expression, matrix_sql, resolve_matrix
+from .process_names import canonical_process_sql
 from .registry import ToolResult
 
 
@@ -44,7 +45,7 @@ def _group_query(args, matrix):
         group, variants = 'l.group_id', 'NVL(l.variants, 0)'
     elif axis:
         group = _expression('m', axis)
-    return f'''SELECT m.LOT_CD, m.OPER_DET_DESC AS oper, m.LOT_ID, m.WF_ID, m.START_TM, m.END_TM,
+    return f'''SELECT m.LOT_CD, {canonical_process_sql('m.OPER_DET_DESC')} AS oper, m.LOT_ID, m.WF_ID, m.START_TM, m.END_TM,
                       {group} AS group_id, {variants} AS variants, m.MAP_VAL_JSON
                FROM {base} {joins}''', binds
 
@@ -183,7 +184,8 @@ def aggregate_wafer_maps(args, source_result_id='oracle:DF_BIN_JSON', *, spool_d
             dimensions = [(args.lot_cd, args.oper)]
         else:
             where, filters = _filters(args)
-            cursor.execute('SELECT DISTINCT LOT_CD, OPER_DET_DESC FROM DF_BIN_JSON WHERE ' + (where or '1=1'), filters)
+            cursor.execute(f"SELECT DISTINCT LOT_CD, {canonical_process_sql('OPER_DET_DESC')} FROM DF_BIN_JSON WHERE "
+                           + (where or '1=1'), filters)
             dimensions = cursor.fetchall()
         patterns = _load_symbol_patterns(cursor, [dict(lot_cd=p, oper=t) for p, t in dimensions])
         cursor.execute(sql, binds)

@@ -78,16 +78,18 @@ def _build_html_table(
     displayed_rows: list[dict] | None = None,
     unavailable_delta_keys: frozenset[str] = frozenset(),
 ) -> str:
-    """n기간치 데이터를 동적 HTML 테이블로 변환 (pt1h + pt1c + gms 3섹션)"""
+    """n기간치 데이터를 동적 HTML 테이블로 변환 (pt1h + pt1c + gms, 제품에 있으면 gms 앞에 pt2h)"""
     cols = (
         [c for c in PARA_COLUMNS if c in filter_params]
         if filter_params
         else PARA_COLUMNS
     )
-    pt1c_cols = PT1C_COLUMNS
+    later_tests = {"pt1c": PT1C_COLUMNS}
     if parameter_columns is not None:
         cols = parameter_columns.get("pt1h", cols)
-        pt1c_cols = parameter_columns.get("pt1c", pt1c_cols)
+        later_tests["pt1c"] = parameter_columns.get("pt1c", PT1C_COLUMNS)
+        later_tests["pt2h"] = parameter_columns.get("pt2h", [])
+    later_keys = [f"{test}_{col}" for test, test_cols in later_tests.items() for col in test_cols]
     gms_cols = GMS_COLUMNS
     blue_cols = {"VTH", "IDSAT"}
     anomaly_map = {a["key"]: a for a in anomaly_params} if anomaly_params else {}
@@ -110,7 +112,7 @@ def _build_html_table(
         return f"{number:.1f}"
 
     delta_pt1h: dict = {}
-    delta_pt1c: dict = {}
+    delta_later: dict = {}
     delta_gms: dict = {}
     if len(weeks_data) >= 2:
         prev, curr = weeks_data[-2], weeks_data[-1]
@@ -124,16 +126,17 @@ def _build_html_table(
                     delta_pt1h[col] = displayed_number(cv) - displayed_number(pv)
                 except (TypeError, ValueError):
                     delta_pt1h[col] = None
-        for col in pt1c_cols:
-            pv = prev.get(f"pt1c_{col}")
-            cv = curr.get(f"pt1c_{col}")
-            if pv in (None, "-", "") or cv in (None, "-", ""):
-                delta_pt1c[col] = None
-            else:
-                try:
-                    delta_pt1c[col] = displayed_number(cv) - displayed_number(pv)
-                except (TypeError, ValueError):
-                    delta_pt1c[col] = None
+        for test, test_cols in later_tests.items():
+            for col in test_cols:
+                pv = prev.get(f"{test}_{col}")
+                cv = curr.get(f"{test}_{col}")
+                if pv in (None, "-", "") or cv in (None, "-", ""):
+                    delta_later[f"{test}_{col}"] = None
+                else:
+                    try:
+                        delta_later[f"{test}_{col}"] = displayed_number(cv) - displayed_number(pv)
+                    except (TypeError, ValueError):
+                        delta_later[f"{test}_{col}"] = None
         for col in gms_cols:
             pv = prev.get(f"gms_{col}")
             cv = curr.get(f"gms_{col}")
@@ -172,18 +175,21 @@ def _build_html_table(
             )
         )
 
-    pt1c_columns = []
-    for index, col in enumerate(pt1c_cols):
-        badge, title = anomaly_presentation(f"pt1c_{col}")
-        pt1c_columns.append(
-            ReportColumn(
-                label=escape(col) if parameter_columns is not None else col,
-                css_class="th-amber-pt1c",
-                style="border-left: 2px solid #bfbfbf;" if index == 0 else "",
-                title=title,
-                badge=badge,
+    later_groups = []
+    for test, test_cols in later_tests.items():
+        test_columns = []
+        for index, col in enumerate(test_cols):
+            badge, title = anomaly_presentation(f"{test}_{col}")
+            test_columns.append(
+                ReportColumn(
+                    label=escape(col) if parameter_columns is not None else col,
+                    css_class=f"th-amber-{test}",
+                    style="border-left: 2px solid #bfbfbf;" if index == 0 else "",
+                    title=title,
+                    badge=badge,
+                )
             )
-        )
+        later_groups.append(ReportGroup(test, f"th-section-{test}", test_columns))
 
     gms_columns = [
         ReportColumn(
@@ -195,7 +201,7 @@ def _build_html_table(
     ]
     groups = [
         ReportGroup("pt1h", "th-section-pt1h", pt1h_columns),
-        ReportGroup("pt1c", "th-section-pt1c", pt1c_columns),
+        *later_groups,
         ReportGroup("gms", "th-section-gms", gms_columns),
     ]
 
@@ -222,25 +228,26 @@ def _build_html_table(
                 title,
             ))
 
-        for param_index, col in enumerate(pt1c_cols):
-            key = f"pt1c_{col}"
-            css_class = "td-pt1c-sep" if param_index == 0 else ""
-            title = None
-            if index == last_idx and key in anomaly_map:
-                anomaly = anomaly_map[key]
-                anomaly_class = (
-                    "degraded" if anomaly["direction"] == "열화" else "improved"
-                )
-                css_class = f"{css_class} {anomaly_class}".strip()
-                title = (
-                    f"{anomaly['prev_val']} → {anomaly['curr_val']} "
-                    f"({anomaly['change_pct']:+.1f}%)"
-                )
-            values.append(ReportCell(
-                format_number(wd.get(key, "-"), key),
-                css_class,
-                title,
-            ))
+        for test, test_cols in later_tests.items():
+            for param_index, col in enumerate(test_cols):
+                key = f"{test}_{col}"
+                css_class = f"td-{test}-sep" if param_index == 0 else ""
+                title = None
+                if index == last_idx and key in anomaly_map:
+                    anomaly = anomaly_map[key]
+                    anomaly_class = (
+                        "degraded" if anomaly["direction"] == "열화" else "improved"
+                    )
+                    css_class = f"{css_class} {anomaly_class}".strip()
+                    title = (
+                        f"{anomaly['prev_val']} → {anomaly['curr_val']} "
+                        f"({anomaly['change_pct']:+.1f}%)"
+                    )
+                values.append(ReportCell(
+                    format_number(wd.get(key, "-"), key),
+                    css_class,
+                    title,
+                ))
 
         for param_index, col in enumerate(gms_cols):
             values.append(
@@ -285,21 +292,22 @@ def _build_html_table(
                     )
                 )
 
-        for index, col in enumerate(pt1c_cols):
-            delta = delta_pt1c.get(col)
-            separator = "td-pt1c-sep" if index == 0 else ""
-            if delta is None:
-                delta_row.append(ReportCell("—", separator))
-            elif abs(delta) < 0.05:
-                delta_row.append(ReportCell("0.0", separator))
-            else:
-                css_class = "delta-pos"
-                if separator:
-                    css_class += f" {separator}"
-                delta_row.append(ReportCell(
-                    f"{delta:+.1f}",
-                    css_class,
-                ))
+        for test, test_cols in later_tests.items():
+            for index, col in enumerate(test_cols):
+                delta = delta_later.get(f"{test}_{col}")
+                separator = f"td-{test}-sep" if index == 0 else ""
+                if delta is None:
+                    delta_row.append(ReportCell("—", separator))
+                elif abs(delta) < 0.05:
+                    delta_row.append(ReportCell("0.0", separator))
+                else:
+                    css_class = "delta-pos"
+                    if separator:
+                        css_class += f" {separator}"
+                    delta_row.append(ReportCell(
+                        f"{delta:+.1f}",
+                        css_class,
+                    ))
 
         for index, col in enumerate(gms_cols):
             delta = delta_gms.get(col)
@@ -323,7 +331,9 @@ def _build_html_table(
             baseline, current = (weeks_data[index] for index in comparison)
             label = f"Δ {current.get('week', '?')} − {baseline.get('week', '?')}"
             delta_row = [ReportCell(escape(label), "delta-week"), ReportCell("—"), ReportCell("—")]
-            keys = list(cols) + [f"pt1c_{col}" for col in pt1c_cols] + [f"gms_{col}" for col in gms_cols]
+            keys = list(cols) + later_keys + [f"gms_{col}" for col in gms_cols]
+            separators = {f"{test}_{test_cols[0]}": f"td-{test}-sep" for test, test_cols in later_tests.items() if test_cols}
+            separators[f"gms_{gms_cols[0]}"] = "td-gms-sep"
             for key in keys:
                 before, after = baseline.get(key), current.get(key)
                 kind, decimals = parameter_formats.get(key, ("number", 2))
@@ -336,19 +346,17 @@ def _build_html_table(
                         text += "%p"
                 except (TypeError, ValueError):
                     text = "—"
-                separator = "td-pt1c-sep" if pt1c_cols and key == f"pt1c_{pt1c_cols[0]}" else ""
-                if key == f"gms_{gms_cols[0]}":
-                    separator = "td-gms-sep"
                 if key in unavailable_delta_keys:
                     text = "-"
-                delta_row.append(ReportCell(text, separator))
+                delta_row.append(ReportCell(text, separators.get(key, "")))
 
     if displayed_rows is not None:
         # Use the very same ReportCell strings as HTML; raw delta is in source units.
-        keys = ["lotcount", "wfCount", *cols, *(f"pt1c_{c}" for c in pt1c_cols),
+        keys = ["lotcount", "wfCount", *cols, *later_keys,
                 *(f"gms_{c}" for c in gms_cols)]
         names = ["lot", "wf", *(f"PT1H TEST/{c}" for c in cols),
-                 *(f"PT1C TEST/{c}" for c in pt1c_cols), *(f"GMS/{c}" for c in gms_cols)]
+                 *(f"{test.upper()} TEST/{c}" for test, test_cols in later_tests.items() for c in test_cols),
+                 *(f"GMS/{c}" for c in gms_cols)]
         for source, rendered in zip(weeks_data, report_rows):
             for key, name, cell in zip(keys, names, rendered.metadata[1:] + rendered.values):
                 raw = source.get(key)

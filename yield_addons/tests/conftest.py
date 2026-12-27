@@ -1,10 +1,13 @@
 """Load the plugin the way Hermes does (``hermes_plugins.<key>`` from its directory) and fake Oracle with sqlite."""
 import importlib.util
 import json
+import re
 import sqlite3
 import sys
 import types
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -72,6 +75,13 @@ def _map_json(fail_cells):
     return json.dumps({"MAP": cells})
 
 
+@pytest.fixture(autouse=True)
+def fresh_report_caches():
+    data = plugin_module("tools.yield_report_data")
+    data.LATEST_MEASUREMENTS.clear()
+    data.PRODUCT_CODES.clear()
+
+
 @pytest.fixture
 def fake_db(tmp_path, monkeypatch):
     path = tmp_path / "oracle.db"
@@ -127,3 +137,78 @@ def fake_runtime(tmp_path):
     node.write_text("@echo v0.0.0\r\n" if windows else "#!/bin/sh\necho v0.0.0\n")  # answers `node --version`
     node.chmod(0o755)
     return {"tools_dir": store, "node": node}
+
+
+REPORT_TABLES = {
+    "DF_WF_ALL_PRB_V2": "LOT_CD LOT_ID WFID GORUPKEY PROCESS PARAM_NM VALUE MEASURETIME_START MEASURETIME_END "
+                        "YEAR MONTH DAY WEEK_HYNIX",
+    "DF_ALL_PARA_PRB": "LOT_CD PROC_GBN_CD PARAM_NM PARAM_SEQNO PARAM_KIND_CD YIELD_TABLE",
+    "DF_PARAM_META": "SOURCE_ID LOT_CD PROCESS PARAM_NM UNIT BETTER_WHEN",
+    **{f"DF_GMS_YIELD_{unit}": "LOTCODE PERIOD_DATE FAB_YIELD PRB_YIELD CUM0_YIELD"
+       for unit in ("WEEKLY", "MONTHLY", "DAILY")},
+}
+ORACLE_DATE = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
+
+
+def _to_date(text, mask):
+    if text is None:
+        return None
+    return (text if mask == "YYYY-MM-DD" else f"{text[:4]}-{text[4:6]}-{text[6:]}") + " 00:00:00"
+
+
+class OracleLikeCursor(FakeCursor):
+    """Records each statement and, like Oracle, refuses binds that do not match its placeholders."""
+
+    def execute(self, sql, binds=()):
+        self.connection.statements.append(sql)
+        named = set(re.findall(r":(\w+)", re.sub(r"'[^']*'", "''", sql)))
+        assert named == set(binds), f"binds {sorted(binds)} do not match placeholders {sorted(named)}"
+        return super().execute(sql, {name: value.isoformat(" ") if isinstance(value, datetime) else value
+                                     for name, value in dict(binds).items()})
+
+
+class OracleLike(FakeOracle):
+    def cursor(self):
+        return sqlite3.Connection.cursor(self, OracleLikeCursor)
+
+
+@pytest.fixture
+def report_db(tmp_path, monkeypatch):
+    """The report tables in sqlite with Oracle's LPAD/TO_DATE; DATE values are 'YYYY-MM-DD HH:MM:SS' text
+    in the file and datetime in fetched rows. ``insert(table, rows)`` loads rows; ``statements`` lists
+    every executed SQL text."""
+    path = tmp_path / "report.db"
+    statements = []
+
+    def connect():
+        connection = sqlite3.connect(path, factory=OracleLike)
+        connection.statements = statements
+        connection.create_function("LPAD", 3, lambda value, width, pad: None if value is None
+                                   else str(value).rjust(width, pad)[:width])
+        connection.create_function("TO_DATE", 2, _to_date)
+        connection.row_factory = lambda _, row: tuple(
+            datetime.fromisoformat(value) if isinstance(value, str) and ORACLE_DATE.fullmatch(value) else value
+            for value in row)
+        return connection
+
+    def insert(table, rows):
+        with sqlite3.connect(path) as db:
+            db.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * len(REPORT_TABLES[table].split()))})", rows)
+
+    with sqlite3.connect(path) as db:
+        for table, columns in REPORT_TABLES.items():
+            db.execute(f"CREATE TABLE {table} ({', '.join(columns.split())})")
+    load_plugin()
+    monkeypatch.setattr(plugin_module("oracle"), "get_oracle_connection", connect)
+    return SimpleNamespace(insert=insert, statements=statements)
+
+
+def measurement(lot_cd, lot_id, wafer, process, param, value, start, end="same", week="iso", gorupkey="made"):
+    """One DF_WF_ALL_PRB_V2 row whose YEAR/MONTH/DAY/WEEK_HYNIX follow MEASURETIME_START, as in the plant."""
+    day = datetime.fromisoformat(start) if start else None
+    if week == "iso":
+        week = "{:04d}-{:02d}".format(*day.isocalendar()[:2]) if day else None
+    if gorupkey == "made":
+        gorupkey = f"{lot_id}.{int(wafer):02d}" if lot_id and wafer else None
+    return (lot_cd, lot_id, wafer, gorupkey, process, param, value, start, start if end == "same" else end,
+            day and day.year, day and day.month, day and day.day, week)

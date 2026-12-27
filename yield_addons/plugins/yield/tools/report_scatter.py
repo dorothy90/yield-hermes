@@ -5,25 +5,26 @@ from html import escape
 from plotly import graph_objects as go
 from plotly.subplots import make_subplots
 
+from .process_names import canonical_process_sql, bind_slots, spelling_binds
 from .types import ResultTable
-from .yield_report_data import _latest_test_source, _report_cursor
+from .yield_report_data import _report_cursor, latest_tests
 
 
 def _scatter_rows(lot_cd, operations, start, split, end, top_n):
-    binds = {f'op{i}': oper for i, oper in enumerate(operations)}
-    slots = ', '.join(f':{key}' for key in binds)
+    binds = spelling_binds('op', operations)
+    tests = bind_slots(binds)
+    process = canonical_process_sql('PROCESS')  # a parameter listed under both spellings joins once
     binds.update(lot=lot_cd, win_start=start, week_split=split, win_end=end, top_n=top_n)
     sql = f"""
         WITH observations AS (
             SELECT w.PROCESS, w.PARAM_NM, m.UNIT, m.BETTER_WHEN, w.LOT_ID, w.WFID,
                    w.MEASURETIME_START, w.VALUE,
                    CASE WHEN w.MEASURETIME_START < :week_split THEN 0 ELSE 1 END recent
-            FROM {_latest_test_source()} w
-            JOIN DF_PARAM_META m ON m.SOURCE_ID='wafer_parameter' AND m.LOT_CD=w.LOT_CD
-                AND m.PROCESS||' TEST'=w.PROCESS AND m.PARAM_NM=w.PARAM_NM
-            WHERE w.PROCESS IN ({slots}) AND w.MEASURETIME_START >= :win_start
-                AND w.MEASURETIME_START < :win_end AND w.VALUE IS NOT NULL
-                AND w.LOT_ID IS NOT NULL AND w.WFID IS NOT NULL
+            FROM {latest_tests(tests, 'win_end')} w
+            JOIN (SELECT {process} PROCESS, PARAM_NM, MIN(UNIT) UNIT, MIN(BETTER_WHEN) BETTER_WHEN
+                  FROM DF_PARAM_META WHERE SOURCE_ID='wafer_parameter' AND LOT_CD=:lot
+                  GROUP BY {process}, PARAM_NM) m ON m.PROCESS=w.PROCESS AND m.PARAM_NM=w.PARAM_NM
+            WHERE w.VALUE IS NOT NULL AND w.LOT_ID IS NOT NULL AND w.WFID IS NOT NULL
                 AND m.BETTER_WHEN IN ('higher','lower')
         ), weekly AS (
             SELECT PROCESS, PARAM_NM, UNIT, BETTER_WHEN,

@@ -11,27 +11,31 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, model_validator
 
+from .process_names import PROCESS_COLUMNS, process_spellings
 from .types import Contract, EMPTY_RESULT_SUMMARY, StreamedResultTable, plant_local
 from .registry import ToolResult, ToolSpec
 
 
 class Comparison(Contract):
     column: str = Field(min_length=1)
-    op: Literal["eq", "ne", "lt", "le", "gt", "ge"] = "eq"
-    value: str | int | float | bool | None = Field(description=(
+    op: Literal["eq", "ne", "lt", "le", "gt", "ge", "in"] = "eq"
+    value: str | int | float | bool | None | list[str | int | float | bool] = Field(description=(
+        "A scalar, or for op 'in' a list of 1-1000 scalars. "
         "A time follows the column's type: DATE and TIMESTAMP take KST wall time without an offset; "
-        "TIMESTAMP WITH (LOCAL) TIME ZONE requires an offset (+09:00 for KST)."))
+        "TIMESTAMP WITH (LOCAL) TIME ZONE requires an offset (+09:00 for KST). "
+        "On a process-name column (PROCESS, OPER_DET_DESC, PROC_GBN_CD, OPER_DESC) eq, ne and in match both "
+        "stored spellings of a test: 'PT1H' also finds 'PT1H TEST' rows and the reverse."))
 
-    @field_validator("value")
-    @classmethod
-    def scalar_only(cls, value):
-        if value is not None and not isinstance(value, (str, int, float, bool)):
-            raise ValueError("comparison values must be scalar")
-        if isinstance(value, float) and not math.isfinite(value):
+    @model_validator(mode="after")
+    def finite_scalars(self):
+        listed = isinstance(self.value, list)
+        if listed != (self.op == "in") or (listed and not 1 <= len(self.value) <= 1000):
+            raise ValueError("op 'in' takes a list of 1-1000 values; every other op takes one scalar")
+        if any(isinstance(value, float) and not math.isfinite(value) for value in (self.value if listed else [self.value])):
             raise ValueError("comparison values must be finite")
-        return value
+        return self
 
 
 class Ordering(Contract):
@@ -217,14 +221,29 @@ def _query(args: QueryDBInput, cancelled: threading.Event, active: dict, lock: t
                     raise ValueError("NULL comparisons support only eq and ne")
                 predicates.append(f"{_identifier(column)} IS {'NOT ' if item.op == 'ne' else ''}NULL")
             else:
-                name = f"value_{index}"
-                expression = f":{name}"
-                value = item.value
+                values = item.value if isinstance(item.value, list) else [item.value]
+                if column.upper() in PROCESS_COLUMNS and item.op in {"eq", "ne", "in"}:
+                    # One test is stored under two names; the bare column stays index- and partition-friendly.
+                    values = list(dict.fromkeys(
+                        spelling for value in values
+                        for spelling in (process_spellings(value) if isinstance(value, str) else (value,))))
+                    if len(values) > 1000:
+                        raise ValueError("Too many values once both spellings of each test are included; send at most 500.")
                 data_type = data_types[column.upper()]
-                if data_type.upper() == "DATE" or data_type.upper().startswith("TIMESTAMP"):
-                    expression, value = _temporal_bind(data_type, value, name)
-                predicates.append(f"{_identifier(column)} {operators[item.op]} {expression}")
-                binds[name] = value
+                temporal = data_type.upper() == "DATE" or data_type.upper().startswith("TIMESTAMP")
+                expressions = []
+                for position, value in enumerate(values):
+                    name = f"value_{index}" if len(values) == 1 else f"value_{index}_{position}"
+                    expression = f":{name}"
+                    if temporal:
+                        expression, value = _temporal_bind(data_type, value, name)
+                    expressions.append(expression)
+                    binds[name] = value
+                if len(values) == 1 and item.op != "in":
+                    predicates.append(f"{_identifier(column)} {operators[item.op]} {expressions[0]}")
+                else:
+                    predicates.append(f"{_identifier(column)} {'NOT ' if item.op == 'ne' else ''}IN "
+                                      f"({', '.join(expressions)})")
 
         ordering = []
         for item in args.order_by:
@@ -332,9 +351,11 @@ async def query_db(args, ctx):
 def register(registry):
     registry.add(ToolSpec(
         "query_db",
-        "현재 Oracle 스키마의 물리 테이블 하나를 안전하게 조회한다. 컬럼 필터, ISO 날짜·타임스탬프 범위, "
+        "현재 Oracle 스키마의 물리 테이블 하나를 안전하게 조회한다. 컬럼 필터(eq/ne/lt/le/gt/ge, 값 목록 in), ISO 날짜·타임스탬프 범위, "
         "그룹화와 avg/count/count_distinct/min/max/sum 집계를 지원하며 count_distinct는 column이 필수다. "
         "limit을 생략하면 일치하는 전체 행 또는 그룹을 저장한다. 명시한 limit은 반환 행 또는 그룹에 적용된다. "
+        "공정명 컬럼(PROCESS, OPER_DET_DESC, PROC_GBN_CD, OPER_DESC)의 eq/ne/in 필터는 'PT1H'와 'PT1H TEST'처럼 "
+        "같은 검사의 두 표기를 함께 찾으며, 결과와 group_by에는 저장된 표기가 그대로 나온다. "
         "임의 SQL은 받지 않는다. 조회 결과 전체를 작업 폴더에 CSV로 저장하고 "
         "응답의 tables[].csv_path에 절대 경로를 반환한다. Python에서는 pd.read_csv(csv_path)로 전체 CSV를 읽는다.",
         QueryDBInput, query_db, read_only=True, effect="artifact", eager=True,

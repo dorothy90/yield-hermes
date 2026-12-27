@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from .process_names import canonical_process_sql
 from .types import Contract
 
 
@@ -121,6 +122,8 @@ def _axis_identity(axis):
 def _expression(alias, axis):
     field = axis['field'].replace('"', '""')
     expr = f'{alias}."{field}"'
+    if (axis['source'], axis['field']) == ('map', 'OPER_DET_DESC'):
+        expr = canonical_process_sql(expr)  # one group per test, whichever way its rows spell it
     if axis['source'] == 'legend' and axis['field'] == 'END_TM' and axis.get('legacy_time_text'):
         expr = f"""TO_DATE({expr} DEFAULT NULL ON CONVERSION ERROR, 'YYYY-MM-DD HH24:MI:SS')"""
     if axis.get('bucket'):
@@ -162,7 +165,7 @@ def matrix_sql(base, binds, matrix):
     missing.extend(f'{expr} IS NULL' for expr in values.values())
     cases = [(no_history, 'missing_history'), (conflicts, 'conflict'), (missing, 'missing_value')]
     state = 'CASE ' + ' '.join(f"WHEN {' OR '.join(terms)} THEN '{result}'" for terms, result in cases if terms) + ' END'
-    return f'''SELECT m.LOT_CD, m.OPER_DET_DESC AS oper, m.LOT_ID, m.WF_ID, m.START_TM, m.END_TM,
+    return f'''SELECT m.LOT_CD, {canonical_process_sql('m.OPER_DET_DESC')} AS oper, m.LOT_ID, m.WF_ID, m.START_TM, m.END_TM,
         {values["row_value"]} AS row_value, {values["column_value"]} AS column_value,
         {state} AS group_issue, m.MAP_VAL_JSON FROM {base} {" ".join(joins)}''', binds
 

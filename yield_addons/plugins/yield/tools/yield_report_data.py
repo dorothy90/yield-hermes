@@ -1,36 +1,76 @@
-"""Product-scoped SQL aggregates; latest wafer/process test precedes date filters.
+"""Product-scoped report aggregates over the latest test of each wafer and process.
 
-Tests rank by MEASURETIME_START then END across the product; full ties retain
-all parameter rows. NULL wafer identities are retained without deduplication.
-Report dates use YEAR/MONTH/DAY = TRUNC(MEASURETIME_START), not test end.
+A test is the rows sharing (LOT_ID, WFID, PROCESS, MEASURETIME_START, MEASURETIME_END). Only the newest
+test of a wafer and process across the whole product counts, by START then END; full ties keep all
+parameter rows, and rows with a NULL LOT_ID or WFID are never deduplicated. A period is a
+MEASURETIME_START range; YEAR/MONTH/DAY name the same day (TRUNC(MEASURETIME_START)) and label buckets.
 """
+import logging
+import math
 import re
+import time as clock
 from calendar import monthrange
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from .process_names import canonical_process, canonical_process_sql, bind_slots, spelling_binds
 from .types import Contract
+
+logger = logging.getLogger(__name__)
 
 Grain = Literal['month', 'week', 'day']
 GRAINS = {'month': ('months', 'monthly'), 'week': ('weeks', 'weekly'), 'day': ('days', 'daily')}
-MEASURE_DATE = "TO_DATE(YEAR||LPAD(MONTH,2,'0')||LPAD(DAY,2,'0'),'YYYYMMDD')"
+BASE_DATE_SOURCE = ("MAX(MEASURETIME_START) FROM DF_WF_ALL_PRB_V2 WHERE LOT_CD=:lot AND PROCESS IN ('PT1H','PT1H TEST'); "
+                    "latest test measurement date, not LAST_UPDATE or host clock")
 
-def _latest_test_source():
-    """Rank the full product before any date, bucket or parameter predicate."""
+
+def latest_tests(tests, end):
+    """SQL row source: rows of product :lot in `tests` whose test is the newest of its wafer and process
+    and starts in [:win_start, :{end}). `tests` are bind slots holding every spelling of the wanted tests.
+
+    PROCESS comes out canonical and ranks canonical, so 'PT1H' and 'PT1H TEST' rows are one test.
+
+    One ranking pass, START DESC then END DESC with NULL newest, as Oracle orders DESC. Anything newer
+    than a row starting at or after :win_start itself starts at or after :win_start or has no start, so
+    ranking only those rows equals ranking the whole product and older rows are never read. A newer test
+    past :{end} still excludes the row. A NULL LOT_ID or WFID equals nothing, so such rows always pass.
+    """
+    process = canonical_process_sql('PROCESS')
     return (
-        "(SELECT * FROM (SELECT prb.*, DENSE_RANK() OVER ("
-        "PARTITION BY LOT_CD, LOT_ID, WFID, PROCESS "
-        "ORDER BY MEASURETIME_START DESC, MEASURETIME_END DESC) report_test_rank "
-        "FROM DF_WF_ALL_PRB_V2 prb WHERE LOT_CD=:lot) "
-        "WHERE report_test_rank=1 OR LOT_ID IS NULL OR WFID IS NULL)"
+        f"(SELECT * FROM (SELECT LOT_CD, LOT_ID, WFID, GORUPKEY, {process} PROCESS, PARAM_NM, VALUE, MEASURETIME_START, "
+        f"YEAR, MONTH, DAY, WEEK_HYNIX, DENSE_RANK() OVER (PARTITION BY LOT_ID, WFID, {process} "
+        "ORDER BY MEASURETIME_START DESC NULLS FIRST, MEASURETIME_END DESC NULLS FIRST) test_rank "
+        f"FROM DF_WF_ALL_PRB_V2 WHERE LOT_CD=:lot AND PROCESS IN ({tests}) "
+        "AND (MEASURETIME_START>=:win_start OR MEASURETIME_START IS NULL)) "
+        f"WHERE (test_rank=1 OR LOT_ID IS NULL OR WFID IS NULL) AND MEASURETIME_START<:{end})"
     )
 
 
-BASE_DATE_SOURCE = f"MAX({MEASURE_DATE}) FROM {_latest_test_source()} WHERE LOT_CD=:lot AND PROCESS='PT1H TEST'; latest wafer/process test measurement date, not LAST_UPDATE or host clock"
+class TtlCache:
+    """Process-local values that expire after ``seconds``; a failed load is not kept."""
+
+    def __init__(self, seconds):
+        self.seconds = seconds
+        self.clock = clock.monotonic
+        self._values = {}
+
+    def get(self, key, load):
+        now = self.clock()
+        hit = self._values.get(key)
+        if hit is None or now - hit[0] >= self.seconds:
+            hit = self._values[key] = (now, load())
+        return hit[1]
+
+    def clear(self):
+        self._values.clear()
+
+
+LATEST_MEASUREMENTS = TtlCache(60)
+PRODUCT_CODES = TtlCache(300)
 
 
 class RecentPeriod(Contract):
@@ -191,21 +231,52 @@ def _report_cursor():
                 connection.close()
 
 
+def latest_measurement(lot_cd: str, process: str) -> datetime | None:
+    """Newest MEASURETIME_START of one product and test: the one owner of "the latest measurement".
+
+    The newest row overall is the newest test of its own wafer, so no ranking is needed. Both spellings
+    of the process are read in one pass, so 'PT1H' and 'PT1H TEST' ask for and cache the same answer.
+    """
+    binds = spelling_binds('process', [process])
+
+    def load():
+        with _report_cursor() as cursor:
+            cursor.execute("SELECT MAX(MEASURETIME_START) FROM DF_WF_ALL_PRB_V2 "
+                           f"WHERE LOT_CD=:lot AND PROCESS IN ({bind_slots(binds)})", {'lot': lot_cd, **binds})
+            return cursor.fetchone()[0]
+    return LATEST_MEASUREMENTS.get((lot_cd, canonical_process(process)), load)
+
+
 def fetch_product_codes() -> list[str]:
-    with _report_cursor() as cursor:
-        cursor.execute("SELECT DISTINCT TRIM(LOT_CD) AS LOT_CD FROM DF_WF_ALL_PRB_V2 "
-                       "WHERE TRIM(LOT_CD) IS NOT NULL ORDER BY 1")
-        return [code for code, in cursor]
+    """Products from the small parameter list; the wafer table is scanned only while that list is empty."""
+    def load():
+        with _report_cursor() as cursor:
+            for table in ('DF_ALL_PARA_PRB', 'DF_WF_ALL_PRB_V2'):
+                cursor.execute(f"SELECT DISTINCT TRIM(LOT_CD) AS LOT_CD FROM {table} "
+                               "WHERE TRIM(LOT_CD) IS NOT NULL ORDER BY 1")
+                codes = [code for code, in cursor]
+                if codes:
+                    return codes
+                logger.warning("No product in %s", table)
+            return []
+    return PRODUCT_CODES.get('all', load)
 
 
 def _parameter_metadata(cursor, lot_cd):
     cursor.execute(
         "SELECT PROC_GBN_CD, PARAM_NM, PARAM_SEQNO, PARAM_KIND_CD, YIELD_TABLE FROM DF_ALL_PARA_PRB "
         "WHERE LOT_CD=:lot "
-        "ORDER BY CASE PROC_GBN_CD WHEN 'PT1H' THEN 0 WHEN 'PT1C' THEN 1 ELSE 2 END, PARAM_SEQNO",
+        f"ORDER BY CASE {canonical_process_sql('PROC_GBN_CD')} WHEN 'PT1H TEST' THEN 0 WHEN 'PT1C TEST' THEN 1 "
+        "WHEN 'PT2H TEST' THEN 2 ELSE 3 END, PARAM_SEQNO, PROC_GBN_CD",
         {'lot': lot_cd},
     )
-    return cursor.fetchall()
+    # A parameter listed under both spellings of its test is one parameter; a displayed ('o') listing wins.
+    listed = {}
+    for row in cursor.fetchall():
+        key = canonical_process(row[0]), row[1]
+        if key not in listed or (str(row[4]).strip() == 'o' and str(listed[key][4]).strip() != 'o'):
+            listed[key] = row
+    return list(listed.values())
 
 
 def fetch_parameter_metadata(lot_cd: str) -> list[tuple]:
@@ -237,146 +308,148 @@ def _bucket_sql(grain, prefix=''):
 
 
 def fetch_period_report(lot_cd: str, period, *, base=None, report_tests=None) -> PeriodReportData:
+    """Two statements on DF_WF_ALL_PRB_V2: value sums at the finest unit, and wafer identities.
+
+    Every lot, wafer and bucket figure of the report is added up from those rows here.
+    """
+    if base is None and isinstance(period, RecentPeriod):
+        latest = latest_measurement(lot_cd, 'PT1H TEST')
+        if latest is None:
+            raise ValueError('No PT1H measurement date for this product')
+        base = latest.date()
+    window = resolve_window(period, base)
+    if report_tests:
+        window['base_date_source'] = 'Shared report date for selected product and tests'
+    capture = report_tests is None
+    # :end is an Oracle reserved bind name (ORA-01745); use win_start/win_end_next.
+    binds = {'lot': lot_cd,
+             'win_start': datetime.combine(date.fromisoformat(window['start']), time.min),
+             'win_end_next': datetime.combine(date.fromisoformat(window['end']) + timedelta(days=1), time.min)}
+    listed_only = ''
+    if not isinstance(period, RecentPeriod):
+        grain = next(g for g, (key, _) in GRAINS.items() if key == period.kind)
+        listed = {f'b{i}': value for i, value in enumerate(window[period.kind])}
+        binds.update(listed)
+        listed_only = f"{_bucket_sql(grain)} IN ({', '.join(f':{name}' for name in listed)})"
+
+    def scoped(tests):
+        """Row source of the period's latest-test rows of `tests`, and its binds."""
+        names = spelling_binds('test', tests)
+        source = latest_tests(bind_slots(names), 'win_end_next')
+        return f"(SELECT * FROM {source} WHERE {listed_only})" if listed_only else source, {**binds, **names}
+
+    day, wafer = _bucket_sql('day', 'p.'), 'p.LOT_ID, p.WFID, ' if capture else ''
     with _report_cursor() as cursor:
-        if base is None and isinstance(period, RecentPeriod):
-            cursor.execute('SELECT ' + BASE_DATE_SOURCE.split(';')[0], {'lot': lot_cd})
-            base = cursor.fetchall()[0][0]
-            if base is None:
-                raise ValueError('No PT1H measurement date for this product')
-            if isinstance(base, datetime):
-                base = base.date()
-        window = resolve_window(period, base)
-        test_binds = {f'test{i}': test for i, test in enumerate(report_tests or [])}
-        selected = ', '.join(f':{name}' for name in test_binds)
-        yield_tests = selected or "'PT1H TEST','PT1C TEST'"
-        count_test = f'PROCESS IN ({selected})' if test_binds else "PROCESS='PT1H TEST'"
-        if test_binds:
-            window['base_date_source'] = 'Shared report date for selected product and tests'
-        # :end is an Oracle reserved bind name (ORA-01745); use win_start/win_end.
-        binds = {'lot': lot_cd, 'win_start': window['start'], 'win_end': window['end']}
-        date_filter = f"{MEASURE_DATE} BETWEEN TO_DATE(:win_start,'YYYY-MM-DD') AND TO_DATE(:win_end,'YYYY-MM-DD')"
-        total_filter = date_filter
-        if not isinstance(period, RecentPeriod):
-            grain = next(g for g, (key, _) in GRAINS.items() if key == period.kind)
-            values = window[period.kind]
-            binds.update({f'b{i}': value for i, value in enumerate(values)})
-            total_filter += f" AND {_bucket_sql(grain)} IN ({', '.join(f':b{i}' for i in range(len(values)))})"
+        cursor.arraysize = 1000
         metadata = _parameter_metadata(cursor, lot_cd)
         if report_tests:
-            metadata = [row for row in metadata if f'{row[0]} TEST' in report_tests]
+            metadata = [row for row in metadata if canonical_process(row[0]) in report_tests]
+        value_rows, value_binds = scoped(report_tests or ['PT1H TEST', 'PT1C TEST', 'PT2H TEST'])
         cursor.execute(
-            "SELECT COUNT(DISTINCT LOT_ID), COUNT(DISTINCT GORUPKEY) "
-            f"FROM {_latest_test_source()} WHERE LOT_CD=:lot AND {count_test} AND " + total_filter, {**binds, **test_binds})
-        lot_count, wafer_count = cursor.fetchall()[0]
-        # Capture complete additive statistics and distinct identities while the
-        # existing report connection is open. No later group query is necessary.
-        population, stats, members, wafer_stats = [], [], [], []
-        if report_tests is None:
-            population, stats, members, wafer_stats = _capture_lots(cursor, total_filter, binds)
-        yield_long, all_counts, all_gms = [], {}, {}
+            f"/* report_values */ SELECT {day}, p.WEEK_HYNIX, {wafer}p.PROCESS, p.PARAM_NM, "
+            f"SUM(p.VALUE), COUNT(p.VALUE) FROM {value_rows} p "
+            "WHERE ((p.PROCESS='PT1H TEST' AND p.PARAM_NM='PT1H') OR EXISTS "
+            "(SELECT 1 FROM DF_ALL_PARA_PRB m WHERE m.LOT_CD=p.LOT_CD "
+            f"AND {canonical_process_sql('m.PROC_GBN_CD')}=p.PROCESS AND m.PARAM_NM=p.PARAM_NM "
+            "AND TRIM(m.YIELD_TABLE)='o')) "
+            f"GROUP BY {day}, p.WEEK_HYNIX, {wafer}p.PROCESS, p.PARAM_NM", value_binds)
+        values = cursor.fetchall() if capture else [(*row[:2], None, None, *row[2:]) for row in cursor.fetchall()]
+        wafer_rows, wafer_binds = scoped(report_tests or ['PT1H TEST'])
+        cursor.execute(
+            f"/* report_wafers */ SELECT DISTINCT {day}, p.WEEK_HYNIX, p.LOT_ID, p.GORUPKEY, p.WFID "
+            f"FROM {wafer_rows} p", wafer_binds)
+        wafers = cursor.fetchall()
+        all_gms = {}
         for grain, (key, unit) in GRAINS.items():
             if key not in window:
                 continue
             buckets = window[key]
-            placeholders = ', '.join(f':b{i}' for i in range(len(buckets)))
-            grain_binds = {'lot': lot_cd, 'win_start': window['start'], 'win_end': window['end'],
-                           **{f'b{i}': value for i, value in enumerate(buckets)}}
-            bucket_sql = _bucket_sql(grain)
-            if report_tests is None:
-                _, bucket_stats, bucket_members, bucket_wafer_stats = _capture_lots(
-                    cursor, f"{date_filter} AND {bucket_sql} IN ({placeholders})",
-                    grain_binds, grain=grain)
-                stats.extend(bucket_stats)
-                wafer_stats.extend(bucket_wafer_stats)
-                members.extend(bucket_members)
-            # A single source alias leaves YEAR/MONTH/DAY unambiguous in this predicate.
-            cursor.execute(
-                f"SELECT {_bucket_sql(grain, 'y.')}, y.PROCESS, y.PARAM_NM, AVG(y.VALUE) "
-                f"FROM {_latest_test_source()} y WHERE y.LOT_CD=:lot "
-                f"AND y.PROCESS IN ({yield_tests}) "
-                f"AND {date_filter} AND {_bucket_sql(grain, 'y.')} IN ({placeholders}) "
-                "AND EXISTS (SELECT 1 FROM DF_ALL_PARA_PRB m WHERE m.LOT_CD=y.LOT_CD "
-                "AND m.PROC_GBN_CD||' TEST'=y.PROCESS AND m.PARAM_NM=y.PARAM_NM "
-                "AND TRIM(m.YIELD_TABLE)='o') "
-                f"GROUP BY {_bucket_sql(grain, 'y.')}, y.PROCESS, y.PARAM_NM "
-                f"ORDER BY {_bucket_sql(grain, 'y.')}, y.PROCESS, y.PARAM_NM", {**grain_binds, **test_binds})
-            rows = [dict(grain=grain, bucket=row[0], **dict(zip((grain, 'process', 'param', 'value'), row)))
-                    for row in cursor.fetchall()]
-            yield_long.extend(rows)
-            cursor.execute(
-                f"SELECT {bucket_sql}, COUNT(DISTINCT LOT_ID), COUNT(DISTINCT GORUPKEY) "
-                f"FROM {_latest_test_source()} WHERE LOT_CD=:lot AND {count_test} "
-                f"AND {date_filter} AND {bucket_sql} IN ({placeholders}) "
-                f"GROUP BY {bucket_sql} ORDER BY {bucket_sql}", {**grain_binds, **test_binds})
-            counts = {row[0]: row[1:] for row in cursor.fetchall()}
             cursor.execute(
                 "SELECT PERIOD_DATE, FAB_YIELD, PRB_YIELD, CUM0_YIELD "
                 f"FROM DF_GMS_YIELD_{unit.upper()} WHERE LOTCODE=:lot "
-                f"AND PERIOD_DATE IN ({placeholders}) ORDER BY PERIOD_DATE",
+                f"AND PERIOD_DATE IN ({', '.join(f':b{i}' for i in range(len(buckets)))}) ORDER BY PERIOD_DATE",
                 {'lot': lot_cd, **{f'b{i}': bucket.replace('-', '') for i, bucket in enumerate(buckets)}})
             by_period = {b.replace('-', ''): b for b in buckets}
-            gms = [dict(**{grain: by_period[str(row[0])]},
-                        **dict(zip(('period_date', 'fab', 'prb', 'cum0'), row))) for row in cursor.fetchall()]
-            yield_buckets, gms_buckets = {r['bucket'] for r in rows}, {r[grain] for r in gms}
-            all_counts[grain] = [dict(**{grain: b}, lot_count=counts.get(b, (None, None))[0],
-                                      wafer_count=counts.get(b, (None, None))[1],
-                                      has_yield_data=b in yield_buckets, has_gms=b in gms_buckets) for b in buckets]
-            all_gms[grain] = gms
-    return PeriodReportData(lot_cd, window, metadata, yield_long, all_counts, lot_count, wafer_count, all_gms, population, stats, members, wafer_stats)
+            all_gms[grain] = [dict(**{grain: by_period[str(row[0])]},
+                                   **dict(zip(('period_date', 'fab', 'prb', 'cum0'), row))) for row in cursor.fetchall()]
+    return _report_from_rows(lot_cd, window, metadata, report_tests, values, wafers, all_gms)
 
 
-def _capture_lots(cursor, predicate, binds, *, grain='all'):
-    bucket = "''" if grain == 'all' else _bucket_sql(grain)
-    population = []
+def _in_grain(rows, grain, buckets):
+    """(bucket, row) of the rows a grain shows; rows start with the day bucket and WEEK_HYNIX."""
     if grain == 'all':
-        cursor.execute(
-            "/* report_lot_population */ SELECT LOT_ID, COUNT(DISTINCT GORUPKEY), "
-            "AVG(CASE WHEN PARAM_NM='PT1H' THEN VALUE END), "
-            "COUNT(CASE WHEN PARAM_NM='PT1H' THEN VALUE END) "
-            f"FROM {_latest_test_source()} WHERE LOT_CD=:lot AND PROCESS='PT1H TEST' AND "
-            + predicate + " GROUP BY LOT_ID ORDER BY LOT_ID", binds)
-        population = [dict(lot_id=row[0], wafer_count=int(row[1]),
-                           pt1h_mean=float(row[2]) if row[2] is not None else None,
-                           pt1h_value_count=int(row[3])) for row in cursor.fetchall() if row[0] is not None]
-    cursor.execute(
-        f"/* report_lot_stats */ SELECT {bucket}, y.LOT_ID, y.PROCESS, y.PARAM_NM, SUM(y.VALUE), COUNT(y.VALUE) "
-        f"FROM {_latest_test_source()} y WHERE y.LOT_CD=:lot "
-        "AND y.PROCESS IN ('PT1H TEST','PT1C TEST') AND " + predicate +
-        " AND ((y.PROCESS='PT1H TEST' AND y.PARAM_NM='PT1H') OR EXISTS "
-        "(SELECT 1 FROM DF_ALL_PARA_PRB m WHERE m.LOT_CD=y.LOT_CD "
-        "AND m.PROC_GBN_CD||' TEST'=y.PROCESS AND m.PARAM_NM=y.PARAM_NM "
-        "AND TRIM(m.YIELD_TABLE)='o')) "
-        + ("GROUP BY " if grain == 'all' else f"GROUP BY {bucket}, ")
-        + "y.LOT_ID, y.PROCESS, y.PARAM_NM", binds)
-    stats = [dict(grain=grain, bucket=row[0] or '', lot_id=row[1], process=row[2],
-                  param=row[3], value_sum=float(row[4]) if row[4] is not None else 0.0,
-                  value_count=int(row[5])) for row in cursor.fetchall()]
-    cursor.execute(
-        f"/* report_wafer_stats */ SELECT {bucket}, y.LOT_ID, y.WFID, y.PROCESS, y.PARAM_NM, SUM(y.VALUE), COUNT(y.VALUE) "
-        f"FROM {_latest_test_source()} y WHERE y.LOT_CD=:lot "
-        "AND y.PROCESS IN ('PT1H TEST','PT1C TEST') AND " + predicate +
-        " AND ((y.PROCESS='PT1H TEST' AND y.PARAM_NM='PT1H') OR EXISTS "
-        "(SELECT 1 FROM DF_ALL_PARA_PRB m WHERE m.LOT_CD=y.LOT_CD "
-        "AND m.PROC_GBN_CD||' TEST'=y.PROCESS AND m.PARAM_NM=y.PARAM_NM "
-        "AND TRIM(m.YIELD_TABLE)='o')) "
-        + ("GROUP BY " if grain == 'all' else f"GROUP BY {bucket}, ")
-        + "y.LOT_ID, y.WFID, y.PROCESS, y.PARAM_NM", binds)
-    wafer_stats = [dict(grain=grain, bucket=row[0] or '', lot_id=row[1], wf_id=row[2], process=row[3],
-                  param=row[4], value_sum=float(row[5]) if row[5] is not None else 0.0,
-                  value_count=int(row[6])) for row in cursor.fetchall()]
-    cursor.execute(
-        f"/* report_lot_members */ SELECT DISTINCT {bucket}, LOT_ID, GORUPKEY, WFID "
-        f"FROM {_latest_test_source()} WHERE LOT_CD=:lot AND PROCESS='PT1H TEST' AND "
-        + predicate, binds)
-    members = [dict(grain=grain, bucket=row[0] or '', lot_id=row[1], gorupkey=row[2], wf_id=row[3])
-               for row in cursor.fetchall()]
-    return population, stats, members, wafer_stats
+        return [('', row) for row in rows]
+    named = ((row[1] if grain == 'week' else row[0] if grain == 'day' else row[0].rsplit('-', 1)[0], row)
+             for row in rows)
+    return [(bucket, row) for bucket, row in named if bucket in buckets]
+
+
+def _totals(bucketed, key):
+    """{key: (sum, count)} of (bucket, value row); a group exists even when all of its values are NULL."""
+    groups = {}
+    for bucket, row in bucketed:
+        group = groups.setdefault(key(bucket, row), [[], 0])
+        if row[6] is not None:
+            group[0].append(float(row[6]))
+        group[1] += int(row[7])
+    return {group: (math.fsum(parts), count) for group, (parts, count) in groups.items()}
+
+
+def _order(key):
+    return tuple((part is not None, part or '') for part in key)
+
+
+def _report_from_rows(lot_cd, window, metadata, report_tests, values, wafers, all_gms):
+    """values: (day, week, LOT_ID, WFID, PROCESS, PARAM_NM, sum, count); wafers: (day, week, LOT_ID, GORUPKEY, WFID)."""
+    capture = report_tests is None
+    displayed = {(canonical_process(row[0]), row[1]) for row in metadata if str(row[4]).strip() == 'o'}
+    population, stats, members, wafer_stats, yield_long, all_counts = [], [], [], [], [], {}
+    for grain in ['all', *(g for g, (key, _) in GRAINS.items() if key in window)]:
+        buckets = () if grain == 'all' else window[GRAINS[grain][0]]
+        grain_values = _in_grain(values, grain, set(buckets))
+        grain_wafers = _in_grain(wafers, grain, set(buckets))
+        if capture:
+            lot_totals = _totals(grain_values, lambda bucket, row: (bucket, row[2], row[4], row[5]))
+            stats += [dict(grain=grain, bucket=key[0], lot_id=key[1], process=key[2], param=key[3],
+                           value_sum=total, value_count=count)
+                      for key, (total, count) in sorted(lot_totals.items(), key=lambda item: _order(item[0]))]
+            wafer_totals = _totals(grain_values, lambda bucket, row: (bucket, *row[2:6]))
+            wafer_stats += [dict(grain=grain, bucket=key[0], lot_id=key[1], wf_id=key[2], process=key[3],
+                                 param=key[4], value_sum=total, value_count=count)
+                            for key, (total, count) in sorted(wafer_totals.items(), key=lambda item: _order(item[0]))]
+            members += [dict(grain=grain, bucket=key[0], lot_id=key[1], gorupkey=key[2], wf_id=key[3])
+                        for key in sorted({(bucket, *row[2:5]) for bucket, row in grain_wafers}, key=_order)]
+        lots, keys, lot_keys = {}, {}, {}
+        for bucket, row in grain_wafers:
+            for found, name, value in ((lots, bucket, row[2]), (keys, bucket, row[3]), (lot_keys, row[2], row[3])):
+                found.setdefault(name, set()).update(() if value is None else [value])
+        if grain == 'all':
+            lot_count, wafer_count = len(lots.get('', ())), len(keys.get('', ()))
+            for lot in sorted(lots.get('', ())) if capture else ():
+                total, count = lot_totals.get(('', lot, 'PT1H TEST', 'PT1H'), (0.0, 0))
+                population.append(dict(lot_id=lot, wafer_count=len(lot_keys[lot]),
+                                       pt1h_mean=total / count if count else None, pt1h_value_count=count))
+            continue
+        bucket_totals = _totals([item for item in grain_values if (item[1][4], item[1][5]) in displayed],
+                                lambda bucket, row: (bucket, row[4], row[5]))
+        rows = [dict(grain=grain, bucket=bucket, **{grain: bucket}, process=process, param=param,
+                     value=total / count if count else None)
+                for (bucket, process, param), (total, count) in sorted(bucket_totals.items())]
+        yield_long.extend(rows)
+        yield_buckets, gms_buckets = {r['bucket'] for r in rows}, {r[grain] for r in all_gms[grain]}
+        all_counts[grain] = [dict(**{grain: bucket},
+                                  lot_count=len(lots[bucket]) if bucket in lots else None,
+                                  wafer_count=len(keys[bucket]) if bucket in keys else None,
+                                  has_yield_data=bucket in yield_buckets, has_gms=bucket in gms_buckets)
+                             for bucket in buckets]
+    return PeriodReportData(lot_cd, window, metadata, yield_long, all_counts, lot_count, wafer_count, all_gms,
+                            population, stats, members, wafer_stats)
 
 
 def aggregate_groups(data, membership, group_ids, *, grain='all', bucket='', member_grain='lot'):
     """Aggregate solely from captured sufficient statistics and wafer identities."""
     rows, counts = [], []
-    displayed = {(str(row[0]) + ' TEST', row[1]) for row in data.metadata
+    displayed = {(canonical_process(str(row[0])), row[1]) for row in data.metadata
                  if str(row[4]).strip() == 'o'}
     for group in group_ids:
         lots = {row['lot_id'] for row in membership if row['group_id'] == group}

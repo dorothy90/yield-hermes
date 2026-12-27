@@ -16,6 +16,7 @@ from typing import Annotated
 
 from pydantic import Field, ValidationError
 
+from .tools.process_names import ProcessName, canonical_process
 from .tools.types import Contract
 
 
@@ -29,8 +30,8 @@ class Pair(Contract):
 class Create(Contract):
     title: str = Field(min_length=1, max_length=100, description="Item name, e.g. 불량 or the name the user gave.")
     wafer_groups: list[Pair] = Field(min_length=1, max_length=100)
-    oper: str | None = Field(default=None, min_length=1, max_length=100,
-                             description="Exact DF_BIN_JSON.OPER_DET_DESC the wafers were viewed with, if known.")
+    oper: ProcessName | None = Field(default=None, min_length=1, max_length=100,
+                                     description="Exact DF_BIN_JSON.OPER_DET_DESC the wafers were viewed with, if known.")
 
 
 class Comment(Contract):
@@ -113,7 +114,7 @@ def _create(conn, cmd: Create):
         conn.execute("INSERT INTO items VALUES (?, ?, ?, ?)", (item_id, cmd.title.strip(), key, cmd.oper))
     else:
         item_id = row["id"]
-        if cmd.oper is not None and row["oper"] is not None and cmd.oper != row["oper"]:
+        if cmd.oper is not None and row["oper"] is not None and cmd.oper != canonical_process(row["oper"]):
             raise ValueError(f"Item {cmd.title!r} is saved with oper={row['oper']!r}; use another title.")
         conn.execute("UPDATE items SET oper=COALESCE(oper, ?) WHERE id=?", (cmd.oper, item_id))
     return _add(conn, item_id, cmd.wafer_groups)

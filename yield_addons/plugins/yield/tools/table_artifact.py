@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
+from .process_names import canonical_process
 from .types import Contract, ResultTable
 from .report_analysis import ReportAnalysis
 from .registry import ToolResult, ToolSpec
@@ -165,17 +166,15 @@ def _period_key(args: _ReportInput, value: str) -> str:
     return value
 
 
-def _normalize_process(process: str) -> Literal["pt1h", "pt1c"]:
-    normalized = " ".join(process.strip().casefold().split())
-    aliases = {
-        "pt1h": "pt1h",
-        "pt1h test": "pt1h",
-        "pt1c": "pt1c",
-        "pt1c test": "pt1c",
-    }
-    if normalized not in aliases:
-        raise ValueError("process must be PT1H TEST, PT1C TEST, pt1h, or pt1c")
-    return aliases[normalized]
+def _normalize_process(process: str) -> Literal["pt1h", "pt1c", "pt2h"]:
+    test = canonical_process(process).removesuffix(" TEST").lower()
+    if test not in ("pt1h", "pt1c", "pt2h"):
+        raise ValueError("process must be PT1H TEST, PT1C TEST, PT2H TEST, pt1h, pt1c, or pt2h")
+    return test
+
+
+def _parameter_key(test: str, param: str) -> str:
+    return param if test == "pt1h" else f"{test}_{param}"
 
 
 def _group_periods(args: _ReportInput) -> list[YieldReportPeriod]:
@@ -187,8 +186,7 @@ def _group_periods(args: _ReportInput) -> list[YieldReportPeriod]:
 
 def _pivot_report_rows(args: _ReportInput, parameter_columns: dict[str, list[str]]) -> list[dict]:
     ordered = [p.period for p in _group_periods(args)]
-    parameter_keys = [*parameter_columns["pt1h"],
-                      *(f"pt1c_{p}" for p in parameter_columns["pt1c"])]
+    parameter_keys = [_parameter_key(test, p) for test, params in parameter_columns.items() for p in params]
     pivoted = {period: {
         "week": period, "lotcount": "-", "wfCount": "-",
         **{key: "-" for key in parameter_keys},
@@ -208,8 +206,7 @@ def _pivot_report_rows(args: _ReportInput, parameter_columns: dict[str, list[str
     for source in args.rows:
         process = _normalize_process(source.process)
         if source.param in parameter_columns[process]:
-            key = source.param if process == "pt1h" else f"pt1c_{source.param}"
-            pivoted[_period_key(args, source.period)][key] = source.value
+            pivoted[_period_key(args, source.period)][_parameter_key(process, source.param)] = source.value
     return list(pivoted.values())
 
 
@@ -222,8 +219,7 @@ class _ReportRenderData:
 
 
 def _report_render_data(args: _ReportInput, parameter_columns: dict[str, list[str]]) -> _ReportRenderData:
-    parameter_keys = [*parameter_columns["pt1h"],
-                      *(f"pt1c_{p}" for p in parameter_columns["pt1c"])]
+    parameter_keys = [_parameter_key(test, p) for test, params in parameter_columns.items() for p in params]
     return _ReportRenderData(
         rows=_pivot_report_rows(args, parameter_columns),
         column_keys=["week", "lotcount", "wfCount", *parameter_keys,
@@ -509,15 +505,14 @@ def _render_report(args, lot_cd, metadata, source_result_ids, *, delta_definitio
     if not displayed_metadata and not allow_empty_metadata:
         return ToolResult(status="error", source_result_ids=source_result_ids,
                           summary=f"LOT_CD={lot_cd!r}: no YIELD_TABLE='o' parameters found in DF_ALL_PARA_PRB")
-    parameter_columns = {"pt1h": [], "pt1c": []}
+    parameter_columns = {"pt1h": [], "pt1c": [], "pt2h": []}
     for row in displayed_metadata:
         parameter_columns[_normalize_process(row["PROC_GBN_CD"])].append(row["PARAM_NM"])
     report_data = _report_render_data(args, parameter_columns)
     displayed_rows = []
     html = _html(args, report_data, displayed_rows, unit=unit)
     displayed_columns = ["lot", "wf",
-                         *(f"PT1H TEST/{p}" for p in parameter_columns["pt1h"]),
-                         *(f"PT1C TEST/{p}" for p in parameter_columns["pt1c"]),
+                         *(f"{test.upper()} TEST/{p}" for test, params in parameter_columns.items() for p in params),
                          *(f"GMS/{p}" for p in GMS_COLUMNS)]
     row_count = len(report_data.rows)
     column_count = len(report_data.column_keys)
@@ -525,7 +520,7 @@ def _render_report(args, lot_cd, metadata, source_result_ids, *, delta_definitio
     selection_counts = {flag: sum(str(row["YIELD_TABLE"]).strip() == flag for row in metadata_rows)
                         for flag in ("o", "x")}
     selection_rule = f"DF_ALL_PARA_PRB LOT_CD={lot_cd}: TRIM(YIELD_TABLE)='o' shown / 'x' excluded"
-    selection_order = "PT1H then PT1C by PARAM_SEQNO"
+    selection_order = "PT1H then PT1C then PT2H by PARAM_SEQNO"
     if delta_definition is None:
         delta_definition = "Δ = current − baseline" if args.comparison else "Δ absent (no declared comparison)"
     delta_definition += " (parameters ×100, GMS raw)"
@@ -568,7 +563,7 @@ def _render_period_report(args: YieldTableInput, data: PeriodReportData, *, repo
     }
     sql_filters = {
         "DF_ALL_PARA_PRB": {"LOT_CD": data.lot_cd},
-        "DF_WF_ALL_PRB_V2": {"LOT_CD": data.lot_cd, "processes": report_tests or ["PT1H TEST", "PT1C TEST"],
+        "DF_WF_ALL_PRB_V2": {"LOT_CD": data.lot_cd, "processes": report_tests or ["PT1H TEST", "PT1C TEST", "PT2H TEST"],
                               "window": data.window, "yield_parameters": "TRIM(YIELD_TABLE)='o'",
                               "counts_process": totals["counts_process"]},
     }
@@ -686,7 +681,7 @@ def register(registry):
         "comparison={current,baseline}은 특정 비교 요청 시에만 전달하며 방향은 current−baseline이다. "
         "생략 시 2개 이상 그룹은 표시 순서의 마지막−첫 그룹 Δ를 추가하며 group_period는 버킷마다 적용한다. "
         "도구가 distinct LOT_ID/GORUPKEY, source-row AVG(VALUE), DF_ALL_PARA_PRB YIELD_TABLE='o' 열, "
-        "PT1H 다음 PT1C PARAM_SEQNO 순서와 ×100 소수 1자리(% 없음)를 계산한다. 수율 셀이나 열 매핑을 만들지 않는다. "
+        "PT1H, PT1C, PT2H(해당 제품만) 차례의 PARAM_SEQNO 순서와 ×100 소수 1자리(% 없음)를 계산한다. 수율 셀이나 열 매핑을 만들지 않는다. "
         "기간 합계는 report_totals이며 버킷 수를 더하지 않는다. 그룹 GMS는 적용 불가로 '-'이다. "
         "반환 report_scope_id는 저장된 범위/집계/모집단을 재사용하며 recent를 다시 계산하지 않는다.",
         YieldTableInput, render_yield_table, read_only=True, effect="artifact", eager=True,

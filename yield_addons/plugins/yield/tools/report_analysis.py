@@ -1,16 +1,18 @@
 """Render all sections against one product, set of tests, and measurement date."""
 from datetime import date, timedelta
-from typing import Literal, get_args
+from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import BeforeValidator, Field, model_validator
 
+from .process_names import canonical_process
 from .types import Contract
 from .registry import ToolResult
-from .yield_report_data import (
-    GRAINS, MEASURE_DATE, RecentPeriod, _latest_test_source, _report_cursor, fetch_period_report,
-)
+from .yield_report_data import (GRAINS, RecentPeriod, fetch_parameter_metadata, fetch_period_report,
+                                latest_measurement)
 
-ReportTest = Literal["PT1H TEST", "PT1C TEST"]
+REPORT_TESTS = ("PT1H TEST", "PT1C TEST", "PT2H TEST")
+# Either spelling is accepted ('PT1H' or 'PT1H TEST'); the reports name a test by its canonical 'PT1H TEST'.
+ReportTest = Annotated[Literal[REPORT_TESTS], BeforeValidator(lambda v: canonical_process(v) if isinstance(v, str) else v)]
 
 
 class ReportAnalysis(Contract):
@@ -19,7 +21,7 @@ class ReportAnalysis(Contract):
     days: int = Field(ge=1, le=92)
     parameters_per_direction: int = Field(ge=1, le=20)
     bins_per_test: int = Field(ge=1, le=20)
-    tests: list[ReportTest] | None = Field(default=None, min_length=1, max_length=2,
+    tests: list[ReportTest] | None = Field(default=None, min_length=1, max_length=3,
         description="Omit to include all supported product tests. Supply only for an explicit narrower scope.")
     as_of: date | None = Field(default=None, description="Default: latest product measurement in the selected tests.")
 
@@ -30,16 +32,17 @@ class ReportAnalysis(Contract):
         return self
 
 
+def _default_tests(lot_cd):
+    """PT2H TEST only for products that display it, so the others are not reported as missing a test."""
+    shown = {canonical_process(row[0]) for row in fetch_parameter_metadata(lot_cd) if str(row[4]).strip() == "o"}
+    return [test for test in REPORT_TESTS if test != "PT2H TEST" or test in shown]
+
+
 def analysis_scope(lot_cd, spec):
-    tests = spec.tests or list(get_args(ReportTest))
+    tests = spec.tests or _default_tests(lot_cd)
     if spec.as_of:
         return tests, spec.as_of
-    bindings = {f"test{i}": test for i, test in enumerate(tests)}
-    placeholders = ", ".join(f":{key}" for key in bindings)
-    with _report_cursor() as cursor:
-        cursor.execute(f"SELECT MAX({MEASURE_DATE}) FROM {_latest_test_source()} "
-                       f"WHERE PROCESS IN ({placeholders})", dict(lot=lot_cd, **bindings))
-        latest = cursor.fetchone()[0]
+    latest = max(filter(None, (latest_measurement(lot_cd, test) for test in tests)), default=None)
     if latest is None:
         raise ValueError(f"{lot_cd}: no measurement date for {', '.join(tests)}")
     return tests, latest.date()

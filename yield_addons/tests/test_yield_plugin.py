@@ -9,7 +9,8 @@ import pytest
 
 from conftest import plugin_module
 
-TOOLS = {"query_db", "list_tables", "load_wafer_maps", "render_yield_table", "query_lot_history", "get_wads_reports"}
+TOOLS = {"query_db", "list_tables", "load_wafer_maps", "render_yield_table", "query_lot_history", "get_wads_reports",
+         "get_latest_measurement"}
 WAFER_ITEM_TOOLS = {"kanban_create", "kanban_comment", "kanban_list"}
 
 

@@ -6,10 +6,16 @@ file is read into the process and nothing is written back to ``os.environ``. Val
 """
 from __future__ import annotations
 
+import logging
 import os
+import re
 import threading
 from contextvars import ContextVar
+from functools import lru_cache
+from time import perf_counter
 from typing import Mapping
+
+logger = logging.getLogger(__name__)
 
 ENV_FILE_VAR = "YIELD_ORACLE_ENV_FILE"
 REQUIRED = ("ORACLE_USER", "ORACLE_PASSWORD", "ORACLE_DSN")
@@ -141,19 +147,104 @@ class _TrackedConnection(_Tracked):
         return _TrackedCursor(self._target.cursor(*args, **kwargs), self._calls)
 
 
+@lru_cache(maxsize=256)
+def sql_tag(sql: str) -> str:
+    """A leading /* label */, the verb and the table names of a statement; never a literal or a bind value."""
+    label = re.match(r"\s*/\*\s*([\w.-]+)\s*\*/", sql)
+    bare = re.sub(r"'(?:[^']|'')*'", "''", sql[label.end():] if label else sql)
+    verb = re.search(r"[A-Za-z]+", bare)
+    tables = dict.fromkeys(name.upper() for name in
+                           re.findall(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+([A-Za-z_][\w$#.]*)", bare, re.IGNORECASE))
+    return " ".join([*([label.group(1)] if label else []), verb.group().upper() if verb else "?", *list(tables)[:4]])
+
+
+class _Statement:
+    __slots__ = ("execute_ms", "rows", "started", "tag", "tool")
+
+    def __init__(self, statement):
+        self.tool = TOOL.get()
+        self.tag = sql_tag(statement) if isinstance(statement, str) else "?"
+        self.started = perf_counter()
+        self.execute_ms = None
+        self.rows = 0
+
+
 class _TrackedCursor(_Tracked):
-    """A cancelled invocation must not run its next statement on a cursor it already holds."""
+    """A cancelled invocation must not run its next statement on a cursor it already holds.
+
+    Each statement logs one line when it ends (next statement, close or error): tool, tag, time inside
+    execute, time until the end, rows fetched. Rows are only counted, so a fetch costs no clock read."""
+
+    def __init__(self, target, calls):
+        super().__init__(target, calls)
+        object.__setattr__(self, "_statement", None)
 
     def __getattr__(self, name):
         if name in _CALL_METHODS:
             self._calls.check()
         return getattr(self._target, name)
 
+    def _call(self, method, *args, **kwargs):
+        self._calls.check()
+        try:
+            return method(*args, **kwargs)
+        except Exception as exc:
+            self._finish(type(exc).__name__)
+            raise
+
+    def _start(self, method, statement, args, kwargs):
+        self._finish()
+        record = _Statement(statement)
+        object.__setattr__(self, "_statement", record)
+        result = self._call(method, statement, *args, **kwargs)
+        record.execute_ms = (perf_counter() - record.started) * 1000
+        return self if result is self._target else result
+
+    def _finish(self, error=None):
+        record = self._statement
+        if record is None:
+            return
+        object.__setattr__(self, "_statement", None)
+        total_ms = (perf_counter() - record.started) * 1000
+        logger.info("oracle_sql tool=%s tag=%s execute_ms=%.0f total_ms=%.0f rows=%d error=%s",
+                    record.tool or "-", record.tag, total_ms if record.execute_ms is None else record.execute_ms,
+                    total_ms, record.rows, error or "-")
+
+    def _fetched(self, count):
+        if self._statement is not None:
+            self._statement.rows += count
+
+    def execute(self, statement, *args, **kwargs):
+        return self._start(self._target.execute, statement, args, kwargs)
+
+    def executemany(self, statement, *args, **kwargs):
+        return self._start(self._target.executemany, statement, args, kwargs)
+
+    def fetchone(self):
+        row = self._call(self._target.fetchone)
+        self._fetched(row is not None)
+        return row
+
+    def fetchmany(self, *args, **kwargs):
+        rows = self._call(self._target.fetchmany, *args, **kwargs)
+        self._fetched(len(rows))
+        return rows
+
+    def fetchall(self):
+        rows = self._call(self._target.fetchall)
+        self._fetched(len(rows))
+        return rows
+
+    def close(self):
+        self._finish()
+        self._target.close()
+
     def __enter__(self):
         self._target.__enter__()
         return self
 
     def __exit__(self, *exc):
+        self._finish()
         return self._target.__exit__(*exc)
 
     def __iter__(self):
@@ -161,17 +252,24 @@ class _TrackedCursor(_Tracked):
 
     def __next__(self):
         self._calls.check()
-        return next(self._target)
+        row = next(self._target)
+        self._fetched(1)
+        return row
 
 
 CANCELLED_ERROR = "Oracle 조회가 사용자 중단으로 취소됨"
-_CALL_METHODS = frozenset({"execute", "executemany", "fetchone", "fetchmany", "fetchall", "callproc", "callfunc"})
+_CALL_METHODS = frozenset({"callproc", "callfunc"})  # the other calls are _TrackedCursor methods
 
 
 # Set by YieldPlugin.invoke for a chat call; asyncio.to_thread copies it into the worker threads.
 CALLS: ContextVar[OracleCalls | None] = ContextVar("yield_oracle_calls", default=None)
 
 
+# The tool a statement is logged under; set by YieldPlugin.invoke for chat and background runs alike.
+TOOL: ContextVar[str | None] = ContextVar("yield_oracle_tool", default=None)
+
+
 def get_oracle_connection():
-    calls = CALLS.get()
-    return _acquire() if calls is None else calls.track(_acquire())
+    """Every connection is wrapped, so every statement is logged. Outside a chat call (background run,
+    dashboard route) the OracleCalls is private to the connection: nothing can cancel it from outside."""
+    return (CALLS.get() or OracleCalls()).track(_acquire())

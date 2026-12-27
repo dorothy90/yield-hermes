@@ -10,5 +10,6 @@ provides_tools:
   - render_yield_table
   - query_lot_history
   - get_wads_reports
+  - get_latest_measurement
 provides_hooks:
   - pre_llm_call

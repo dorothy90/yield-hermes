@@ -12,6 +12,7 @@ from plotly.subplots import make_subplots
 from ..domain.bin_mapping import PASS_BIN
 from .load_wafer_maps import _configure_cursor, _connection, _load_symbol_patterns, _measurement_id, _parse_payload
 from .map_aggregate_plot import _coordinate_axis
+from .process_names import canonical_process_sql, bind_slots, spelling_binds
 
 
 @dataclass
@@ -111,15 +112,15 @@ def _bin_figure(weeks, bins, title, week_labels):
 def report_bin_maps(lot_cd, tests, start, current_start, end, top_n=10):
     if not tests or not start < current_start < end or top_n < 1:
         raise ValueError('BIN comparison requires tests, two adjacent windows and a positive BIN count.')
-    binds = {f'test_{i}': test for i, test in enumerate(tests)}
-    slots = ', '.join(f':{key}' for key in binds)
+    binds = spelling_binds('test_', tests)
+    spellings = bind_slots(binds)
     binds.update(lot_cd=lot_cd, start_tm=start, current_tm=current_start, end_tm=end)
     with _connection() as connection, connection.cursor() as cursor:
         _configure_cursor(cursor)
         patterns = _load_symbol_patterns(cursor, [dict(lot_cd=lot_cd, oper=test) for test in tests])
-        cursor.execute(f"""SELECT LOT_CD, LOT_ID, WF_ID, OPER_DET_DESC AS oper, START_TM, END_TM,
+        cursor.execute(f"""SELECT LOT_CD, LOT_ID, WF_ID, {canonical_process_sql('OPER_DET_DESC')} AS oper, START_TM, END_TM,
             CASE WHEN END_TM < :current_tm THEN 0 ELSE 1 END AS week_index, MAP_VAL_JSON
-            FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND OPER_DET_DESC IN ({slots})
+            FROM DF_BIN_JSON WHERE LOT_CD = :lot_cd AND OPER_DET_DESC IN ({spellings})
             AND END_TM >= :start_tm AND END_TM < :end_tm""", binds)
         columns = [col[0].lower() for col in cursor.description]
         by_test = _count_weeks((dict(zip(columns, values)) for values in cursor), tests, patterns)
