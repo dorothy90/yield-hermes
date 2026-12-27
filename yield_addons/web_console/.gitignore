@@ -1,6 +1,0 @@
-.tmp/
-node_modules/
-!dist/
-!dist/**
-!/src/hermes/app/capabilities/connectors/data/
-!/src/hermes/app/capabilities/connectors/data/**

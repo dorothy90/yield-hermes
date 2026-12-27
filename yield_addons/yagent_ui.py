@@ -1,6 +1,6 @@
 """The Y-Agent screen (yagent_frontend/harness_console) behind router.py.
 
-router.py serves this screen at ``/`` and keeps the older web_console at ``/legacy/``. The screen was
+router.py serves this screen at ``/``; it is the only screen (the older one was removed on 2026-12-27). The screen was
 built against taeuk8's yagent_server.py, so it asks for a few ``/harness/*`` shapes the original
 dashboard spells differently. This module answers those after router.handle has checked the
 ``lastuser`` cookie and the Origin, on the employee's own dashboard:

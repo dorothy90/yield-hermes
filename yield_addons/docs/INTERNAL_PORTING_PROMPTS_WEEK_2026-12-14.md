@@ -12,10 +12,12 @@
 
 2026-12-21 추가: 누적 맵 집계를 matrix 하나로 합침(WK-S14). 기준 하나(group_by)와 기준 둘(matrix)로 나뉘어 있던 누적 맵 집계를 aggregate.matrix 하나로 합칩니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 9ef173111e 차이로 옮깁니다. WK-S13 다음, 배포(WK-S8) 전에 합니다.
 
+2026-12-27 추가: 예전 화면 web_console 을 지움(WK-S15). `/` 와 `/index.html` 은 Y-Agent 화면 하나만 내고, `yield_addons/web_console/`, 라우터의 `/legacy/`·`/yield-ui/*`·`--ui console` 이 없어집니다. `--ui yagent` 는 배포 스크립트 호환용으로 남고, `YIELD_UI=console` 이 남아 있어도 경고 뒤 yagent 로 시작합니다. 사내에는 이미 없을 수 있어 먼저 읽기만 하고 있는 것만 지웁니다. 패치 파일 없이 할 일 목록(원본 커밋 <이번 변경 커밋>)으로 옮깁니다. WK-S14 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -61,6 +63,7 @@
 | `47cb2dcf93` | 설정 템플릿과 router.py가 사번 홈에 `first_contact: off` | yield 플러그인 | 넣음 | WK-S12 (P13) |
 | `988c7aa948` | router.py `--sandbox`(`YIELD_SANDBOX`) 기본값 `auto` → `none`, none 경고 문구에서 `LOCAL TEST MODE` 뺌 | yield 플러그인 | 넣음 | WK-S13 (P14). README·PORTING·백엔드/프론트 설명서 문장 수정은 문서라 뺌 |
 | `9ef173111e` | 누적 맵 집계를 `aggregate.matrix` 하나로 합침(`group_by`·`group_oper` 제거, `matrix.columns` 생략 가능, rows 만 주면 그룹별 맵), 화면의 누적 맵 데이터·갤러리와 `dist` | yield 플러그인 + 화면 | 넣음 | WK-S14 (패치 없이 `<클론 폴더>`의 차이로 옮김) |
+| `<이번 변경 커밋>` | 예전 화면 web_console 제거(`yield_addons/web_console/` 삭제, router.py 의 `UI_DIST`·`/legacy`·`/legacy/`·`/yield-ui/*`·console 분기·`Router.ui` 제거, `--ui` 는 `yagent` 하나로 호환 유지, `YIELD_UI=console` 은 경고 후 yagent), 테스트 두 파일, README·PORTING | yield 플러그인 + 화면 | 넣음 | WK-S15 (패치 없이 할 일 목록으로, 사내에 있는 것만) |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -84,7 +87,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -102,7 +105,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S14)
+## 단계 프롬프트 (WK-S1~WK-S15)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -414,7 +417,7 @@ WK-S14 를 하십시오. 누적 맵(cummap) 집계를 aggregate.matrix 하나로
 바뀐 파일(<클론 폴더>에서 git show 9ef173111e --stat 로 확인):
 - 백엔드 <HERMES 루트>/yield_addons/plugins/yield/tools/: load_wafer_maps.py, map_aggregate.py, map_matrix.py, map_matrix_counts.py
 - 테스트 <HERMES 루트>/yield_addons/tests/: test_cummap_matrix.py(새 파일), test_map_selection_scope.py
-- 화면 src: yield_addons/yagent_frontend/harness_console/src/web/ 의 wafer-map-data.ts, wafer-map-data.test.ts, wafer-map-gallery.tsx (web_console 쪽 같은 세 파일도 있으면 같이)
+- 화면 src: yield_addons/yagent_frontend/harness_console/src/web/ 의 wafer-map-data.ts, wafer-map-data.test.ts, wafer-map-gallery.tsx (web_console 쪽 같은 세 파일도 있으면 같이. WK-S15 뒤에는 web_console 이 없으므로 건너뜀)
 - 화면 dist: harness_console/dist (다시 빌드한 결과)
 
 할 일:
@@ -431,11 +434,65 @@ WK-S14 를 하십시오. 누적 맵(cummap) 집계를 aggregate.matrix 하나로
 하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ```
 
+### WK-S15. 예전 화면 web_console 제거 (원본 <이번 변경 커밋>, 2026-12-27 추가)
+
+```text
+WK-S15 를 하십시오. 예전 채팅 화면 web_console 을 지우는 변경입니다(원본 커밋 <이번 변경 커밋>, 부모 3ce27feefb). 화면은 Y-Agent 화면(yield_addons/yagent_frontend/harness_console) 하나만 남습니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 <이번 변경 커밋> 이 있으면 git show --stat <이번 변경 커밋> 과 git show <이번 변경 커밋> -- yield_addons/router.py yield_addons/yagent_ui.py yield_addons/tests/test_router.py yield_addons/tests/test_yagent_ui.py 로 원본 차이를 참고하십시오(web_console 삭제분은 파일이 2,574개라 --stat 로만 봅니다). 없으면 아래 할 일만으로 합니다.
+
+배경:
+- 주인 결정: 예전 화면 web_console(yield_addons/web_console/ 폴더, 라우터의 /legacy, /legacy/, /yield-ui/* 서빙, --ui console)을 지웁니다. / 와 /index.html 은 항상 Y-Agent 화면입니다.
+- 사내 배포는 /legacy/, /yield-ui/* 를 이미 내지 않을 수 있습니다(프론트 설명서 INTERNAL_FRONTEND_PORTING_GUIDE.md 2.1절 표의 "옮기지 않음"). 그래서 먼저 읽기만 해서 사내에 있는 것만 지웁니다. 없는 것은 "없음"으로 적고 넘어갑니다.
+- 배포 스크립트가 --ui yagent 를 쓰므로 --ui 인자는 남깁니다(값은 yagent 하나). 환경변수 YIELD_UI 에 예전 값 console 이 남아 있어도 시작은 깨지지 않습니다(경고 로그 뒤 yagent). 명령줄에서 직접 준 --ui console 은 argparse 가 거절합니다.
+- 바뀌지 않는 것: Y-Agent 화면 코드와 dist, 화면 브리지(yagent_ui.py 의 /harness/skills·/harness/mcp·/harness/workflows), /harness/* 별칭, 쿠키·Origin 검사, /api/pty 차단, 사번 홈·포트·샌드박스·공용 런타임. Y-Agent dist 의 index.html 이 없으면 원래 dashboard 로 넘기는 동작도 그대로입니다.
+바뀐 점(요지, 원본 기준):
+- yield_addons/web_console/ 폴더 전체 삭제(추적 파일 2,574개).
+- router.py:
+  - 지움: UI_DIST 상수, mimetypes import(다른 곳에서 안 쓸 때), handle 의 "/legacy", "/legacy/" 분기, /yield-ui/* 서빙 블록, router.ui == "yagent" 조건, Router 의 ui 필드와 main() 의 ui=args.ui.
+  - handle: GET·HEAD 에서 / 와 /index.html 은 _index(yagent_ui.DIST / "index.html", employee), 없으면 경고 "Y-Agent UI dist is missing; falling back to the original dashboard" 뒤 dashboard 로. 그 밖의 경로는 yagent_ui.static_asset(request.path, yagent_ui.DIST) 가 파일을 찾을 때만 내고, 아니면 dashboard 로.
+  - UI_CHOICES = ("yagent",). 새 함수 default_ui(environ): YIELD_UI 가 없거나 yagent 면 "yagent", 그 밖의 값이면 log.warning("YIELD_UI=%r is no longer a screen (web_console was removed); serving yagent", value) 뒤 "yagent".
+  - --ui 는 choices=UI_CHOICES, default=default_ui(os.environ), 도움말은 yagent 하나뿐이고 배포 스크립트용이라는 뜻으로. 경고가 형식대로 찍히게 logging.basicConfig(...) 를 main() 첫 줄로 옮김.
+  - 모듈 docstring: 사용법 줄 [--ui yagent|console] → [--ui yagent], web_console·/legacy/ 문장을 "Y-Agent 화면 하나, --ui 는 호환용, 예전 화면은 2026-12-27 제거" 뜻으로, Environment 줄에 YIELD_UI 설명.
+- yagent_ui.py: 모듈 docstring 의 "keeps the older web_console at /legacy/" 부분만 "유일한 화면(예전 화면은 2026-12-27 제거)" 뜻으로. 코드는 그대로.
+- tests/test_router.py:
+  - ui_router 픽스처: router.UI_DIST 대신 yagent_ui.DIST 를 임시 dist 로 바꾸고(monkeypatch.setattr(yagent_ui, "DIST", dist)), proxy.ui = "console" 줄을 지움. 테스트 파일 위에 import yagent_ui.
+  - 그대로 두는 테스트: 쿠키 필요·사번 마커 주입(/ 와 /index.html), 화면 파일이 없으면 dashboard 로 넘어감(yagent_ui.DIST / "index.html" 을 지우고 확인).
+  - 옮기는 테스트: /yield-ui/ 자산 테스트를 /assets/... 로. 쿠키 있으면 200·javascript, 없으면 401, 둘 다 dashboard 를 띄우지 않음. 경로 탈출(/assets/../../outside, %2e%2e 형태, /../outside), 없는 파일, dist 안 심볼릭 링크가 dist 밖 파일을 가리킬 때는 dist 밖 파일 내용을 내지 않고 dashboard 로 넘어감(static_asset 은 404 를 던지지 않고 None 을 돌려주므로).
+  - 새 테스트: /legacy, /legacy/, /yield-ui/... 는 화면을 내지 않고 dashboard 로 넘어감(응답에 Y-Agent 화면 글자와 yield-employee 표시가 없음). --ui yagent, 인자 없음, YIELD_UI=yagent 는 경고 없이 시작, YIELD_UI=console(+ --ui yagent) 은 경고 하나 뒤 시작, 명령줄 --ui console 은 SystemExit 2. default_ui 단위 테스트.
+- tests/test_yagent_ui.py: screens 픽스처에서 console dist 와 monkeypatch.setattr(router, "UI_DIST", ...) 를 지우고, _client 의 ui 인자와 Router(..., ui=ui) 를 지움. 첫 테스트는 / 와 /index.html 이 Y-Agent 화면과 사번 마커를 내는지로. test_console_flag_puts_web_console_back_at_root 대신 /legacy/, /legacy, /yield-ui/assets/... 가 가짜 dashboard 로 넘어가는지 보는 테스트.
+- README.md, PORTING.md: web_console·/legacy/·/yield-ui/·--ui console 을 지금 있는 것처럼 적은 곳(Y-Agent 화면 경로 표, --ui 옵션 표, 파일 목록, "YFD-34 M0+M1: legacy chat UI" 절)을 고치고, 과거 기록 절은 크게 다시 쓰지 않고 "제거됨(2026-12-27)"으로 표시.
+할 일:
+1. 읽기만: 다음을 확인해 WEEK_PROGRESS.md 에 있음/없음과 파일:줄로 적으십시오.
+   - <HERMES 루트>/yield_addons/web_console/ 폴더가 있는지, 있으면 <사내 저장소> 맨 위에서 git ls-files <HERMES 루트의 저장소 기준 상대 경로>/yield_addons/web_console 의 파일 수.
+   - <HERMES 루트>/yield_addons 의 router.py, yagent_ui.py, tests/test_router.py, tests/test_yagent_ui.py, README.md, PORTING.md 에서 Select-String -SimpleMatch 로 "web_console", "UI_DIST", "/legacy", "yield-ui", "console", "YIELD_UI" 를 찾은 파일:줄.
+   - <HERMES 루트>/yield_addons 의 다른 테스트·스크립트에서 "web_console", "UI_DIST", "/legacy", "yield-ui" 를 찾은 파일:줄(위 여섯 파일과 yield_addons/docs, yagent_frontend/PROVENANCE.md 는 빼고).
+   - <사내 저장소>/src/ 와 배포 설정(Dockerfile, 매니페스트, 시작 스크립트)에서 "web_console", "/legacy", "yield-ui", "--ui", "YIELD_UI", "UI_DIST", "import router", "Router(" 를 찾은 파일:줄.
+2. 지우기(1번에서 web_console 폴더가 있었을 때만): <사내 저장소> 맨 위에서 git rm -r -q <HERMES 루트의 저장소 기준 상대 경로, 슬래시로>/yield_addons/web_console 로 지우십시오(보통 third_party/hermes/yield_addons/web_console). 경로는 정확히 이것 하나만 줍니다. 지운 뒤 그 폴더에 추적하지 않는 파일(node_modules, .tmp, dist 빌드 찌꺼기 등)이 남아 있으면 그 폴더 안의 것만 지워 폴더를 비웁니다. 다른 폴더는 건드리지 않습니다. 폴더가 없었으면 "없음"으로 적고 넘어갑니다.
+3. router.py(1번에서 web_console 관련 코드가 있을 때만, 있는 것만): 위 "바뀐 점"의 router.py 항목대로 고치십시오. 사내 router.py 에 원본에 없는 사내 수정이 있으면 살립니다(WK-1 규칙 5). UI_DIST 와 Router.ui 를 지우기 전에 1번 결과에서 그것을 쓰는 다른 곳(<HERMES 루트> 의 다른 파일, src/ 의 import router·Router(..., ui=...))이 없는지 확인하고, 있으면 지우지 말고 질문(WKQ)으로 올리고 멈추십시오. --ui 인자 자체는 지우지 않습니다. _index, yagent_ui.static_asset, 쿠키·Origin 검사, /api/pty 차단, /harness/* 별칭, 사번 홈·샌드박스 코드는 고치지 않습니다.
+4. yagent_ui.py docstring, tests/test_router.py, tests/test_yagent_ui.py, README.md, PORTING.md 를 위 "바뀐 점"대로 고치십시오(있는 것만). 테스트는 지우지 말고 옮깁니다. 쿠키 필요·사번 마커 주입, 화면 파일 없을 때 dashboard 로 넘어감, 자산 인증, 경로 탈출·심볼릭 링크 탈출 테스트가 /assets/... 경로로 계속 있어야 합니다. 사내에서 이미 web_console 테스트를 뺐으면 무엇이 빠져 있었는지 적고, 위 새 테스트만 더합니다. yield_addons/yagent_frontend/PROVENANCE.md 는 출처 기록이므로 고치지 않습니다.
+5. src/·배포 쪽: 1번에서 <사내 저장소>/src/(회사 게이트웨이)나 배포 스크립트·매니페스트에 /legacy, /yield-ui, web_console, --ui console, YIELD_UI=console 참조가 나왔으면 지우거나 고치지 말고 파일:줄과 무엇을 하는 줄인지를 WEEK_QUESTIONS.md 에 질문(WKQ)으로 올리십시오. 배포 스크립트의 --ui yagent 는 그대로 둡니다(질문 아님). 이 질문의 답이 없어도 2~4번은 할 수 있습니다. 매니페스트의 YIELD_UI=console 은 router.py 가 경고 뒤 yagent 로 시작하므로 급하지 않습니다. 그 값을 빼는 변경은 WK-S8 승인 요청에 함께 넣습니다.
+6. 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_router.py yield_addons/tests/test_yagent_ui.py -q -p no:cacheprovider -rs
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (WK-S1 대비 새 실패 0)
+   bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
+7. 직접 확인(<HERMES 루트>에서, YIELD_UI 를 비운 세션: Remove-Item Env:YIELD_UI -ErrorAction SilentlyContinue):
+   & $PY yield_addons/router.py --help | Select-String -SimpleMatch "{yagent}"
+   & $PY -c "import sys; sys.path[0:0]=['yield_addons','.']; import router, yagent_ui; print(hasattr(router,'UI_DIST'), router.UI_CHOICES, router.default_ui({'YIELD_UI':'console'}), (yagent_ui.DIST/'index.html').is_file())"
+   첫 명령은 {yagent} 가 든 줄이 나와야 하고, 둘째 명령은 YIELD_UI='console' 경고 한 줄 뒤 "False ('yagent',) yagent True" 여야 합니다.
+   router.py 를 쓸 때만(Windows PC): WK-S13 6번과 같은 인자에 --ui yagent 를 붙여 라우터를 띄우고 다음을 확인한 뒤 끄십시오(Ctrl+C).
+   - curl.exe -s -H "Cookie: lastuser=TEST0001" http://127.0.0.1:<라우터 포트>/ | Select-String -SimpleMatch 'name="yield-employee"' 가 한 줄(/ 가 Y-Agent 화면).
+   - curl.exe -s -o NUL -w "%{http_code}" -H "Cookie: lastuser=TEST0001" http://127.0.0.1:<라우터 포트>/legacy/ 가 200 이 아니고(사번 dashboard 의 404), curl.exe -s -H "Cookie: lastuser=TEST0001" http://127.0.0.1:<라우터 포트>/legacy/ | Select-String -SimpleMatch 'yield-employee' 가 아무것도 내지 않음(/legacy/ 가 web_console 을 내지 않음).
+   - $env:YIELD_UI = "console" 을 넣은 세션에서 --ui 없이 다시 띄우면 시작 로그에 "YIELD_UI='console' is no longer a screen" 경고가 있고 / 가 위와 같이 Y-Agent 화면인지. 확인 뒤 Remove-Item Env:YIELD_UI.
+   게이트웨이나 React 파드가 화면을 내는 구조면 Windows 확인은 할 수 있는 것만 하고, 파드 확인은 WK-S8 4번 뒤 WK-S9 에서 합니다.
+8. WEEK_PROGRESS.md 에 결과(1번 있음/없음, 지운 파일 수, 고친 파일, 테스트 passed/failed/skipped 수, 7번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+하지 말 것: yield_addons/web_console 밖 폴더 지우기, git add -A·git add .·git reset·git stash·checkout/restore 로 되돌리기, --ui 인자나 배포 스크립트의 --ui yagent 지우기, src/·배포 매니페스트·배포 스크립트 직접 고치기(5번은 보고만), Y-Agent 화면 코드·dist·화면 브리지·/harness/* 별칭 고치기, 원본 Hermes 엔진 파일(<HERMES 루트>/yield_addons 밖) 고치기, 테스트 지우기·skip 조건 바꾸기, <클론 폴더> 수정, 비밀값 출력.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S14 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S15 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -472,7 +529,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>

@@ -223,13 +223,13 @@ backend. Source, changes and known limits: `yagent_frontend/PROVENANCE.md`.
 | Path | Served by `router.py` |
 | --- | --- |
 | `/`, `/index.html` | Y-Agent screen (`yagent_frontend/harness_console/dist`), with the `yield-employee` marker |
-| `/assets/*`, `/fonts/*`, `/icons/*`, `/workflow-studio/*`, `/y-agent-*.png` | files of that dist (only when `--ui yagent`) |
-| `/legacy/` | the older web_console (`web_console/dist`, assets stay under `/yield-ui/`) |
+| `/assets/*`, `/fonts/*`, `/icons/*`, `/workflow-studio/*`, `/y-agent-*.png` | files of that dist |
 | `/harness/skills*`, `/harness/mcp/servers*` | `yagent_ui.py`: the screen's shapes, answered from the original `/api/skills*`, `/api/mcp/*` of the employee's dashboard |
 | `/harness/workflows/*` | `yagent_ui.py`: **mock** answers for the Workflow Studio; no agent runs |
 
-`--ui console` (or `YIELD_UI=console`) puts web_console back at `/` and stops serving the Y-Agent files; nothing
-else changes. Every path above sits behind the same `lastuser` cookie and Origin checks as the rest of the router.
+`--ui` takes only `yagent` (kept so deploy scripts passing `--ui yagent` still start). The older web_console screen
+and its `/legacy/`, `/yield-ui/*` paths were removed on 2026-12-27: those paths now reach the employee's dashboard
+like any other; a `YIELD_UI=console` left in the environment is logged and read as `yagent`. Every path above sits behind the same `lastuser` cookie and Origin checks as the rest of the router.
 An MCP edit from the screen (`PUT /harness/mcp/servers/{name}`) re-reads the raw `mcp_servers` map and saves it whole
 with `PUT /api/mcp/servers`; an env value sent back as the redacted value it was shown keeps the stored secret,
 and an old redacted value (the secret changed elsewhere since) is refused with 409. MCP writes of one employee run one
@@ -254,24 +254,13 @@ YORI_APP_URL=https://yagent.example.internal/ npm run build:win               # 
 `build:win` refuses an `http:` URL unless `ALLOW_HTTP_APP_URL=1`. Auto-update reads `<deploymentUrl>/desktop-updates/`.
 Run it on a Windows machine (or a CI Windows runner); cross-building NSIS from macOS needs Wine and was not tried.
 
-## YFD-34 M0+M1: legacy chat UI
+## YFD-34 M0+M1: legacy chat UI (removed 2026-12-27)
 
-The router serves the vendored chat at `/legacy/` (and at `/` with `--ui console`), with hashed assets under
-`/yield-ui/`. All require the existing `lastuser` cookie. HTML is `no-store`; it includes only a
-16-character SHA-256 employee marker, never the dashboard token. Before importing the app,
-the entry point clears localStorage and sessionStorage if either employee marker differs.
-No IndexedDB stores are used by this app.
-
-Rebuild and ship the generated `dist/` with the add-on:
-
-```sh
-cd yield_addons/web_console && npm ci && npm run build
-```
-
-Serving this prebuilt UI requires no Node or npm on company servers. The existing Hermes backend
-and its shared runtime requirements are unchanged. `node_modules/` is ignored; `dist/` is intentionally
-not ignored. `PROVENANCE.json` records every original file hash from commit `aab7c6eb`, plus modified,
-deleted and added files. Its source is the read-only snapshot, not the source repository's working tree.
+The vendored chat (`web_console/`, served at `/legacy/` with assets under `/yield-ui/`) was removed on 2026-12-27;
+the Y-Agent screen above replaced it. What still holds for the Y-Agent screen: its `index.html` is `no-store` and
+carries only a 16-character SHA-256 employee marker, never the dashboard token, and the entry point clears
+localStorage and sessionStorage when that marker differs. The next two paragraphs describe the removed chat (history);
+the last one is current.
 
 The UI uses same-origin legacy `/api/ws` and dashboard `/api/...` REST routes. The router injects
 the backend token; the chat browser sends no token or ticket. Legacy RPCs are the intersection of
@@ -290,7 +279,7 @@ gateway-m1 or outputs requests. No authority compatibility shim is installed.
 The original Hermes dashboard web UI (`/sessions` and its other pages) is no longer shipped: each employee
 runs `hermes serve`, which answers only the dashboard API. Only `/api/pty` and its subpaths are blocked,
 for both HTTP and WebSocket; `/api/ws`, `/api/console` and other dashboard routes remain proxied.
-If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` to `serve`, which has no page there.
+If the Y-Agent `dist/index.html` is absent, the router logs a warning and proxies `/` to `serve`, which has no page there.
 
 ## YFD-34 M2+M3: Yield dashboard API (backend)
 

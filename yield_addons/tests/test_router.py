@@ -11,6 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router
+import yagent_ui
 from shared_runtime import Runtime
 
 
@@ -27,12 +28,12 @@ def ui_router(tmp_path, monkeypatch):
     from unittest.mock import AsyncMock
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "index.html").write_text('<html><head></head><body>Yield chat</body></html>')
+    (dist / "index.html").write_text('<html><head></head><body>Y-Agent screen</body></html>')
     (dist / "assets").mkdir()
     (dist / "assets" / "chat-abcd.js").write_text('export const chat = true;')
-    monkeypatch.setattr(router, "UI_DIST", dist, raising=False)
+    (tmp_path / "outside").write_text("not a public asset")
+    monkeypatch.setattr(yagent_ui, "DIST", dist)
     proxy = _router(tmp_path, "none")
-    proxy.ui = "console"
     proxy.backend = AsyncMock(side_effect=AssertionError("Static UI must not start a backend"))
     return proxy
 
@@ -47,32 +48,50 @@ def test_ui_requires_cookie_and_injects_employee_before_backend(ui_router):
     first = asyncio.run(get("/", "A"))
     second = asyncio.run(get("/index.html", "B"))
     assert first.status == second.status == 200
-    assert "Yield chat" in first.text
+    assert "Y-Agent screen" in first.text
     marker = lambda response: re.search(r'name="yield-employee" content="([a-f0-9]{16})"', response.text)[1]
     assert marker(first) != marker(second)
     assert first.headers["Cache-Control"] == "no-store"
     ui_router.backend.assert_not_called()
 
 
-@pytest.mark.parametrize("path,employee,status", [
-    ("/yield-ui/assets/chat-abcd.js", "A", 200),
-    ("/yield-ui/assets/chat-abcd.js", None, 401),
-    ("/yield-ui/../outside", "A", 404),
-    ("/yield-ui/%2e%2e/outside", "A", 404),
-    ("/yield-ui/missing.js", "A", 404),
-])
-def test_ui_assets_are_authenticated_and_confined(ui_router, path, employee, status):
-    from aiohttp import web
-    request = _request(path, employee)
+@pytest.mark.parametrize("employee,status", [("A", 200), (None, 401)])
+def test_ui_assets_are_authenticated_before_backend(ui_router, employee, status):
+    request = _request("/assets/chat-abcd.js", employee)
     request.app["router"] = ui_router
-    try:
-        response = asyncio.run(router.handle(request))
-    except web.HTTPException as exc:
-        response = exc
+    response = asyncio.run(router.handle(request))
     assert response.status == status
     if status == 200:
         assert "javascript" in response.content_type
     ui_router.backend.assert_not_called()
+
+
+def _forwarded(ui_router, monkeypatch, path):
+    """``path`` through router.handle with a stub dashboard: (response, whether the dashboard was asked)."""
+    from unittest.mock import AsyncMock
+    from aiohttp import web
+    ui_router.backend = AsyncMock(return_value=object())
+    forward = AsyncMock(return_value=web.Response(text="original dashboard", status=404))
+    monkeypatch.setattr(router, "_proxy_http", forward)
+    request = _request(path, "A")
+    request.app["router"] = ui_router
+    return asyncio.run(router.handle(request)), forward.await_count == 1
+
+
+@pytest.mark.parametrize("path", ["/assets/../../outside", "/assets/%2e%2e/%2e%2e/outside", "/../outside",
+                                  "/missing.js"])
+def test_ui_assets_are_confined_to_the_dist(ui_router, monkeypatch, path):
+    response, forwarded = _forwarded(ui_router, monkeypatch, path)
+    assert forwarded and response.text == "original dashboard"
+    assert "not a public asset" not in response.text
+
+
+@pytest.mark.parametrize("path", ["/legacy", "/legacy/", "/yield-ui/assets/chat-abcd.js", "/yield-ui/index.html"])
+def test_removed_web_console_paths_are_not_served_by_the_router(ui_router, monkeypatch, path):
+    """web_console was removed on 2026-12-27: its paths are no screen of the router, only the dashboard's 404."""
+    response, forwarded = _forwarded(ui_router, monkeypatch, path)
+    assert forwarded and response.status == 404
+    assert "Y-Agent screen" not in response.text and "yield-employee" not in response.text
 
 
 @pytest.mark.parametrize("upgrade", [False, True])
@@ -116,7 +135,7 @@ def test_chat_plugin_manifest():
 def test_missing_ui_falls_back_to_dashboard(ui_router, monkeypatch, caplog):
     from unittest.mock import AsyncMock
     from aiohttp import web
-    (router.UI_DIST / "index.html").unlink()
+    (yagent_ui.DIST / "index.html").unlink()
     backend = object()
     ui_router.backend = AsyncMock(return_value=backend)
     forward = AsyncMock(return_value=web.Response(text="original dashboard"))
@@ -129,16 +148,10 @@ def test_missing_ui_falls_back_to_dashboard(ui_router, monkeypatch, caplog):
     forward.assert_awaited_once_with(request, backend)
 
 
-def test_ui_assets_cannot_follow_a_symlink_outside_dist(ui_router, tmp_path):
-    from aiohttp import web
-    outside = tmp_path / "private.txt"
-    outside.write_text("not a public asset")
-    (router.UI_DIST / "escape.txt").symlink_to(outside)
-    request = _request("/yield-ui/escape.txt", "A")
-    request.app["router"] = ui_router
-    with pytest.raises(web.HTTPNotFound):
-        asyncio.run(router.handle(request))
-    ui_router.backend.assert_not_called()
+def test_ui_assets_cannot_follow_a_symlink_outside_dist(ui_router, monkeypatch, tmp_path):
+    (yagent_ui.DIST / "escape.txt").symlink_to(tmp_path / "outside")
+    response, forwarded = _forwarded(ui_router, monkeypatch, "/escape.txt")
+    assert forwarded and "not a public asset" not in response.text
 
 macos = pytest.mark.skipif(sys.platform != "darwin", reason="Seatbelt is macOS only")
 linux_sandbox = pytest.mark.skipif(sys.platform != "linux" or not (shutil.which("bwrap") and shutil.which("pasta")),
@@ -361,6 +374,48 @@ def test_router_starts_unconfined_unless_a_sandbox_is_named(flag, environ, expec
     assert started[0].sandbox == expected
     warned = any(router.NO_SANDBOX_WARNING in r.message for r in caplog.records)
     assert warned == (expected == "none")
+
+
+def _start_router(monkeypatch, fake_runtime, flags):
+    """router.main() with ``flags`` up to web.run_app; the Router it would serve."""
+    started = []
+    monkeypatch.setattr(sys, "argv", ["router.py", *flags, "--backend-ports", "9151",
+                                      "--tools-dir", str(fake_runtime["tools_dir"]),
+                                      "--node", str(fake_runtime["node"])])
+    monkeypatch.setattr(router, "oracle_env", dict)
+    monkeypatch.setattr(router.web, "run_app", lambda app, **kw: started.append(app["router"]))
+    router.main()
+    return started[0]
+
+
+@pytest.mark.parametrize("flags, environ, warned", [
+    (["--ui", "yagent"], None, False), ([], None, False), ([], "yagent", False),
+    ([], "console", True), (["--ui", "yagent"], "console", True),
+])
+def test_router_starts_with_ui_yagent_even_when_yield_ui_still_says_console(flags, environ, warned, monkeypatch,
+                                                                             caplog, fake_runtime):
+    """Deploy scripts pass --ui yagent; a YIELD_UI=console left from before web_console's removal only warns."""
+    monkeypatch.delenv("YIELD_UI", raising=False)
+    if environ:
+        monkeypatch.setenv("YIELD_UI", environ)
+    with caplog.at_level(logging.WARNING, logger="yield.router"):
+        assert isinstance(_start_router(monkeypatch, fake_runtime, ["--sandbox", "none", *flags]), router.Router)
+    assert any("YIELD_UI='console'" in r.message for r in caplog.records) is warned
+
+
+def test_ui_console_on_the_command_line_is_refused(monkeypatch, fake_runtime, capsys):
+    monkeypatch.delenv("YIELD_UI", raising=False)
+    with pytest.raises(SystemExit) as refused:
+        _start_router(monkeypatch, fake_runtime, ["--sandbox", "none", "--ui", "console"])
+    assert refused.value.code == 2 and "invalid choice: 'console'" in capsys.readouterr().err
+
+
+def test_default_ui_reads_a_stale_yield_ui_as_yagent(caplog):
+    with caplog.at_level(logging.WARNING, logger="yield.router"):
+        assert [router.default_ui(env) for env in ({}, {"YIELD_UI": "yagent"}, {"YIELD_UI": "console"})] == [
+            "yagent", "yagent", "yagent"]
+    stale = [r for r in caplog.records if "YIELD_UI" in r.message]
+    assert len(stale) == 1 and "'console'" in stale[0].message and stale[0].levelno == logging.WARNING
 
 
 def _pairs(command, flag):

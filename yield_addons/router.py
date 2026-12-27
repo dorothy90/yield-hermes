@@ -11,18 +11,18 @@ Seatbelt on macOS, pasta + bubblewrap on Linux, when asked for with ``--sandbox`
 ``none``: in-house deployments need no isolation between employees, and a pod may have no bwrap.
 
     python yield_addons/router.py --port 9141 --backend-ports 9142-9149 [--allowed-origin URL ...]
-                                  [--sandbox auto|seatbelt|bwrap|none] [--ui yagent|console]
+                                  [--sandbox auto|seatbelt|bwrap|none] [--ui yagent]
                                   [--tools-dir DIR] [--node FILE]
 
 Every dashboard shares one node and PM tools store (see shared_runtime.py): the router refuses to start
 until ``python yield_addons/prepare_runtime.py`` has filled them, and passes them to each child as
 HERMES_RUNTIME_DIR, HERMES_NODE and HERMES_DISABLE_LAZY_INSTALLS=1.
 
-The screen at ``/`` is the Y-Agent screen (yagent_frontend, see yagent_ui.py) unless ``--ui console``
-(YIELD_UI=console) puts the older web_console back there; web_console is always at ``/legacy/``.
+The screen at ``/`` is the Y-Agent screen (yagent_frontend, see yagent_ui.py). ``--ui`` takes only ``yagent``
+and stays for deploy scripts that pass it; the older screen it once switched to was removed on 2026-12-27.
 
 Environment: YIELD_TOOLS_DIR, YIELD_NODE (same as the flags), YIELD_USERS_ROOT (default <parent of repo>/SYLDAIX), YIELD_SANDBOX (same values as
---sandbox), YIELD_ORACLE_ENV_FILE (only its ORACLE_* keys are passed on), OPENROUTER_API_KEY and the
+--sandbox), YIELD_UI (default of --ui; any other value is logged and read as yagent), YIELD_ORACLE_ENV_FILE (only its ORACLE_* keys are passed on), OPENROUTER_API_KEY and the
 rest of the model environment.
 """
 from __future__ import annotations
@@ -30,7 +30,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
-import mimetypes
 import asyncio
 import importlib.util
 import json
@@ -55,8 +54,7 @@ import yagent_ui
 from shared_runtime import Runtime
 
 ADDONS = Path(__file__).resolve().parent
-UI_DIST = ADDONS / "web_console" / "dist"
-UI_CHOICES = ("yagent", "console")  # the screen served at "/"; web_console stays at /legacy/ either way
+UI_CHOICES = ("yagent",)  # the screen served at "/"; --ui is kept so deploy scripts passing --ui yagent still start
 REPO = ADDONS.parent
 COOKIE = "lastuser"
 EMPLOYEE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
@@ -244,7 +242,6 @@ class Router:
     allowed_origins: frozenset[str]
     sandbox: str
     runtime: Runtime
-    ui: str = "yagent"
     oracle: dict[str, str] = field(default_factory=dict)
     python: str = sys.executable
     backends: dict[str, Backend] = field(default_factory=dict)
@@ -428,24 +425,13 @@ async def handle(request: web.Request) -> web.StreamResponse:
     if not is_ws and yagent_ui.owns(request.path):
         return await yagent_ui.handle(request, router, employee)
     if not is_ws and request.method in {"GET", "HEAD"}:
-        if request.path in {"/", "/index.html", "/legacy", "/legacy/"}:
-            dist = yagent_ui.DIST if router.ui == "yagent" and not request.path.startswith("/legacy") else UI_DIST
-            page = _index(dist / "index.html", employee)
+        if request.path in {"/", "/index.html"}:
+            page = _index(yagent_ui.DIST / "index.html", employee)
             if page is not None:
                 return page
-            log.warning("Yield UI dist is missing; falling back to the original dashboard")
-        elif router.ui == "yagent" and (asset := yagent_ui.static_asset(request.path, yagent_ui.DIST)) is not None:
+            log.warning("Y-Agent UI dist is missing; falling back to the original dashboard")
+        elif (asset := yagent_ui.static_asset(request.path, yagent_ui.DIST)) is not None:
             return asset
-        elif request.path.startswith("/yield-ui/"):
-            relative = request.path.removeprefix("/yield-ui/")
-            root = UI_DIST.resolve()
-            asset = (root / relative).resolve()
-            if ("\\" in relative or any(part in {".", ".."} for part in relative.split("/"))
-                    or not asset.is_relative_to(root) or not asset.is_file() or asset.name == "index.html"):
-                raise web.HTTPNotFound()
-            content_type = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
-            return web.FileResponse(asset, headers={"Content-Type": content_type,
-                "Cache-Control": "public, max-age=31536000, immutable" if relative.startswith("assets/") else "no-cache"})
     backend = await router.backend(employee)
     if is_ws:
         return await _proxy_ws(request, backend)
@@ -523,7 +509,18 @@ def _port_range(text: str) -> list[int]:
     return list(range(int(low), int(high or low) + 1))
 
 
+def default_ui(environ) -> str:
+    """The ``--ui`` default from ``YIELD_UI``. An old value such as ``console`` (the removed web_console) left
+    in a deployment's environment must not stop the router, so anything but yagent is logged and read as yagent."""
+    value = environ.get("YIELD_UI", "yagent")
+    if value not in UI_CHOICES:
+        log.warning("YIELD_UI=%r is no longer a screen (web_console was removed); serving yagent", value)
+        return "yagent"
+    return value
+
+
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=9141)
@@ -533,13 +530,12 @@ def main() -> None:
     parser.add_argument("--sandbox", default=os.environ.get("YIELD_SANDBOX", "none"),
                         help="none (the default: every dashboard unconfined), auto (Seatbelt on macOS, bwrap on "
                              "Linux), seatbelt, or bwrap (env YIELD_SANDBOX)")
-    parser.add_argument("--ui", choices=UI_CHOICES, default=os.environ.get("YIELD_UI", "yagent"),
-                        help="screen at /: yagent (yagent_frontend) or console (web_console, also always at "
-                             "/legacy/) (env YIELD_UI)")
+    parser.add_argument("--ui", choices=UI_CHOICES, default=default_ui(os.environ),
+                        help="screen at /: yagent (yagent_frontend), the only one; kept for deploy scripts "
+                             "(env YIELD_UI)")
     shared_runtime.add_arguments(parser)
     args = parser.parse_args()
     runtime = shared_runtime.require(shared_runtime.from_args(args))
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     sandbox = choose_sandbox(args.sandbox, sys.platform)
     missing = [tool for tool in SANDBOX_TOOLS[sandbox] if shutil.which(tool) is None]
     if missing:
@@ -550,7 +546,7 @@ def main() -> None:
         log.info("employee sandbox: %s", sandbox)
     users_root = Path(default_users_root(os.environ, REPO)).resolve()
     router = Router(users_root=users_root, ports=args.backend_ports, oracle=oracle_env(), sandbox=sandbox,
-                    runtime=runtime, ui=args.ui,
+                    runtime=runtime,
                     allowed_origins=frozenset(o.rstrip("/") for o in args.allowed_origin))
 
     async def on_cleanup(app):

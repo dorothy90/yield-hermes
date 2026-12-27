@@ -60,27 +60,25 @@ def _dashboard(seen, config):
 
 @pytest.fixture
 def screens(tmp_path, monkeypatch):
-    yagent, console = tmp_path / "yagent", tmp_path / "console"
-    for dist, text in [(yagent, "Y-Agent screen"), (console, "web console")]:
-        (dist / "assets").mkdir(parents=True)
-        (dist / "index.html").write_text(f"<html><head></head><body>{text}</body></html>")
+    yagent = tmp_path / "yagent"
+    (yagent / "assets").mkdir(parents=True)
+    (yagent / "index.html").write_text("<html><head></head><body>Y-Agent screen</body></html>")
     (yagent / "fonts").mkdir()
     (yagent / "fonts" / "Pretendard.woff2").write_bytes(b"font")
     (yagent / "assets" / "index-abcd.js").write_text("export {}")
     (tmp_path / "private.txt").write_text("not public")
     (yagent / "escape.txt").symlink_to(tmp_path / "private.txt")
     monkeypatch.setattr(yagent_ui, "DIST", yagent)
-    monkeypatch.setattr(router, "UI_DIST", console)
     return tmp_path
 
 
-async def _client(tmp_path, ui="yagent", config=None):
+async def _client(tmp_path, config=None):
     seen = []
     upstream = TestServer(_dashboard(seen, config or {"mcp_servers": {}}))
     await upstream.start_server()
     runtime = Runtime(tools_dir=tmp_path / "tools", node=tmp_path / "tools" / "node")
     proxy = router.Router(users_root=tmp_path / "SYLDAIX", ports=[1], allowed_origins=frozenset(), sandbox="none",
-                          runtime=runtime, ui=ui)
+                          runtime=runtime)
     started = []
 
     async def backend(employee):
@@ -104,15 +102,14 @@ async def _client(tmp_path, ui="yagent", config=None):
 
 
 @run
-async def test_yagent_screen_at_root_and_web_console_at_legacy(screens):
+async def test_yagent_screen_at_root_with_the_employee_marker(screens):
     client, upstream, _, started = await _client(screens)
     try:
         assert (await client.get("/")).status == 401
         cookies = {"lastuser": "E1"}
         root = await client.get("/", cookies=cookies)
-        legacy = await client.get("/legacy/", cookies=cookies)
-        assert "Y-Agent screen" in await root.text()
-        assert "web console" in await legacy.text()
+        assert root.status == 200 and "Y-Agent screen" in await root.text()
+        assert "Y-Agent screen" in await (await client.get("/index.html", cookies=cookies)).text()
         assert re.search(r'name="yield-employee" content="[a-f0-9]{16}"', await root.text())
         font = await client.get("/fonts/Pretendard.woff2", cookies=cookies)
         assert font.status == 200 and await font.read() == b"font"
@@ -138,12 +135,16 @@ async def test_static_files_stay_inside_the_dist(screens, path):
 
 
 @run
-async def test_console_flag_puts_web_console_back_at_root(screens):
-    client, upstream, seen, _ = await _client(screens, ui="console")
+async def test_removed_web_console_paths_reach_the_dashboard_not_a_screen(screens):
+    """web_console (/legacy/, /yield-ui/*) was removed on 2026-12-27; the router serves no screen there."""
+    client, upstream, seen, _ = await _client(screens)
     try:
-        assert "web console" in await (await client.get("/", cookies={"lastuser": "E1"})).text()
-        await client.get("/fonts/Pretendard.woff2", cookies={"lastuser": "E1"})
-        assert [s[1] for s in seen] == ["/fonts/Pretendard.woff2"]  # not served from the Y-Agent dist
+        cookies = {"lastuser": "E1"}
+        paths = ["/legacy/", "/legacy", "/yield-ui/assets/index-abcd.js"]
+        for path in paths:
+            response = await client.get(path, cookies=cookies)
+            assert await response.json() == {"ok": True}  # the fake dashboard's answer
+        assert [s[1] for s in seen] == paths
     finally:
         await client.close()
         await upstream.close()

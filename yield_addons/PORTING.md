@@ -19,7 +19,7 @@
     거절합니다. 이때 측정값이 있는 검사 목록을 함께 돌려줍니다. 그래서 PT1H와 PT1C가 한 맵에 섞이지 않습니다.
 - **그 밖의 파일**: `config.yaml.template`, `requirements-yield.txt`, `start_dashboard.sh`(한 사람용 실행),
   `prepare_runtime.py`, `shared_runtime.py`(공용 런타임), `plugins/yield/run_tool.py`(백그라운드 맵 작업),
-  `plugins/yield/dashboard/`(결과·아티팩트·제품 API), `web_console/`(legacy chat UI),
+  `plugins/yield/dashboard/`(결과·아티팩트·제품 API), `yagent_frontend/`(Y-Agent 화면. 예전 `web_console/`은 2026-12-27 제거),
   `check_discovery.py`, `check_multiuser.py`(점검 스크립트), `tests/`가 있습니다.
 - **사내 템플릿 이식 설명서**: 백엔드를 사내 FastAPI 템플릿으로 옮기는 단계별 설명서는
   `docs/INTERNAL_BACKEND_PORTING_GUIDE.md`입니다.
@@ -278,7 +278,7 @@ dashboard로 넘기지 않습니다(`router.py:254-256`).
 | `--sandbox` | `YIELD_SANDBOX` 또는 `none` | `none`은 샌드박스 없음(기본). `auto`는 macOS에서 seatbelt, Linux에서 bwrap. 다른 OS는 `auto`를 거부 |
 | `--tools-dir` | `YIELD_TOOLS_DIR` 또는 `<repo>/.build/yield-tools` | 공용 PM 도구 저장소 |
 | `--node` | `YIELD_NODE` 또는 저장소에 PM이 설치한 node | stdio MCP 서버를 돌릴 node |
-| `--ui` | `YIELD_UI` 또는 `yagent` | `/`에 낼 화면. `yagent`는 Y-Agent 화면, `console`은 예전 web_console. web_console은 어느 쪽이든 `/legacy/`에 있습니다 |
+| `--ui` | `YIELD_UI` 또는 `yagent` | `/`에 낼 화면. 값은 `yagent`(Y-Agent 화면) 하나뿐이고, 배포 스크립트의 `--ui yagent` 호환용으로 남겼습니다. 예전 web_console(`console`, `/legacy/`)은 2026-12-27 제거. `YIELD_UI=console`이 남아 있으면 경고를 남기고 `yagent`로 시작합니다 |
 
 ### 공용 런타임: 준비 → 확인 → 시작
 
@@ -542,9 +542,10 @@ curl -i http://127.0.0.1:9141/api/health                            # 401
   보이지 않았습니다.
 - **repo와 Python 설치는 샌드박스 안에서 읽힙니다**: dashboard가 거기서 실행되기 때문입니다.
 - **쉬는 dashboard 종료 없음**: 포트 범위(`--backend-ports`)가 동시 사용자 수의 상한입니다.
-- **프론트엔드**: 기존 harness 콘솔을 `web_console/`로 옮겨 `/`에 붙였습니다(M0~M3). 실제 사번 dashboard와
-  브라우저를 붙인 통합은 **미검증**입니다.
-- **화면 구성**: `/`는 `web_console`이고 맵과 표는 `plugin_api` 링크와 웨이퍼 갤러리로 보입니다. `/chat`은 `/`로
+- **프론트엔드**: 기존 harness 콘솔을 `web_console/`로 옮겨 `/`에 붙였다가(M0~M3), Y-Agent 화면
+  (`yagent_frontend/`)으로 바꾸고 `web_console/`은 2026-12-27 지웠습니다. 실제 사번 dashboard와 브라우저를 붙인
+  통합은 **미검증**입니다.
+- **화면 구성**: `/`는 Y-Agent 화면이고 맵과 표는 `plugin_api` 링크와 웨이퍼 갤러리로 보입니다. `/chat`은 `/`로
   넘깁니다. 원본 대시보드 페이지(`/sessions` 등)와 TUI 채팅 탭은 지웠습니다.
 - **공용 런타임으로 띄운 실제 dashboard**: 공용 node 실행, PM 조회, 저장소 쓰기 거부는 Seatbelt 안에서
   확인했습니다. 새 사번 첫 채팅 탭이 빨라졌는지는 라우터를 다시 띄워 확인해야 합니다(**미검증**).
@@ -588,12 +589,12 @@ taeuk8 레포(`y-agent-yield-hermes`, 커밋 `d12b3f09f0`)의 웹 화면과 Elec
 
 ### 실행
 
-라우터를 평소처럼 띄우면 `/`에 Y-Agent 화면이 나옵니다(7장 옵션 `--ui`). 따로 띄울 서버는 없습니다.
+라우터를 평소처럼 띄우면 `/`에 Y-Agent 화면이 나옵니다(7장 옵션 `--ui`). 따로 띄울 서버는 없습니다. 예전 web_console
+(`/legacy/`, `/yield-ui/*`)은 2026-12-27 지웠고, 그 경로는 이제 다른 경로처럼 사번 dashboard로 넘어갑니다.
 
 | 경로 | 내용 |
 | --- | --- |
 | `/` | Y-Agent 화면(`yagent_frontend/harness_console/dist`) |
-| `/legacy/` | 예전 web_console. 되돌리려면 `--ui console`(또는 `YIELD_UI=console`)로 `/`에 다시 올립니다 |
 | `/harness/skills*`, `/harness/mcp/servers*` | `yagent_ui.py`가 사번 dashboard의 원본 `/api/skills*`, `/api/mcp/*`로 옮김 |
 | `/harness/workflows/*` | 워크플로 스튜디오용 **모의 응답**. 실제 에이전트를 돌리지 않습니다. 화면에도 "모의 화면" 띠가 붙습니다 |
 
@@ -637,24 +638,13 @@ npm run build:win
 결과는 `desktop\dist\`에 생깁니다(`dist/`는 git에서 제외). `http:` 주소는 `ALLOW_HTTP_APP_URL=1`을 함께 줘야
 빌드됩니다. 자동 업데이트는 `<배포 주소>/desktop-updates/`를 읽는데, 이 경로를 내주는 서버는 아직 없습니다(**미정**).
 
-## YFD-34 M0+M1: legacy chat UI
+## YFD-34 M0+M1: legacy chat UI (removed 2026-12-27)
 
-The router serves the vendored chat at `/legacy/` (and at `/` with `--ui console`), with hashed assets under
-`/yield-ui/`. All require the existing `lastuser` cookie. HTML is `no-store`; it includes only a
-16-character SHA-256 employee marker, never the dashboard token. Before importing the app,
-the entry point clears localStorage and sessionStorage if either employee marker differs.
-No IndexedDB stores are used by this app.
-
-Rebuild and ship the generated `dist/` with the add-on:
-
-```sh
-cd yield_addons/web_console && npm ci && npm run build
-```
-
-Serving this prebuilt UI requires no Node or npm on company servers. The existing Hermes backend
-and its shared runtime requirements are unchanged. `node_modules/` is ignored; `dist/` is intentionally
-not ignored. `PROVENANCE.json` records every original file hash from commit `aab7c6eb`, plus modified,
-deleted and added files. Its source is the read-only snapshot, not the source repository's working tree.
+The vendored chat (`web_console/`, served at `/legacy/` with assets under `/yield-ui/`) was removed on 2026-12-27;
+the Y-Agent screen replaced it. What still holds for the Y-Agent screen: its `index.html` is `no-store` and
+carries only a 16-character SHA-256 employee marker, never the dashboard token, and the entry point clears
+localStorage and sessionStorage when that marker differs. The next two paragraphs and the inventory and
+verification below describe the removed chat (history); the paragraph on `/api/pty` is current.
 
 The UI uses same-origin legacy `/api/ws` and dashboard `/api/...` REST routes. The router injects
 the backend token; the chat browser sends no token or ticket. Legacy RPCs are the intersection of
@@ -673,7 +663,7 @@ gateway-m1 or outputs requests. No authority compatibility shim is installed.
 The original Hermes dashboard web UI (`/sessions` and its other pages) is no longer shipped: each employee
 runs `hermes serve`, which answers only the dashboard API. Only `/api/pty` and its subpaths are blocked,
 for both HTTP and WebSocket; `/api/ws`, `/api/console` and other dashboard routes remain proxied.
-If the chat `dist/index.html` is absent, the router logs a warning and proxies `/` to `serve`, which has no page there.
+If the Y-Agent `dist/index.html` is absent, the router logs a warning and proxies `/` to `serve`, which has no page there.
 
 ### M0/M1 review inventory
 
@@ -797,7 +787,7 @@ Existing tool/plugin/runtime edits are retained.
   `tests/test_yield_plugin.py`·`tests/test_run_tool.py`(ref에서 `path`/`file://` 제거 반영),
   `plugins/yield/run_tool.py`(설명 문구), `README.md`, 이 파일.
 
-### M2/M3 UI inventory (Codex, `yield_addons/web_console/` 기준)
+### M2/M3 UI inventory (Codex, `yield_addons/web_console/` 기준, 2026-12-27 제거됨)
 
 M2 시작 직전 상태와 비교해 바뀌거나 추가된 파일입니다(원본 스냅샷 대비 누적 목록 아님). 소스·테스트·PROVENANCE
 38개, 그리고 다시 생성한 `dist/` 688개입니다. `PROVENANCE.json`은 원본 sha256를 유지합니다. 원본 대비로는
