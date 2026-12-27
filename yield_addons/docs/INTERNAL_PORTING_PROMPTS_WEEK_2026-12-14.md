@@ -12,7 +12,7 @@
 
 2026-12-21 추가: 누적 맵 집계를 matrix 하나로 합침(WK-S14). 기준 하나(group_by)와 기준 둘(matrix)로 나뉘어 있던 누적 맵 집계를 aggregate.matrix 하나로 합칩니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 9ef173111e 차이로 옮깁니다. WK-S13 다음, 배포(WK-S8) 전에 합니다.
 
-2026-12-27 추가: 예전 화면 web_console 을 지움(WK-S15). `/` 와 `/index.html` 은 Y-Agent 화면 하나만 내고, `yield_addons/web_console/`, 라우터의 `/legacy/`·`/yield-ui/*`·`--ui console` 이 없어집니다. `--ui yagent` 는 배포 스크립트 호환용으로 남고, `YIELD_UI=console` 이 남아 있어도 경고 뒤 yagent 로 시작합니다. 사내에는 이미 없을 수 있어 먼저 읽기만 하고 있는 것만 지웁니다. 패치 파일 없이 할 일 목록(원본 커밋 <이번 변경 커밋>)으로 옮깁니다. WK-S14 다음, 배포(WK-S8) 전에 합니다.
+2026-12-27 추가: 예전 화면 web_console 을 지움(WK-S15). `/` 와 `/index.html` 은 Y-Agent 화면 하나만 내고, `yield_addons/web_console/`, 라우터의 `/legacy/`·`/yield-ui/*`·`--ui console` 이 없어집니다. `--ui yagent` 는 배포 스크립트 호환용으로 남고, `YIELD_UI=console` 이 남아 있어도 경고 뒤 yagent 로 시작합니다. 사내에는 이미 없을 수 있어 먼저 읽기만 하고 있는 것만 지웁니다. 패치 파일 없이 할 일 목록(원본 커밋 b021aa2d5d)으로 옮깁니다. WK-S14 다음, 배포(WK-S8) 전에 합니다.
 
 ## 쓰는 순서
 
@@ -63,7 +63,7 @@
 | `47cb2dcf93` | 설정 템플릿과 router.py가 사번 홈에 `first_contact: off` | yield 플러그인 | 넣음 | WK-S12 (P13) |
 | `988c7aa948` | router.py `--sandbox`(`YIELD_SANDBOX`) 기본값 `auto` → `none`, none 경고 문구에서 `LOCAL TEST MODE` 뺌 | yield 플러그인 | 넣음 | WK-S13 (P14). README·PORTING·백엔드/프론트 설명서 문장 수정은 문서라 뺌 |
 | `9ef173111e` | 누적 맵 집계를 `aggregate.matrix` 하나로 합침(`group_by`·`group_oper` 제거, `matrix.columns` 생략 가능, rows 만 주면 그룹별 맵), 화면의 누적 맵 데이터·갤러리와 `dist` | yield 플러그인 + 화면 | 넣음 | WK-S14 (패치 없이 `<클론 폴더>`의 차이로 옮김) |
-| `<이번 변경 커밋>` | 예전 화면 web_console 제거(`yield_addons/web_console/` 삭제, router.py 의 `UI_DIST`·`/legacy`·`/legacy/`·`/yield-ui/*`·console 분기·`Router.ui` 제거, `--ui` 는 `yagent` 하나로 호환 유지, `YIELD_UI=console` 은 경고 후 yagent), 테스트 두 파일, README·PORTING | yield 플러그인 + 화면 | 넣음 | WK-S15 (패치 없이 할 일 목록으로, 사내에 있는 것만) |
+| `b021aa2d5d` | 예전 화면 web_console 제거(`yield_addons/web_console/` 삭제, router.py 의 `UI_DIST`·`/legacy`·`/legacy/`·`/yield-ui/*`·console 분기·`Router.ui` 제거, `--ui` 는 `yagent` 하나로 호환 유지, `YIELD_UI=console` 은 경고 후 yagent), 테스트 두 파일, README·PORTING | yield 플러그인 + 화면 | 넣음 | WK-S15 (패치 없이 할 일 목록으로, 사내에 있는 것만) |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -434,11 +434,11 @@ WK-S14 를 하십시오. 누적 맵(cummap) 집계를 aggregate.matrix 하나로
 하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ```
 
-### WK-S15. 예전 화면 web_console 제거 (원본 <이번 변경 커밋>, 2026-12-27 추가)
+### WK-S15. 예전 화면 web_console 제거 (원본 b021aa2d5d, 2026-12-27 추가)
 
 ```text
-WK-S15 를 하십시오. 예전 채팅 화면 web_console 을 지우는 변경입니다(원본 커밋 <이번 변경 커밋>, 부모 3ce27feefb). 화면은 Y-Agent 화면(yield_addons/yagent_frontend/harness_console) 하나만 남습니다.
-대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 <이번 변경 커밋> 이 있으면 git show --stat <이번 변경 커밋> 과 git show <이번 변경 커밋> -- yield_addons/router.py yield_addons/yagent_ui.py yield_addons/tests/test_router.py yield_addons/tests/test_yagent_ui.py 로 원본 차이를 참고하십시오(web_console 삭제분은 파일이 2,574개라 --stat 로만 봅니다). 없으면 아래 할 일만으로 합니다.
+WK-S15 를 하십시오. 예전 채팅 화면 web_console 을 지우는 변경입니다(원본 커밋 b021aa2d5d, 부모 3ce27feefb). 화면은 Y-Agent 화면(yield_addons/yagent_frontend/harness_console) 하나만 남습니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 b021aa2d5d 이 있으면 git show --stat b021aa2d5d 과 git show b021aa2d5d -- yield_addons/router.py yield_addons/yagent_ui.py yield_addons/tests/test_router.py yield_addons/tests/test_yagent_ui.py 로 원본 차이를 참고하십시오(web_console 삭제분은 파일이 2,574개라 --stat 로만 봅니다). 없으면 아래 할 일만으로 합니다.
 
 배경:
 - 주인 결정: 예전 화면 web_console(yield_addons/web_console/ 폴더, 라우터의 /legacy, /legacy/, /yield-ui/* 서빙, --ui console)을 지웁니다. / 와 /index.html 은 항상 Y-Agent 화면입니다.
