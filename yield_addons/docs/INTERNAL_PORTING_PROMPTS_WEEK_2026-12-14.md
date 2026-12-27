@@ -14,10 +14,12 @@
 
 2026-12-27 추가: 예전 화면 web_console 을 지움(WK-S15). `/` 와 `/index.html` 은 Y-Agent 화면 하나만 내고, `yield_addons/web_console/`, 라우터의 `/legacy/`·`/yield-ui/*`·`--ui console` 이 없어집니다. `--ui yagent` 는 배포 스크립트 호환용으로 남고, `YIELD_UI=console` 이 남아 있어도 경고 뒤 yagent 로 시작합니다. 사내에는 이미 없을 수 있어 먼저 읽기만 하고 있는 것만 지웁니다. 패치 파일 없이 할 일 목록(원본 커밋 b021aa2d5d)으로 옮깁니다. WK-S14 다음, 배포(WK-S8) 전에 합니다.
 
+2026-12-27 추가: Oracle 조회 최적화, 공정명 양표기, PT2H 지원, 테스트 정리(WK-S16). 기간 리포트가 큰 웨이퍼 테이블을 두 번만 읽고, 최신 측정일은 새 도구 get_latest_measurement 로 답합니다. 공정명이 'PT1H' 로 저장된 행과 'PT1H TEST' 로 저장된 행을 같은 검사로 찾습니다(PT1C, PT2H 동일). PT2H 는 표시 항목이 있는 제품만 리포트·표에 자동으로 들어갑니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 ea732de8b6, 327b2a7311 차이로 옮깁니다. WK-S15 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -64,6 +66,8 @@
 | `988c7aa948` | router.py `--sandbox`(`YIELD_SANDBOX`) 기본값 `auto` → `none`, none 경고 문구에서 `LOCAL TEST MODE` 뺌 | yield 플러그인 | 넣음 | WK-S13 (P14). README·PORTING·백엔드/프론트 설명서 문장 수정은 문서라 뺌 |
 | `9ef173111e` | 누적 맵 집계를 `aggregate.matrix` 하나로 합침(`group_by`·`group_oper` 제거, `matrix.columns` 생략 가능, rows 만 주면 그룹별 맵), 화면의 누적 맵 데이터·갤러리와 `dist` | yield 플러그인 + 화면 | 넣음 | WK-S14 (패치 없이 `<클론 폴더>`의 차이로 옮김) |
 | `b021aa2d5d` | 예전 화면 web_console 제거(`yield_addons/web_console/` 삭제, router.py 의 `UI_DIST`·`/legacy`·`/legacy/`·`/yield-ui/*`·console 분기·`Router.ui` 제거, `--ui` 는 `yagent` 하나로 호환 유지, `YIELD_UI=console` 은 경고 후 yagent), 테스트 두 파일, README·PORTING | yield 플러그인 + 화면 | 넣음 | WK-S15 (패치 없이 할 일 목록으로, 사내에 있는 것만) |
+| `ea732de8b6` | Oracle 문장별 로그, 기간 리포트 SQL 을 기간 시작 이후로 좁혀 두 번만 읽음, `get_latest_measurement` 도구(60초 캐시), 제품 목록을 `DF_ALL_PARA_PRB` 에서 읽음(5분 캐시), 공정명 양표기(`process_names.py`), PT2H 리포트·표·맵, domain-notes.md, 새 테스트 다섯 파일 | yield 플러그인 | 넣음 | WK-S16 (패치 없이 `<클론 폴더>`의 차이로 옮김). README 문장 수정은 문서라 뺌 |
+| `327b2a7311` | 겹치는 테스트 정리(테스트 아홉 파일) | 테스트·문서만 | 넣음 | WK-S16 (같은 방법) |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -87,7 +91,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -105,7 +109,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S15)
+## 단계 프롬프트 (WK-S1~WK-S16)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -488,11 +492,56 @@ WK-S15 를 하십시오. 예전 채팅 화면 web_console 을 지우는 변경�
 하지 말 것: yield_addons/web_console 밖 폴더 지우기, git add -A·git add .·git reset·git stash·checkout/restore 로 되돌리기, --ui 인자나 배포 스크립트의 --ui yagent 지우기, src/·배포 매니페스트·배포 스크립트 직접 고치기(5번은 보고만), Y-Agent 화면 코드·dist·화면 브리지·/harness/* 별칭 고치기, 원본 Hermes 엔진 파일(<HERMES 루트>/yield_addons 밖) 고치기, 테스트 지우기·skip 조건 바꾸기, <클론 폴더> 수정, 비밀값 출력.
 ```
 
+### WK-S16. Oracle 조회 최적화, 공정명 양표기, PT2H 지원, 테스트 정리 (원본 ea732de8b6, 327b2a7311, 2026-12-27 추가)
+
+```text
+WK-S16 을 하십시오. yield 플러그인의 Oracle 조회를 줄이고, 공정명 두 표기와 PT2H 검사를 지원하는 변경입니다(원본 커밋 ea732de8b6, 부모 2a790c8412). 이어서 겹치는 테스트를 정리합니다(원본 커밋 327b2a7311, 부모 ea732de8b6). WK-S15 까지 끝나 있어야 합니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 두 커밋이 없으면 멈추고 주인에게 <클론 폴더> 갱신을 요청하십시오.
+
+배경:
+- 기간 리포트 한 번이 큰 테이블 DF_WF_ALL_PRB_V2 를 여러 번, 제품 전체 기간으로 읽고 있었습니다. 필요한 기간만 두 번 읽게 바꿉니다.
+- 도메인 사실(주인 확인): 공정명(PROCESS, OPER_DET_DESC, PROC_GBN_CD, OPER_DESC)은 테이블·행에 따라 'PT1H' 또는 'PT1H TEST' 이며 같은 검사입니다. PT1C / PT1C TEST, PT2H / PT2H TEST 도 같습니다. PARAM_NM 은 항상 'PT1H' 입니다. 검사 순서는 FABOUT 이후 PT1H TEST → PT1C TEST → PT2H TEST 입니다.
+- 바뀌지 않는 것: 웨이퍼·검사마다 가장 최근 테스트만 세는 규칙, 표의 수치 형식(×100 소수 1자리), 결과에 나오는 검사 이름('PT1H TEST'), 화면 코드와 dist, 설정 템플릿, 원본 Hermes 엔진.
+바뀐 점(요지, 원본 기준):
+- Oracle 쿼리 계측(oracle.py, __init__.py): 문장이 끝날 때마다 INFO 로그 한 줄 "oracle_sql tool=... tag=... execute_ms=... total_ms=... rows=... error=..." 을 남깁니다. SQL 안의 값과 바인드 값은 남기지 않습니다.
+- bounded 단일 패스 리포트 SQL(yield_report_data.py): 최신 테스트 순위를 기간 시작 이후 행에서만 한 번 매깁니다. 기간 리포트는 DF_WF_ALL_PRB_V2 를 두 문장(report_values, report_wafers)으로만 읽고, 월·주·일과 lot 합계는 파이썬에서 더합니다. report_scatter.py 도 같은 행 원본을 씁니다.
+- get_latest_measurement(새 파일 latest_measurement.py, registry.py, plugin.yaml): 제품의 최신 측정 시각·측정일을 검사별로 돌려주는 도구입니다. 리포트의 최근 N주/월/일 기준일과 같은 조회를 쓰고, 프로세스 안에서 60초 캐시합니다.
+- 제품 목록(fetch_product_codes): 큰 웨이퍼 테이블 대신 DF_ALL_PARA_PRB 에서 읽고 5분 캐시합니다. DF_ALL_PARA_PRB 가 비었을 때만 DF_WF_ALL_PRB_V2 를 읽습니다.
+- 공정명 양표기(새 파일 process_names.py): 필터는 컬럼에 함수를 씌우지 않고 IN (두 표기) 로 묶고, 결과에는 'PT1H TEST' 로 통일해 보여 줍니다. 리포트, 산점도, bin 비교, 개별·누적 맵, fail 색, 불량 아이템(wafer_items.py)이 이 규칙을 씁니다. query_db 는 공정명 컬럼의 eq/ne/in 을 두 표기로 넓히고(새 연산 in 추가), 결과와 group_by 에는 저장된 표기를 그대로 냅니다.
+- PT2H: DF_ALL_PARA_PRB 에 PT2H 의 YIELD_TABLE='o' 항목이 있는 제품은 수율 리포트·테이블에 PT2H 를 PT1C 다음에 자동으로 넣습니다. 없는 제품의 표는 그대로입니다. 맵의 fail 이름 색도 PT2H 를 지원합니다.
+- domain-notes.md: 위 도메인 사실과 get_latest_measurement 사용을 반영하고, 'TEST' 를 붙여 조인하라는 옛 문장을 지웁니다.
+
+바뀐 파일(<클론 폴더>에서 git show --stat ea732de8b6, git show --stat 327b2a7311 로 확인):
+- 백엔드 <HERMES 루트>/yield_addons/plugins/yield/: __init__.py, oracle.py, plugin.yaml, wafer_items.py, domain/yield_table_renderer.py, domain/yield_viz.py, instructions/domain-notes.md
+- 백엔드 tools/: process_names.py(새 파일), latest_measurement.py(새 파일), load_wafer_maps.py, map_aggregate.py, map_matrix.py, query_db.py, registry.py, report_analysis.py, report_bin_maps.py, report_scatter.py, table_artifact.py, yield_report_data.py
+- 테스트 <HERMES 루트>/yield_addons/tests/ (ea732de8b6): test_latest_measurement.py, test_oracle_statement_log.py, test_period_report.py, test_process_names.py, test_pt2h_support.py(새 파일 다섯), conftest.py, test_wafer_map_test_filter.py, test_yield_plugin.py
+- 테스트 정리 (327b2a7311): test_map_selection_round2.py, test_map_selection_scope.py, test_plugin_api.py, test_router.py, test_router_alias.py, test_run_tool.py, test_wads_reports.py, test_wafer_png_titles.py, test_yagent_ui.py
+- README.md 는 문서라 옮기지 않아도 됩니다.
+
+할 일:
+1. 읽기만: <클론 폴더>에서 git show ea732de8b6 -- <위 파일>, git show 327b2a7311 -- <위 파일> 로 차이를 보고, <사내 저장소>의 같은 파일이 원본 부모(2a790c8412)와 같은지 비교해 파일별로 "같음/다름(어디)"을 적으십시오. 사내에서 따로 고친 부분이 있으면 그 줄을 적습니다.
+2. 적용: 같은 파일은 <클론 폴더>의 327b2a7311 버전 내용으로 바꾸고, 다른 파일은 두 커밋의 차이(diff)만 손으로 옮겨 사내 수정은 살리십시오. 새 파일은 그대로 복사합니다. 위 목록 밖 파일은 고치지 않습니다. <사내 저장소>/src/(회사 게이트웨이)는 고치지 않습니다. 충돌이 판단되지 않으면 파일:줄을 질문(WKQ)으로 올리고 멈추십시오.
+   327b2a7311 가 뺀 테스트를 빼는 것은 WK-1 규칙 9 의 "패치에 든 테스트 변경"에 해당합니다. 여기에는 WK-S15 에서 넣은 테스트 일부(/legacy 경로, --ui console 거절, default_ui 단위 테스트, 심볼릭 링크 탈출)도 들어 있습니다. 327b2a7311 에 없는 테스트는 빼지 않습니다. 사내에서만 더한 테스트는 남깁니다.
+3. 남은 참조 확인: <사내 저장소>에서 Select-String -SimpleMatch 로 "||' TEST'", "_latest_test_source", "MEASURE_DATE" 를 yield_addons/plugins/yield 에서 찾아 파일:줄로 적으십시오. "||' TEST'" 는 process_names.py 한 곳만, 나머지 둘은 없어야 합니다. 사내에서 더한 코드에 PROCESS = 'PT1H TEST' 처럼 한 표기로만 거르는 곳이 있으면 고치지 말고 파일:줄을 질문(WKQ)으로 올리십시오.
+4. 테스트(<HERMES 루트>에서). 핵심 테스트 네 파일은 반드시 돌립니다:
+   & $PY -m pytest yield_addons/tests/test_period_report.py yield_addons/tests/test_process_names.py yield_addons/tests/test_pt2h_support.py yield_addons/tests/test_latest_measurement.py -q -p no:cacheprovider -rs   (원본 기준 51 passed)
+   전체는 선택입니다. 원본은 yield_addons/tests/ 를 작업 중 최대 555개에서 269 passed, 2 skipped(약 48초)로 줄였습니다. 555 는 커밋된 적 없는 작업 중 숫자이고, 바로 앞 커밋(2a790c8412)은 254개입니다. WK-S1 의 수와 비교할 때 이 점을 감안하십시오. 사내에서는 전체 269개 대신 핵심 테스트 네 파일과 5번 실 DB 점검으로 검증해도 됩니다. 2번에서 손으로 합친 파일이 있으면 전체도 한 번 돌립니다:
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (WK-S1 대비 새 실패 0)
+5. 실 DB 점검(읽기만, WK-S10 0번을 지키되 결과 폴더는 build/wads-check 대신 build/s16-check). 인자 JSON 은 WK-S10 1번처럼 & $PY -c 로 UTF-8 로 쓰고 run_tool.py 에 --args-file, --workdir build/s16-check 로 줍니다. <LOT_CD> 는 WKQ 로 주인에게 물은 제품 코드이고, PT2H 표시 항목이 있는 제품이 있으면 하나 더 묻습니다.
+   - get_latest_measurement {"lot_cd":"<LOT_CD>"}: 검사별 측정일이 나오는지. 같은 도구에 "test":"PT1H" 와 "test":"PT1H TEST" 를 각각 주면 같은 시각인지.
+   - query_db {"table":"DF_WF_ALL_PRB_V2","filters":[...LOT_CD 와 최근 며칠의 MEASURETIME_START...],"group_by":["PROCESS"],"aggregates":[count]}: 사내에 어떤 표기가 저장돼 있는지 적습니다. 정확한 인자 모양은 query_db.py 의 QueryDBInput 을 봅니다.
+   - render_yield_table {"lot_cd":"<LOT_CD>","period":{"kind":"recent","weeks":4,"grains":["week"]}}: status 가 success 인지, 걸린 시간, 표의 lot/wafer 수와 PT1H 값이 적용 전 같은 기간 리포트와 같은지. 사내에 'PT1H' 로만 적힌 행이 있으면 그만큼 늘 수 있으므로 차이를 적습니다. PT2H 제품이면 PT2H 열이 PT1C 다음에 있는지, 아니면 PT2H 열이 없는지.
+   - 인덱스 확인: 사내 DB 에 DF_WF_ALL_PRB_V2 의 (LOT_CD, PROCESS) 인덱스나 PROCESS 파티션이 있으면, PROCESS IN ('PT1H', 'PT1H TEST') 조건이 그 인덱스나 파티션을 타는지 실행 계획으로 확인하십시오. 앱 계정으로 볼 수 없으면 주인이나 DB 담당자에게 WKQ 로 요청합니다. 인덱스를 만들거나 힌트를 넣지 마십시오. 인덱스도 파티션도 없으면 "없음"으로 적습니다.
+   끝나면 build/s16-check 를 지웁니다.
+6. WEEK_PROGRESS.md 에 결과(1번 같음/다름, 고친 파일, 3번 참조, 테스트 passed/failed/skipped 수, 5번 점검 결과와 걸린 시간, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 사내 DB 에 쓰기나 인덱스 만들기, 327b2a7311 에 없는 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S15 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S16 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -529,7 +578,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
