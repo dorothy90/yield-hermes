@@ -20,9 +20,10 @@ function result(rid:string,kind:'wafer-map'|'matrix',title:string):ResultSummary
   scope:{},source_result_ids:[],tables:[],is_wafer_map:true,artifact_refs:[ref('01','image/png','wafer-map'),ref('02','text/html',kind)]}
 }
 const bin=result(binId,'wafer-map','Bin map'),matrix=result(matrixId,'matrix','Inline matrix')
-const gateway={on:()=>()=>{}} as unknown as HermesGateway
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals()})
-function setup(results=[bin,matrix],inline=false) {
+function setup(results=[bin,matrix],answer='') {
+ let refresh=()=>{}
+ const gateway={on:(_name:string,callback:(event:{session_id:string})=>void)=>{refresh=()=>callback({session_id:sid});return ()=>{}}} as unknown as HermesGateway
  const fetcher=vi.fn().mockImplementation(async (path:string,init?:RequestInit)=>{
   if(path.includes('/matrix-panels?'))return new Response(new Uint8Array([1,2]))
   if(init?.method==='HEAD')return new Response(null,{headers:{'Content-Type':'text/html'}})
@@ -32,24 +33,24 @@ function setup(results=[bin,matrix],inline=false) {
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
  const view=render(<QueryClientProvider client={client}><ArtifactPresentationProvider fetcher={fetcher}><WebPresentationProvider>
   <ThreadRuntime messages={[]}>
-   {inline && <MarkdownTextContent isRunning={false} text={'![Inline matrix]('+matrix.artifact_refs[0].href+')'}/>}
+   {answer && <MarkdownTextContent isRunning={false} text={answer}/>}
    <SessionWaferGallery storedId={sid} runtimeId="runtime" gateway={gateway} fetcher={fetcher}/>
   </ThreadRuntime>
  </WebPresentationProvider></ArtifactPresentationProvider></QueryClientProvider>)
- return {...view,fetcher}
+ return {...view,fetcher,refresh:()=>refresh()}
 }
-it('opens bin-map and matrix HTML one click away, replacing the PNG without duplicate visuals',async()=>{
+it('opens a matrix by default and bin-map HTML one click away, replacing the PNG without duplicate visuals',async()=>{
  const {container,fetcher}=setup()
- await waitFor(()=>expect(container.querySelectorAll('img')).toHaveLength(2))
- expect(container.querySelectorAll('iframe')).toHaveLength(0)
+ await waitFor(()=>expect(container.querySelectorAll('img')).toHaveLength(1))
+ expect(container.querySelectorAll('iframe')).toHaveLength(1)
  const binOpen=screen.getByRole('button',{name:'맵 열기: Bin map'})
  const matrixOpen=screen.getByRole('button',{name:'매트릭스 열기: Inline matrix'})
+ expect(binOpen.getAttribute('aria-pressed')).toBe('false')
  fireEvent.click(binOpen)
  const binFrame=screen.getByTitle('Bin map') as HTMLIFrameElement
  expect(binFrame.getAttribute('src')).toBe(bin.artifact_refs[1].href)
  expect(binFrame.getAttribute('sandbox')).toBe('allow-scripts')
  expect(document.getElementById('yield-result-'+binId)?.querySelector('img,canvas')).toBeNull()
- fireEvent.click(matrixOpen)
  const matrixFrame=screen.getByTitle('Inline matrix') as HTMLIFrameElement
  expect(matrixFrame.getAttribute('src')).toBe(matrix.artifact_refs[1].href)
  expect(matrixFrame.getAttribute('sandbox')).toBe('allow-scripts')
@@ -62,19 +63,49 @@ it('opens bin-map and matrix HTML one click away, replacing the PNG without dupl
  await waitFor(()=>expect(card.querySelectorAll('img')).toHaveLength(1))
  expect(card.querySelector('iframe')).toBeNull()
 })
+it('stays on the preview the user went back to when the listing refreshes',async()=>{
+ const {container,fetcher,refresh}=setup([matrix])
+ fireEvent.click(await screen.findByRole('button',{name:'미리보기로 돌아가기'}))
+ const listings=()=>fetcher.mock.calls.filter(([path])=>path.includes('/sessions/')).length
+ const before=listings()
+ await act(async()=>refresh())
+ await waitFor(()=>expect(listings()).toBe(before+1))
+ expect(container.querySelector('iframe')).toBeNull()
+ expect(container.querySelectorAll('img')).toHaveLength(1)
+})
+it('shows only the BIN maps of a report in the gallery, and only its tables and plots in chat',async()=>{
+ const ref=(n:string,title:string,kind:ArtifactRef['kind'],mime='text/html')=>({...bin.artifact_refs[1],artifact_id:binId+'.'+n,
+  href:bin.artifact_refs[1].href.replace('.02?','.'+n+'?'),title,filename:title,kind,mime})
+ const [table,plot,map]=[ref('01','주별 수율','html'),ref('02','산점도','html'),ref('03','BIN CUMMAP','wafer-map')]
+ const report={...bin,tool_name:'render_yield_table',artifact_refs:[table,plot,map,ref('04','수율 CSV','file','text/csv')]}
+ const {container}=setup([report],[table,plot,map].map(ref=>`[${ref.title}](${ref.href})`).join('\n\n'))
+ const gallery=await screen.findByRole('region',{name:'세션 웨이퍼 맵'})
+ expect((await within(gallery).findByTitle('BIN CUMMAP')).getAttribute('src')).toBe(map.href)
+ expect(within(gallery).getAllByRole('link',{name:/수율|산점도|BIN/}).map(link=>link.textContent)).toEqual(['BIN CUMMAP'])
+ expect(await screen.findByRole('button',{name:'BIN CUMMAP · 갤러리에서 보기'})).toBeTruthy()
+ await waitFor(()=>expect([...container.querySelectorAll('iframe')].filter(frame=>!gallery.contains(frame)).map(frame=>frame.title)).toEqual(['주별 수율','산점도']))
+ expect(gallery.querySelectorAll('iframe')).toHaveLength(1)
+})
+it('leaves an execute_code image in chat as a file, outside the gallery and the results API',async()=>{
+ const {container,fetcher}=setup([],'![chart](/outputs/run/chart.png)')
+ expect(await screen.findByText('chart.png')).toBeTruthy()
+ await waitFor(()=>expect(fetcher).toHaveBeenCalled())
+ await act(async()=>{})
+ expect(screen.queryByRole('button',{name:/갤러리에서 보기/})).toBeNull()
+ expect(fetcher.mock.calls.some(([path])=>path.includes('/results/'))).toBe(false)
+ expect(container.querySelector('.web-session-maps')!.childElementCount).toBe(0)
+})
 it('offers every owned HTML ref and keeps only the selected frame mounted',async()=>{
  const extra={...matrix.artifact_refs[1],artifact_id:matrixId+'.07',href:matrix.artifact_refs[1].href.replace('.02?', '.07?'),kind:'wafer-map' as const,title:'Alternate map'}
  const {container}=setup([{...matrix,artifact_refs:[...matrix.artifact_refs,extra]}])
- fireEvent.click(await screen.findByRole('button',{name:'매트릭스 열기: Inline matrix'}))
- fireEvent.click(screen.getByRole('button',{name:'맵 열기: Alternate map'}))
+ fireEvent.click(await screen.findByRole('button',{name:'맵 열기: Alternate map'}))
  expect(container.querySelectorAll('iframe')).toHaveLength(1)
  expect(screen.getByTitle('Alternate map').getAttribute('src')).toBe(extra.href)
  expect(container.querySelector('img,canvas')).toBeNull()
 })
 it('attaches the existing matrix bridge to the opened frame and rejects other senders',async()=>{
  const {fetcher}=setup([matrix])
- fireEvent.click(await screen.findByRole('button',{name:'매트릭스 열기: Inline matrix'}))
- const frame=screen.getByTitle('Inline matrix') as HTMLIFrameElement
+ const frame=await screen.findByTitle('Inline matrix') as HTMLIFrameElement
  const port={postMessage:vi.fn(),close:vi.fn()} as unknown as MessagePort
  const data={type:'yield-matrix-panel',offset:0,length:2,url:'ignored'}
  await act(async()=>window.dispatchEvent(new MessageEvent('message',{source:window,data,ports:[port]})))
@@ -85,9 +116,9 @@ it('attaches the existing matrix bridge to the opened frame and rejects other se
  expect(port.close).toHaveBeenCalledOnce()
 })
 it('scrolls and focuses the result card from the inline gallery control',async()=>{
- setup([matrix],true)
+ const {container}=setup([matrix],'![Inline matrix]('+matrix.artifact_refs[0].href+')')
  const button=await screen.findByRole('button',{name:'Inline matrix · 갤러리에서 보기'})
- expect(button.parentElement!.querySelector('img')!.getAttribute('alt')).toBe('Inline matrix')
+ expect(container.querySelector('img')).toBeNull()
  const card=document.getElementById('yield-result-'+matrixId)!
  const scroll=vi.fn()
  Object.defineProperty(card,'scrollIntoView',{configurable:true,value:scroll})

@@ -3,7 +3,7 @@ import { render,screen,cleanup,act,waitFor,fireEvent } from '@testing-library/re
 import { afterEach,expect,it,vi } from 'vitest'
 import { SessionWaferGallery } from './session-wafer-gallery'
 import type { HermesGateway } from '@/api/client'
-vi.mock('./wafer-map-gallery',()=>({WaferMapGallery:({children}:{children:React.ReactNode})=>children}))
+vi.mock('./wafer-map-gallery',async importOriginal=>({...await importOriginal<typeof import('./wafer-map-gallery')>(),WaferMapGallery:({children}:{children:React.ReactNode})=>children}))
 afterEach(cleanup)
 const rid='a'.repeat(32),href='/api/plugins/yield/artifacts/'+rid+'.01?session_id=parent'
 const ref={artifact_id:rid+'.01',result_id:rid,session_id:'parent',href,title:'Published map',filename:'map.png',mime:'image/png',kind:'wafer-map',markdown:'![Published map]('+href+')'}
@@ -26,6 +26,13 @@ it('lists by stored SID without tool messages, keeps ancestor ownership and part
  await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(2))
  await act(async ()=>events['message.complete']({session_id:'short'}))
  await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3))
+})
+it('shows every LOT PNG of a result, not only the first',async () => {
+ const lots=['01','02','03','04'].map(n=>({...ref,artifact_id:rid+'.'+n,href:href.replace('.01?','.'+n+'?'),title:'LOT'+n}))
+ const fetcher=vi.fn().mockImplementation(async ()=>Response.json({session_id:'parent',results:[{...result,artifact_refs:lots}]}))
+ const {tree}=setup(fetcher);render(tree('parent'))
+ expect((await screen.findAllByRole('img')).map(image=>image.getAttribute('src'))).toEqual(lots.map(lot=>lot.href))
+ for(const lot of lots) expect(screen.getByRole('button',{name:lot.title+' 맵 확대'})).toBeTruthy()
 })
 it('aborts pending requests on session switch and never shows the old session data',async () => {
  const signals:AbortSignal[]=[]

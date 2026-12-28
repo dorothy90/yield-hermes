@@ -9,13 +9,14 @@ export function ArtifactPresentationProvider({fetcher,children}:PropsWithChildre
 }
 export const summaryKey=(sid:string,rid:string) => [employeeKey(),sid,rid,'summary'] as const
 
-/** Map PNGs draw in place with a jump to their gallery card; HTML maps stay a jump only (the gallery owns status, HTML and downloads). */
-export function ArtifactPresentation({src,title,children}:{src:string;title:string;children:ReactNode}) {
+/** The gallery draws every map, so a map in an answer, PNG or HTML, is only a jump to its card. An `image` waits
+ * for the summary that tells whether it is a map; anything else shows at once. */
+export function ArtifactPresentation({src,title,image,children}:{src:string;title:string;image?:boolean;children:ReactNode}) {
   const fetcher=useArtifactFetcher()
   const url=artifactUrl(src)
-  return fetcher && url ? <OwnedArtifact src={relativeUrl(url)} title={title} fetcher={fetcher}>{children}</OwnedArtifact> : children
+  return fetcher && url ? <OwnedArtifact src={relativeUrl(url)} title={title} image={image} fetcher={fetcher}>{children}</OwnedArtifact> : children
 }
-function OwnedArtifact({src,title,fetcher,children}:{src:string;title:string;fetcher:typeof fetch;children:ReactNode}) {
+function OwnedArtifact({src,title,image,fetcher,children}:{src:string;title:string;image?:boolean;fetcher:typeof fetch;children:ReactNode}) {
   const url=artifactUrl(src)!
   const sid=url.searchParams.get('session_id')!, aid=url.pathname.split('/').at(-1)!, rid=aid.split('.')[0]
   const summary=useQuery({queryKey:summaryKey(sid,rid),staleTime:Infinity,retry:false,
@@ -24,17 +25,20 @@ function OwnedArtifact({src,title,fetcher,children}:{src:string;title:string;fet
       if(result.result_id!==rid || result.session_id!==sid) throw Error('Invalid result owner')
       return result
     }})
+  if(image && summary.isPending) return null
   const result=summary.data
   const ref=result?.artifact_refs.find(ref => ref.artifact_id===aid && validArtifactRef(ref,result))
   if(!result?.is_wafer_map || !ref || !['wafer-map','matrix'].includes(ref.kind)) return children
-  return <span className="web-inline-map-reference">
-    {ref.mime.startsWith('image/') && children}
-    <button type="button" onClick={() => {
-      const card=document.getElementById('yield-result-'+rid)
-      card?.scrollIntoView({block:'start',behavior:'smooth'})
-      card?.focus({preventScroll:true})
-    }}>{title} · 갤러리에서 보기</button>
-  </span>
+  return <button type="button" onClick={() => {
+    const card=document.getElementById('yield-result-'+rid)
+    if(!card) {
+      // The gallery did not load. A matrix reads its packed panels through the viewer page, never on its own.
+      window.open(ref.kind==='matrix' ? '/?'+new URLSearchParams({matrix_viewer:src}) : src,'_blank','noopener')
+      return
+    }
+    card.scrollIntoView({block:'start',behavior:'smooth'})
+    card.focus({preventScroll:true})
+  }}>{title} · 갤러리에서 보기</button>
 }
 
 export function ResultStatus({result}:{result:ResultSummary}) {

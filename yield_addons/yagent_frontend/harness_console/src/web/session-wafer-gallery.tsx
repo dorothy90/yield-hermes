@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { HermesGateway } from '@/api/client'
 import { YieldTableArtifactFrame } from '@/components/assistant-ui/embeds/frame-embed'
-import { WaferMapGallery } from './wafer-map-gallery'
+import { WaferMapGallery, WaferPngTiles } from './wafer-map-gallery'
 import { artifactUrl, relativeUrl, downloadArtifact, employeeKey, requestJson, validArtifactRef, YIELD_API, type ResultSummary } from './yield-api'
 
 export function SessionWaferGallery({storedId,runtimeId,gateway,fetcher}: {
@@ -39,12 +39,14 @@ export function SessionWaferGallery({storedId,runtimeId,gateway,fetcher}: {
 }
 
 function ResultCard({result,fetcher}:{result:ResultSummary;fetcher:typeof fetch}) {
-  const [openedId,setOpenedId]=useState<string|null>(null)
+  // undefined: nothing chosen yet, so the default view; null: the user went back to the preview.
+  const [openedId,setOpenedId]=useState<string|null|undefined>(undefined)
   const refs=[...new Map(result.artifact_refs.filter(ref => ['wafer-map','matrix'].includes(ref.kind) && validArtifactRef(ref,result)).map(ref => [ref.artifact_id,ref])).values()]
   const htmlRefs=refs.filter(ref => ref.mime.split(';')[0].trim()==='text/html')
-  const preview=refs.find(ref => ref.mime.startsWith('image/'))
-  const opened=htmlRefs.find(ref => ref.artifact_id===openedId) ?? (!preview ? htmlRefs[0] : undefined)
-  const ref=opened ?? preview
+  const previews=refs.filter(ref => ref.mime.startsWith('image/'))
+  const defaultHtml=htmlRefs.find(ref => ref.kind==='matrix') ?? (previews.length ? undefined : htmlRefs[0])
+  const opened=openedId===undefined ? defaultHtml : htmlRefs.find(ref => ref.artifact_id===openedId)
+  const ref=opened ?? previews[0]
   if(!ref) return null
   const src=relativeUrl(artifactUrl(ref.href)!)
   const visualId='yield-visual-'+result.result_id
@@ -56,13 +58,13 @@ function ResultCard({result,fetcher}:{result:ResultSummary;fetcher:typeof fetch}
       onClick={() => setOpenedId(html.artifact_id)}>
       {html.kind==='matrix' ? '매트릭스 열기' : '맵 열기'}: {html.title}
     </button>)}
-      {opened && preview && <button type="button" onClick={() => setOpenedId(null)}>미리보기로 돌아가기</button>}
+      {opened && previews.length>0 && <button type="button" onClick={() => setOpenedId(null)}>미리보기로 돌아가기</button>}
     </div>
     <div id={visualId}>
       {opened ? <ArtifactPresentationProvider fetcher={fetcher}>
         <YieldTableArtifactFrame key={opened.artifact_id} src={src} title={opened.title}>{null}</YieldTableArtifactFrame>
       </ArtifactPresentationProvider> : <WaferMapGallery src={src} title={ref.title} result={result} fetcher={fetcher}>
-        <img src={src} alt={ref.title}/>
+        <WaferPngTiles refs={previews}/>
       </WaferMapGallery>}
     </div>
     <ul aria-label="원본 파일">{refs.map(ref => <li key={ref.artifact_id}>

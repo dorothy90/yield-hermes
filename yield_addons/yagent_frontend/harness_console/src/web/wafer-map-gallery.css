@@ -29,6 +29,7 @@
 .wafer-map-tile:hover, .wafer-map-close:hover { background: #f4f7f4; }
 .wafer-map-tile:focus-visible, .wafer-map-close:focus-visible { outline: 2px solid #387a78; outline-offset: -2px; }
 .wafer-map-tile canvas { display: block; width: min(100%, 140px); height: auto; aspect-ratio: 1; }
+.wafer-map-tile img { width: 100%; height: auto; }
 .wafer-map-tile strong, .wafer-map-zoom strong { overflow-wrap: anywhere; font-size: 13px; line-height: 1.4; }
 .wafer-map-tile small, .wafer-map-zoom small { color: #626a63; font-size: 12px; line-height: 1.4; }
 .wafer-map-loading { gap: 6px; padding: 14px; color: #626a63; font-size: 12px; }
@@ -40,6 +41,9 @@
 .wafer-map-zoom-body { display: grid; justify-items: center; gap: 4px; padding: 15px 20px 24px; }
 .wafer-map-close { display: grid; place-items: center; justify-self: end; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
 .wafer-map-zoom canvas { display: block; width: min(100%, 55dvh); height: auto; aspect-ratio: 1; }
+.wafer-png-zoom { width: min(1500px, 96vw); }
+.wafer-png-zoom .wafer-map-zoom-body { grid-template-columns: minmax(0, 1fr); }
+.wafer-png-zoom img { max-width: 100%; max-height: 80dvh; object-fit: contain; }
 @media (max-width: 650px) {
   .wafer-map-heading {
     grid-template-columns: minmax(0, 1fr) auto;

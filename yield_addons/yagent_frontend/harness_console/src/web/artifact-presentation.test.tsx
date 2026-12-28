@@ -21,7 +21,7 @@ const gateway={on:()=>()=>{}} as unknown as HermesGateway
 function wrapper(fetcher:typeof fetch,children:React.ReactNode,client=new QueryClient({defaultOptions:{queries:{retry:false}}})) {
  return <QueryClientProvider client={client}><ArtifactPresentationProvider fetcher={fetcher}><WebPresentationProvider><ThreadRuntime messages={[]}>{children}</ThreadRuntime></WebPresentationProvider></ArtifactPresentationProvider></QueryClientProvider>
 }
-it('draws the map PNG inline beside its gallery jump, keeps HTML a jump, and renders one result canvas across PNG, HTML, inline chat and repeated listing, using only the injected fetcher',async()=>{
+it('leaves map PNG and HTML in chat as gallery jumps only, and renders one result canvas across PNG, HTML, inline chat and repeated listing, using only the injected fetcher',async()=>{
  const globalFetch=vi.fn().mockRejectedValue(Error('global fetch forbidden'));vi.stubGlobal('fetch',globalFetch)
  const fetcher=vi.fn().mockImplementation(async(path:string,init?:RequestInit)=>{
   if(init?.method==='HEAD') return new Response(null,{headers:{'Content-Type':'text/html'}})
@@ -35,10 +35,8 @@ it('draws the map PNG inline beside its gallery jump, keeps HTML a jump, and ren
  const view=render(tree)
  await waitFor(()=>expect(view.container.querySelectorAll('canvas')).toHaveLength(1))
  const inline=screen.getByTestId('inline')
- const pngButton=await within(inline).findByRole('button',{name:'Map PNG · 갤러리에서 보기'})
- expect(pngButton.parentElement!.querySelector('img')!.getAttribute('src')).toBe(href('01'))
- expect(inline.querySelectorAll('img')).toHaveLength(1)
- expect(inline.querySelector('iframe,canvas')).toBeNull()
+ expect(await within(inline).findByRole('button',{name:'Map PNG · 갤러리에서 보기'})).toBeTruthy()
+ expect(inline.querySelector('img,iframe,canvas')).toBeNull()
  expect(within(inline).getByRole('button',{name:'Map HTML · 갤러리에서 보기'})).toBeTruthy()
  expect(within(inline).queryByText(/Partial map/)).toBeNull()
  expect(within(inline).queryByLabelText('데이터 범위')).toBeNull()
@@ -54,6 +52,35 @@ it('draws the map PNG inline beside its gallery jump, keeps HTML a jump, and ren
  view.unmount();render(tree)
  await waitFor(()=>expect(document.querySelectorAll('canvas')).toHaveLength(1))
  expect(fetcher.mock.calls.filter(([path])=>path.includes('table_id='))).toHaveLength(2)
+})
+it('draws the same PNG once, in the gallery, when a result has no canvas data',async()=>{
+ const lots={...result,artifact_refs:[png],tables:[]}
+ const fetcher=vi.fn().mockImplementation(async(path:string)=>Response.json(path.includes('/sessions/') ? {session_id:sid,results:[lots]} : lots))
+ const view=render(wrapper(fetcher,<><MarkdownTextContent isRunning={false} text={'![Map PNG]('+href('01')+')'}/><SessionWaferGallery storedId={sid} runtimeId="runtime" gateway={gateway} fetcher={fetcher}/></>))
+ expect(await screen.findByRole('button',{name:'Map PNG · 갤러리에서 보기'})).toBeTruthy()
+ const image=await screen.findByRole('img')
+ expect(image.getAttribute('src')).toBe(href('01'))
+ expect(view.container.querySelector('.web-session-maps')!.contains(image)).toBe(true)
+})
+it('holds an artifact image until its summary answers, and shows it when there is none',async()=>{
+ let resolve!:(value:Response)=>void
+ const fetcher=vi.fn().mockImplementation(()=>new Promise<Response>(done=>{resolve=done}))
+ const view=render(wrapper(fetcher,<MarkdownTextContent isRunning={false} text={'![Map PNG]('+href('01')+')'}/>))
+ await waitFor(()=>expect(fetcher).toHaveBeenCalledOnce())
+ expect(view.container.querySelector('img')).toBeNull()
+ await act(async()=>resolve(Response.json({detail:'missing'},{status:404})))
+ await waitFor(()=>expect(view.container.querySelector('img')?.getAttribute('src')).toBe(href('01')))
+ expect(screen.queryByRole('button',{name:/갤러리에서 보기/})).toBeNull()
+})
+it.each([
+ ['a map its original','wafer-map',href('02')],
+ ['a matrix its viewer page','matrix','/?'+new URLSearchParams({matrix_viewer:href('02')})],
+] as const)('opens %s in a new tab when the gallery card is missing',async(_name,kind,target)=>{
+ const open=vi.spyOn(window,'open').mockReturnValue(null)
+ const fetcher=vi.fn().mockImplementation(async()=>Response.json({...result,artifact_refs:[{...html,kind}]}))
+ render(wrapper(fetcher,<MarkdownTextContent isRunning={false} text={'[Map HTML]('+href('02')+')'}/>))
+ fireEvent.click(await screen.findByRole('button',{name:'Map HTML · 갤러리에서 보기'}))
+ expect(open).toHaveBeenCalledWith(target,'_blank','noopener')
 })
 it('does not delay ordinary HTML behind a metadata request and classifies only its own summary',async()=>{
  let resolve!:(value:Response)=>void

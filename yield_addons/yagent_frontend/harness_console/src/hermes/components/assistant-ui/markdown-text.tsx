@@ -492,7 +492,7 @@ export function MarkdownImage(props: ComponentProps<'img'>) {
   }
 
   const artifact=artifactUrl(rawSrc)
-  return <ArtifactPresentation src={rawSrc} title={props.alt || '맵'}><MarkdownImageContent {...props} src={artifact ? relativeUrl(artifact) : props.src} /></ArtifactPresentation>
+  return <ArtifactPresentation image src={rawSrc} title={props.alt || '맵'}><MarkdownImageContent {...props} src={artifact ? relativeUrl(artifact) : props.src} /></ArtifactPresentation>
 }
 
 // A cold frame is ~4:3 because that is the envelope an image can occupy here
