@@ -18,10 +18,12 @@
 
 2026-12-28 추가: memory·delegation 툴셋 활성화 및 기존 사번 홈 보정(WK-S17). 설정 템플릿의 platform_toolsets.cli·api_server 에 memory, delegation 을 켜서 memory·delegate_task 도구가 모델에 갑니다. 이미 만들어진 사번 홈은 도구 목록이 직전 기본 목록과 정확히 같을 때만 새 목록으로 바꾸고, 직원이 직접 고친 목록은 그대로 둡니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 441c63a271 차이로 옮깁니다. WK-S16 다음, 배포(WK-S8) 전에 합니다.
 
+2026-12-28 추가: 웨이퍼 맵 갤러리 필터·표시 수정(WK-S18). LOT 이 여럿이면 모든 LOT 의 PNG 를 3열 타일로 보이고 누르면 확대합니다. 매트릭스 결과는 매트릭스를 처음부터 엽니다. 채팅 본문의 맵 PNG 는 "<제목> · 갤러리에서 보기" 버튼으로 바꿔 중복을 없앱니다. 갤러리에 넣을지는 도구 이름 대신 아티팩트 kind(wafer-map, matrix)로 정해서, 새로 만드는 분석 리포트의 주차별 BIN 누적 맵도 갤러리에 나옵니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 901d0c4cbf, a9cc5e9763 차이로 옮기고 dist 는 사내에서 다시 빌드합니다. WK-S17 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -71,6 +73,8 @@
 | `ea732de8b6` | Oracle 문장별 로그, 기간 리포트 SQL 을 기간 시작 이후로 좁혀 두 번만 읽음, `get_latest_measurement` 도구(60초 캐시), 제품 목록을 `DF_ALL_PARA_PRB` 에서 읽음(5분 캐시), 공정명 양표기(`process_names.py`), PT2H 리포트·표·맵, domain-notes.md, 새 테스트 다섯 파일 | yield 플러그인 | 넣음 | WK-S16 (패치 없이 `<클론 폴더>`의 차이로 옮김). README 문장 수정은 문서라 뺌 |
 | `327b2a7311` | 겹치는 테스트 정리(테스트 아홉 파일) | 테스트·문서만 | 넣음 | WK-S16 (같은 방법) |
 | `441c63a271` | 설정 템플릿 platform_toolsets.cli·api_server 에 memory·delegation 추가, router.py 가 직전 기본 목록과 같은 기존 사번 홈만 새 목록으로 보정(PREVIOUS_TOOLSETS), 새 테스트 test_memory_delegation_on.py | yield 플러그인 | 넣음 | WK-S17 (패치 없이 `<클론 폴더>`의 차이로 옮김) |
+| `901d0c4cbf` | 갤러리 판정(`is_wafer_map`)을 도구 이름 대신 아티팩트 kind(wafer-map, matrix) 기준으로 바꿈, 분석 리포트의 주차별 BIN 누적 맵에 kind='wafer-map', 테스트 두 파일 | yield 플러그인 | 넣음 | WK-S18 (패치 없이 `<클론 폴더>`의 차이로 옮김). README 문장 수정은 문서라 뺌 |
+| `a9cc5e9763` | 갤러리에 모든 LOT 의 PNG 를 3열 타일로 보이고 확대, 매트릭스 기본 열림, 채팅 본문의 맵 PNG 를 갤러리 버튼으로 바꿈, 테스트 다섯 파일과 `dist` | 화면 | 넣음 | WK-S18 (같은 방법, `dist` 는 사내에서 다시 빌드) |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -94,7 +98,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -112,7 +116,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S17)
+## 단계 프롬프트 (WK-S1~WK-S18)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -570,11 +574,72 @@ WK-S17 을 하십시오. Hermes 원본 도구 가운데 꺼 두었던 memory 와
 하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 기존 사번 홈 config.yaml 직접 수정, 직접 고친 도구 목록 덮어쓰기, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ```
 
+### WK-S18. 웨이퍼 맵 갤러리 필터·표시 수정 (원본 901d0c4cbf, a9cc5e9763, 2026-12-28 추가)
+
+```text
+WK-S18 을 하십시오. 세션 웨이퍼 맵 갤러리에 무엇이 들어가고 어떻게 보이는지를 고치는 변경입니다. 백엔드(원본 커밋 901d0c4cbf, 부모 2f3b1553d9)와 화면(원본 커밋 a9cc5e9763, 부모 901d0c4cbf) 두 커밋입니다. WK-S17 까지 끝나 있어야 합니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 두 커밋이 없으면 멈추고 주인에게 <클론 폴더> 갱신을 요청하십시오.
+화면 폴더(harness_console)는 WK-S6 과 같은 예외로, 이 단계에 한해 아래 목록의 src 파일 11개와 dist 만 바꿉니다. 먼저 프론트 파드 이미지가 실제로 이 harness_console/dist 를 쓰는지 배포 설정(Dockerfile 의 COPY)에서 확인하십시오. 다른 dist 를 쓰면 질문(WKQ)으로 올리고 멈추십시오.
+
+배경:
+- LOT 이 여럿인 결과는 LOT 마다 PNG 가 있는데 갤러리 카드에는 첫 LOT 의 PNG 한 장만 보였습니다. 모든 LOT 의 PNG 를 3열 타일로 보이고, 타일을 누르면 확대합니다.
+- 매트릭스 결과는 누적 그림(PNG)이 먼저 보이고 "매트릭스 열기"를 눌러야 매트릭스가 나왔습니다. 이제 매트릭스를 처음부터 엽니다.
+- 같은 맵 PNG 가 채팅 본문과 갤러리에 두 번 보였습니다. 본문에는 "<제목> · 갤러리에서 보기" 버튼만 남깁니다. WK-S6 에서 넣은 본문 그림과 같은 폭 CSS 는 이 변경으로 없어집니다.
+- 갤러리에 넣을지를 도구 이름(load_wafer_maps)으로 정해서, 분석 리포트의 주차별 BIN 누적 맵은 갤러리에 나오지 않았습니다. 이제 아티팩트 kind(wafer-map, matrix)로 정합니다.
+- 바뀌지 않는 것: 일반 표, 산점도, WADS 리포트, CSV, execute_code 가 /outputs/ 에 만든 파일은 계속 갤러리에 나오지 않습니다. 맵 집계와 수치, 리포트 내용, 도구 인자, 설정 템플릿, 원본 Hermes 엔진도 그대로입니다.
+
+바뀐 점(요지, 원본 기준):
+- results.py is_wafer_map(tool_name, refs): 도구 이름을 보지 않고, refs 에 kind 가 wafer-map 또는 matrix 인 것이 하나라도 있으면 True 입니다. 인자 모양은 그대로라 부르는 쪽(results.py, dashboard/plugin_api.py)은 고치지 않습니다.
+- tools/report_bin_maps.py: 주차별 BIN 누적 맵 아티팩트에 kind='wafer-map' 을 넣습니다. kind 가 없으면 results.py 가 load_wafer_maps 가 아닌 도구의 HTML 을 'html' 로 저장하기 때문입니다. 같은 리포트의 표와 산점도에는 kind 를 넣지 않습니다.
+- wafer-map-gallery.tsx: 새 컴포넌트 WaferPngTiles({refs}) 가 PNG 마다 타일 버튼(이름 "<제목> 맵 확대")을 그리고, 누르면 원본 PNG 를 대화 상자로 크게 보입니다. 닫으면 포커스가 누른 타일로 돌아갑니다. 기존 캔버스 맵 확대(MapZoom)와 새 PNG 확대는 공용 ZoomDialog 하나를 씁니다.
+- wafer-map-gallery.css: 타일 안 그림 폭 100%, 확대 창 .wafer-png-zoom(폭 min(1500px, 96vw), 그림 높이 80dvh 이하). 3열은 이미 있던 .wafer-map-grid 를 그대로 씁니다.
+- session-wafer-gallery.tsx ResultCard: 처음 보이는 것은 matrix HTML 이 있으면 매트릭스, 없고 PNG 가 있으면 PNG 전체, PNG 도 없으면 첫 HTML(예: 리포트 BIN 누적 맵)입니다. openedId 는 undefined(아직 고르지 않음)와 null(사용자가 미리보기로 돌아감)을 구분합니다. 그래서 목록이 새로 고쳐져도 "미리보기로 돌아가기"를 누른 상태가 유지됩니다.
+- artifact-presentation.tsx: 본문의 맵은 PNG 와 HTML 모두 버튼만 그립니다. 누르면 갤러리 카드로 스크롤하고 포커스를 줍니다. 카드가 없으면 새 탭을 엽니다. kind 가 matrix 면 /?matrix_viewer=<주소> 뷰어, 아니면 원본 주소입니다. 새 속성 image 가 있으면 결과 요약이 올 때까지 아무것도 그리지 않아 그림이 잠깐 보였다 사라지지 않습니다. 요약 조회가 실패하거나 맵이 아니면 원래 그림을 보입니다.
+- markdown-text.tsx MarkdownImage: ArtifactPresentation 에 image 속성을 줍니다.
+- web.css: .web-inline-map-reference 규칙과 주석을 지웁니다. web-layout.test.tsx 의 같은 폭 테스트 1건도 대상이 없어져 지웁니다.
+
+바뀐 파일(<클론 폴더>에서 git show --stat 901d0c4cbf 와, git show --stat a9cc5e9763 -- yield_addons/yagent_frontend/harness_console/src 로 확인):
+- 백엔드 <HERMES 루트>/yield_addons/plugins/yield/: results.py, tools/report_bin_maps.py
+- 백엔드 테스트 <HERMES 루트>/yield_addons/tests/: test_plugin_api.py, test_process_names.py
+- 화면 <HERMES 루트>/yield_addons/yagent_frontend/harness_console/src/web/: artifact-presentation.tsx, session-wafer-gallery.tsx, wafer-map-gallery.tsx, wafer-map-gallery.css, web.css
+- 화면 src/hermes/components/assistant-ui/: markdown-text.tsx
+- 화면 테스트 src/web/: artifact-presentation.test.tsx, session-html-artifacts.test.tsx, session-wafer-gallery.test.tsx, wafer-map-gallery.test.tsx, web-layout.test.tsx
+- 화면 dist: harness_console/dist (다시 빌드한 결과. assets 의 해시 파일 73개가 새 이름으로 바뀌고 index.html 이 수정됨)
+- README.md 는 문서라 옮기지 않아도 됩니다.
+
+할 일:
+1. 읽기만: <클론 폴더>에서 git show 901d0c4cbf -- <위 백엔드 파일>, git show a9cc5e9763 -- <위 화면 파일> 로 차이를 보고(dist 차이는 보지 않습니다), <사내 저장소>의 같은 파일이 원본 부모(2f3b1553d9)와 같은지 비교해 파일별로 "같음/다름(어디)"을 적으십시오. 사내에서 따로 고친 부분이 있으면 그 줄을 적습니다. WK-S6 을 건너뛰었거나 "웹 화면 폴더 없음"으로 끝났으면 화면 쪽은 하지 말고 그렇게 적은 뒤 백엔드만 합니다.
+2. 적용: 같은 파일은 <클론 폴더>의 a9cc5e9763 버전 내용으로 바꾸고, 다른 파일은 두 커밋의 차이(diff)만 손으로 옮겨 사내 수정은 살리십시오. 위 목록 밖 파일은 고치지 않습니다. <사내 저장소>/src/(회사 게이트웨이)는 고치지 않습니다. 충돌이 판단되지 않으면 파일:줄을 질문(WKQ)으로 올리고 멈추십시오. web-layout.test.tsx 의 테스트 1건을 빼는 것과 test_plugin_api.py 의 옛 테스트를 바꾸는 것은 WK-1 규칙 9 의 "패치에 든 테스트 변경"에 해당합니다.
+3. 남은 참조 확인: Select-String -SimpleMatch 로 "web-inline-map-reference" 를 harness_console/src 에서 찾으십시오. 한 곳도 없어야 합니다. yield_addons/plugins/yield 에서는 "load_wafer_maps" 로 갤러리 여부를 정하는 코드가 results.py is_wafer_map 에 남지 않았는지 확인하십시오. results.py 의 kind 기본값 줄과 도구 등록의 "load_wafer_maps" 는 정상이니 지우지 마십시오.
+4. 백엔드 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_plugin_api.py yield_addons/tests/test_process_names.py -q -p no:cacheprovider -rs   (원본 기준 57 passed)
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 277 passed, 2 skipped. 사내에서는 WK-S17 뒤 대비 새 실패 0)
+   & $PY -m ruff check --config ./ruff.pre-commit.toml yield_addons/plugins/yield/results.py yield_addons/plugins/yield/tools/report_bin_maps.py yield_addons/tests/test_plugin_api.py yield_addons/tests/test_process_names.py   (원본 ruff 0.15.22 로 통과. ruff 나 설정 파일이 없으면 새로 설치하지 말고 "미실시"로 적습니다)
+5. 화면 테스트와 빌드(harness_console 에서). FRONTEND_DECISIONS.md 의 WD-1(사내 npm 미러) 답을 따릅니다.
+   - 미러가 있으면: node_modules 가 없을 때만 npm.cmd ci 를 하고 다음을 차례로 돌리십시오.
+     .\node_modules\.bin\vitest.cmd run src/web/artifact-presentation.test.tsx src/web/session-html-artifacts.test.tsx src/web/session-wafer-gallery.test.tsx src/web/wafer-map-gallery.test.tsx src/web/web-layout.test.tsx   (원본 기준 31 passed)
+     .\node_modules\.bin\vitest.cmd run   (원본 기준 5978 passed, 98 skipped. 사내에서는 새 실패 0)
+     npm.cmd run build   (tsc 검사 뒤 dist 를 다시 만듭니다. 이 단계에 한해 허락)
+   - 미러가 없으면: WK-S6 2번의 "미러가 없으면" 방법대로 하되, 반입본은 원본 커밋 a9cc5e9763 시점의 harness_console/dist 입니다. 백업 폴더는 docs/porting/week/dist-backup-s18 로 합니다. 화면 소스에 사내 수정이 있으면 반입본에는 그 수정이 없으므로 바꾸지 말고 질문(WKQ)으로 올리고 멈추십시오. vitest 는 "미실시(npm 미러 없음)"로 적습니다.
+6. dist 확인: 새 dist/index.html 이 가리키는 /assets/ 파일이 모두 있는지, assets 안 CSS 에 "wafer-png-zoom" 이 있고 "web-inline-map-reference" 가 없는지 확인하십시오. 해시 파일 이름은 빌드마다 정해지므로 원본 이름과 비교하지 않습니다. 옛 해시 파일과 새 해시 파일이 섞이지 않게 dist 는 폴더 전체를 한 번에 바꿉니다.
+7. 직접 확인(가능하면 로컬 라우터로. 라우터를 다시 시작하고 브라우저를 새로 고친 뒤 합니다):
+   - LOT 3개 이상의 맵을 물으면 갤러리 카드에 모든 LOT 의 PNG 가 넓은 화면에서 3열로 보이고, 타일을 누르면 확대되는지. 본문에는 그림 없이 "갤러리에서 보기" 버튼만 있는지.
+   - 행×열 누적 맵을 물으면 카드에 매트릭스가 바로 열려 있고, "미리보기로 돌아가기"로 PNG 를 볼 수 있는지.
+   - 분석 리포트를 새로 만들면 주차별 BIN 누적 맵만 갤러리에 들어가고, 표와 산점도는 채팅에만 있는지.
+8. WEEK_PROGRESS.md 에 결과(1번 같음/다름, 고친 파일, 3번 참조, 테스트 passed/failed/skipped 수, dist 를 만든 방법, 7번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+주의:
+- 이미 저장된 리포트 결과에는 kind 가 소급되지 않습니다. 결과를 만들 때 kind 를 artifacts.json 에 저장하기 때문입니다. 예전 리포트의 BIN 누적 맵은 계속 채팅에만 보이고, 새로 만든 리포트부터 갤러리에 나옵니다. 저장된 artifacts.json 을 고치지 마십시오.
+- 백엔드 파이썬 변경은 떠 있는 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 화면은 새 dist 가 배포된 뒤 브라우저를 새로 고쳐야 반영됩니다. 재시작은 배포(WK-S8)에서 합니다.
+- 백엔드와 화면은 함께 배포합니다. 화면만 먼저 나가면 리포트 BIN 누적 맵이 갤러리에 나오지 않습니다.
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 저장된 결과 파일(artifacts.json) 수정, 표·산점도·WADS·CSV 에 wafer-map kind 넣기, 위 두 커밋에 없는 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S17 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S18 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -589,10 +654,10 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 항목마다 통과 / 실패 / 검증 불가 / 정상 대체 동작 중 하나로 적습니다.
 순서: 8번을 맨 먼저 하고 그다음 1~7번을 합니다. 시작 전에 TEST0001·TEST0002 중 세션 이력이 없는 사번 하나를 주인에게 확인받아, 그 사번의 첫 질문으로 8번을 봅니다. 시험을 위해 사번 홈이나 세션을 지우지 않습니다.
 1. fail 이름 색: DF_BIN_SYMBOL_CD_REGEXP 에 그 LOT_CD·검사 행이 있고 fail die 가 있는 lot 하나의 PT1H 맵을 물어봅니다. PNG 제목이 "... by fail name" 이고 범례에 fail 이름(die 수)이 있으면 통과. "(red = fail)" 이면 bin_fail_colors.fallback_reason 의 분류(조회 실패/행 없음)를 적고 "정상 대체 동작"으로 판정합니다.
-2. lot마다 PNG: wafer 가 25장 안팎인 lot 2개 이상의 맵을 물어봅니다. lot마다 그림이 한 장씩 답변 본문에 보이고, 그림마다 "갤러리에서 보기" 버튼이 있으면 통과.
+2. lot마다 PNG: wafer 가 25장 안팎인 lot 2개 이상의 맵을 물어봅니다. 갤러리 카드에 lot마다 PNG 타일이 한 장씩 보이고, 타일을 누르면 확대되고, 답변 본문에는 그림 없이 "<제목> · 갤러리에서 보기" 버튼만 있으면 통과(WK-S18 기준).
 3. 같은 폭: 2번 화면에서 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다.
-   [...document.querySelectorAll('.web-inline-map-reference img')].map(i => [i.naturalWidth, i.naturalHeight, Math.round(i.getBoundingClientRect().width)])
-   naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 min(원본 폭, 본문 폭, 640px)입니다. 새로고침 뒤에 한 번 더 봅니다.
+   [...document.querySelectorAll('.web-session-maps .wafer-map-tile img')].map(i => [i.naturalWidth, i.naturalHeight, Math.round(i.getBoundingClientRect().width)])
+   naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 타일 폭을 따르고 카드의 LOT 수에 따라 달라지므로, 같은 갤러리 카드 안의 그림끼리만 비교합니다(WK-S18 기준). 새로고침 뒤에 한 번 더 봅니다.
 4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻습니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목도 같은 문구여야 합니다(P9 글꼴 동봉). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모. P10 이 들어갔으면 고쳐졌어야 하므로 WK-S5 4-1 이 통과했는지도 적음)를 질문으로 올리십시오.
 5. 사번 격리: TEST0001, TEST0002 가 서로 다른 이름의 아이템을 하나씩 등록합니다. 양쪽에서 kanban_list 호출이 성공하고, 자기 아이템은 보이고 상대 아이템은 보이지 않아야 통과입니다. 호출 자체가 실패하면 실패입니다.
 6. WADS 리포트 원문: 새 대화에서 WK-S10 3번 답의 키로 "<LOTCD> <PARAMETER> WADS 리포트 보여줘. 기간은 <시작 날짜>부터 <끝 날짜> 전까지." 라고 묻습니다. 답변 본문에 리포트마다 틀(iframe)이 하나씩 보이고, 틀 안을 스크롤하거나 "원본 열기"로 열었을 때 트렌드 scatterplot, wafer list 표, 유사 parameter list 표, bad map 10개가 모두 보이면 통과입니다. 틀 높이가 고정이라 안에서 스크롤해야 하고, 넓은 scatterplot 의 오른쪽이 틀 폭에서 잘리는 것은 알려진 동작이라 실패로 보지 않습니다. 개발자 도구 Network 에서 그 artifact 응답의 content-security-policy 가 "sandbox; default-src 'none'; img-src data:" 로 시작하는지 적습니다. 그림이나 표가 빠졌으면 화면 캡처와 함께 질문으로 올리고, 정제 규칙을 고치지 마십시오.
@@ -611,7 +676,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
