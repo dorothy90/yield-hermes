@@ -1,5 +1,6 @@
 import { createContext, useContext, type PropsWithChildren, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { revealGalleryResult } from './gallery-state'
 import { artifactUrl, employeeKey, relativeUrl, requestJson, validArtifactRef, YIELD_API, type ResultSummary } from './yield-api'
 
 const ArtifactFetch = createContext<typeof fetch | null>(null)
@@ -30,14 +31,9 @@ function OwnedArtifact({src,title,image,fetcher,children}:{src:string;title:stri
   const ref=result?.artifact_refs.find(ref => ref.artifact_id===aid && validArtifactRef(ref,result))
   if(!result?.is_wafer_map || !ref || !['wafer-map','matrix'].includes(ref.kind)) return children
   return <button type="button" onClick={() => {
-    const card=document.getElementById('yield-result-'+rid)
-    if(!card) {
-      // The gallery did not load. A matrix reads its packed panels through the viewer page, never on its own.
-      window.open(ref.kind==='matrix' ? '/?'+new URLSearchParams({matrix_viewer:src}) : src,'_blank','noopener')
-      return
-    }
-    card.scrollIntoView({block:'start',behavior:'smooth'})
-    card.focus({preventScroll:true})
+    if(revealGalleryResult(rid)) return
+    // The gallery did not load. A matrix reads its packed panels through the viewer page, never on its own.
+    window.open(ref.kind==='matrix' ? '/?'+new URLSearchParams({matrix_viewer:src}) : src,'_blank','noopener')
   }}>{title} · 갤러리에서 보기</button>
 }
 

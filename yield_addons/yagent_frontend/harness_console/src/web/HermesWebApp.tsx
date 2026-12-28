@@ -25,7 +25,7 @@ import { useSessionLabels } from './use-session-labels'
 import { displaySessionLabel, matchesSessionLabel, sessionDayGroup, sessionLabelKey } from './session-labels'
 import { WebPresentationProvider } from './presentation'
 import { ArtifactPresentationProvider } from './artifact-presentation'
-import { SessionWaferGallery } from './session-wafer-gallery'
+import { GalleryBar, GalleryPanel } from './session-gallery'
 import { YuriMascot } from './YuriMascot'
 import { useReplyArrival } from './reply-arrival'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -750,9 +750,8 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
     {isNewChat && <section className="web-empty-state" aria-labelledby="web-welcome">
      <h2 id="web-welcome">어떤 수율을 살펴볼까요?</h2>
     </section>}
-    <div ref={threadWrapRef} className="hermes-web-thread" hidden={isNewChat}><Thread gateway={host.gateway} sessionId={actions.activeSessionId} sessionKey={actions.selectedStoredSessionId} onCancel={actions.stopWebRun}/>
-     {!showingSettings && !isNewChat && <SessionWaferGallery storedId={currentStoredId} runtimeId={actions.activeSessionId} gateway={host.gateway} fetcher={fetcher}/>}</div>
-    <div className="hermes-web-composer" data-clarify-waiting={pending>0 || undefined} ref={composer}>{(pending>0 || actions.busy) && <div className="web-runline">{pending>0 && <span>● 추가 비교를 위해 답변을 기다리고 있어요.</span>}{actions.busy && <button className="web-extra-stop" onClick={actions.stopWebRun}>중지</button>}</div>}<ChatBar freshDraftKey={freshDraftKey} gateway={host.gateway} busy={actions.busy} disabled={!ready || gatewayState!=='open' || actions.replacing} sessionId={actions.activeSessionId} queueSessionKey={actions.selectedStoredSessionId} onCancel={actions.cancelRun}
+    <div ref={threadWrapRef} className="hermes-web-thread" hidden={isNewChat}><Thread gateway={host.gateway} sessionId={actions.activeSessionId} sessionKey={actions.selectedStoredSessionId} onCancel={actions.stopWebRun}/></div>
+    <div className="hermes-web-composer" data-clarify-waiting={pending>0 || undefined} ref={composer}><GalleryBar storedId={currentStoredId} fetcher={fetcher}/>{(pending>0 || actions.busy) && <div className="web-runline">{pending>0 && <span>● 추가 비교를 위해 답변을 기다리고 있어요.</span>}{actions.busy && <button className="web-extra-stop" onClick={actions.stopWebRun}>중지</button>}</div>}<ChatBar freshDraftKey={freshDraftKey} gateway={host.gateway} busy={actions.busy} disabled={!ready || gatewayState!=='open' || actions.replacing} sessionId={actions.activeSessionId} queueSessionKey={actions.selectedStoredSessionId} onCancel={actions.cancelRun}
       contextControl={busyMode => <ChatFiles key={fileScope} files={chatFiles} onChange={updateChatFiles}
        disabled={!ready || gatewayState!=='open' || actions.busy || pending>0 || actions.replacing}
        renderOptions={options => <ComposerOptions {...options} container={shell} fetcher={fetcher} product={product}
@@ -786,6 +785,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
       }} onSteer={actions.steerWebPrompt}
       state={{model:{model:'',provider:'',canSwitch:false},tools:{enabled:false,label:''},voice:{enabled:false,active:false}}}/></div>
     </div>
+    {!showingSettings && !isNewChat && <GalleryPanel storedId={currentStoredId} runtimeId={actions.activeSessionId} gateway={host.gateway} fetcher={fetcher}/>}
    </ChatRuntimeBoundary></SessionViewProvider></WebPresentationProvider></ArtifactPresentationProvider>
   </div>
   </div>

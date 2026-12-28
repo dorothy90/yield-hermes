@@ -276,7 +276,7 @@ body:has(.hermes-web) ::-webkit-scrollbar-thumb:hover { background:var(--yagent-
 .hermes-web .yield-table-artifact-frame { display:block; width:100%; min-width:0; border:0; background:#ffffff; }
 .hermes-web .web-chat-stage { display:contents; }
 .hermes-web .web-chat-stage[hidden] { display:none; }
-.hermes-web .web-session-maps { max-height:40vh; overflow:auto; flex-shrink:0; padding:12px var(--web-thread-gutter); border-top:1px solid #e6e6e6; }
+.hermes-web .web-session-maps { overflow:auto; flex-shrink:0; padding:12px var(--web-thread-gutter); }
 .hermes-web .web-session-maps:empty { display:none; }
 .hermes-web .web-session-maps > section { max-width:var(--web-reading-width); margin:0 auto 16px; }
 .hermes-web .web-session-maps img, .hermes-web .web-session-maps iframe { max-width:100%; width:100%; }

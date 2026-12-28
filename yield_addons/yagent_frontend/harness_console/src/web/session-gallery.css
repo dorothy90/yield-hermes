@@ -1,0 +1,69 @@
+/* Summary bar above the composer. Opaque: the composer floats over the transcript. */
+.hermes-web .web-gallery-bar {
+  width: 100%; max-width: var(--web-reading-width); margin: 0 auto 8px; padding: 6px 8px 6px 14px;
+  border: 1px solid #e4e4e7; border-radius: 14px; background: #fff; color: #18181b; font-size: var(--yagent-font-caption);
+}
+.hermes-web .web-gallery-bar p { margin: 0; }
+.hermes-web .web-gallery-bar p button { text-decoration: underline; }
+.web-gallery-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.web-gallery-summary > strong { font-weight: 600; }
+.web-gallery-modes { display: flex; gap: 2px; margin-inline-start: auto; padding: 2px; border-radius: 9px; background: #f7f7f8; }
+.web-gallery-modes button { padding: 3px 9px; border-radius: 7px; white-space: nowrap; }
+.hermes-web .web-gallery-button {
+  display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 3px 10px;
+  border: 1px solid #e4e4e7; border-radius: 9px; background: #fff; color: #18181b; font-size: var(--yagent-font-caption);
+}
+.hermes-web .web-gallery-chip {
+  flex: none; max-width: 240px; padding: 4px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid #e4e4e7; border-radius: 999px; background: #fff; color: #18181b; font-size: var(--yagent-font-caption);
+}
+.hermes-web :is(.web-gallery-modes button, .web-gallery-button, .web-gallery-chip):hover:enabled { background: #ececef; }
+.hermes-web :is(.web-gallery-modes button, .web-gallery-chip, .web-compare-tile button, .web-gallery-panel .web-map-open-controls button)[aria-pressed="true"] { background: #18181b; color: #fff; }
+.hermes-web :is(.web-gallery-button, .web-compare-tile button):disabled { opacity: .45; }
+
+/* The closed drawer waits outside the right edge. `clip`, unlike `hidden`, cannot be scrolled sideways to it by a jump. */
+.hermes-web .hermes-web-chat:has(> .web-gallery-panel) { --web-gallery-split: clamp(480px, 42vw, 960px); overflow: clip; }
+/* As yuri.css does for wide windows: keeps the dock's own z-index inside the composer, below the drawer. */
+.hermes-web .hermes-web-chat:has(> .web-gallery-panel) .hermes-web-composer { z-index: 1; }
+.web-gallery-backdrop { position: absolute; inset: 0; z-index: 5; background: #18181b33; -webkit-app-region: no-drag; }
+.web-gallery-panel {
+  position: absolute; inset: 0 0 0 auto; z-index: 6; display: flex; flex-direction: column; width: min(760px, 100%);
+  border-inline-start: 1px solid #e4e4e7; background: #fff; color: #18181b; -webkit-app-region: no-drag;
+  visibility: hidden; transform: translateX(100%); transition: transform 240ms ease, visibility 0s linear 240ms;
+}
+.web-gallery-panel[data-open] { visibility: visible; transform: none; transition: transform 240ms ease; }
+.web-gallery-panel[hidden] { display: none; }
+.hermes-web .web-gallery-panel:focus { outline: none; }
+.web-gallery-header { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 48px; padding: 8px 16px; border-bottom: 1px solid #e4e4e7; background: #f7f7f8; }
+.web-gallery-header strong { font-weight: 600; }
+.hermes-web .web-gallery-panel .web-session-maps { flex: 1 1 0; min-height: 0; padding: 12px 16px; }
+.hermes-web .web-gallery-panel .web-session-maps > section { max-width: none; }
+.web-gallery-panel .web-map-open-controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+.web-gallery-panel .web-map-open-controls:empty { display: none; }
+.web-gallery-panel .web-map-open-controls button { padding: 4px 11px; border: 1px solid #e4e4e7; border-radius: 9px; font-size: var(--yagent-font-caption); }
+/* Three LOT tiles per row at the narrowest split. Below 650px wafer-map-gallery.css already goes lower. */
+@media (min-width: 651px) {
+  .web-gallery-panel .wafer-map-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(110px, 31%)), 1fr)); }
+}
+
+/* Split takes its width from the viewport: a percentage would mean the window for the chat's padding, but the chat for the panel. */
+.hermes-web .hermes-web-chat:has(> .web-gallery-panel[data-layout="split"]:not([hidden])) { padding-inline-end: var(--web-gallery-split); }
+.web-gallery-panel[data-layout="split"] { width: var(--web-gallery-split); transition: none; }
+.web-gallery-panel[data-layout="split"] .web-map-open-controls { position: sticky; top: -12px; z-index: 1; background: #fff; }
+.web-gallery-results { display: flex; flex: none; gap: 6px; padding: 10px 16px; overflow-x: auto; border-top: 1px solid #e4e4e7; background: #f7f7f8; }
+
+.web-compare { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #e4e4e7; }
+.web-compare-strip { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 120px; overflow-x: auto; }
+.web-compare-tile { display: flex; flex: none; flex-direction: column; width: 104px; height: 112px; overflow: hidden; border: 1px solid #e4e4e7; border-radius: 9px; background: #f7f7f8; }
+.web-compare-tile button:first-child { flex: 1; min-height: 0; background: #fff; }
+.web-compare-tile img { width: 100%; height: 100%; object-fit: contain; }
+.web-compare-tile button:last-child { padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.hermes-web :is(.web-compare-tile, .web-gallery-chip, .web-gallery-modes) :focus-visible { outline-offset: -2px; }
+.wafer-compare-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; width: 100%; }
+.wafer-compare-pair figure { display: grid; justify-items: center; align-content: start; gap: 6px; margin: 0; }
+.wafer-compare-pair figcaption { display: grid; justify-items: center; gap: 2px; font-size: 12px; text-align: center; }
+@media (max-width: 650px) {
+  .web-compare { flex-wrap: wrap; }
+  .web-compare-strip { flex-basis: 100%; }
+  .wafer-compare-pair { grid-auto-flow: row; }
+}

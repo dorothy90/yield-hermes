@@ -37,9 +37,9 @@ function groupStats(group: WaferMapGroup) {
   return count.format(group.waferCount) + '장 · ' + percent.format(group.failRate)
 }
 
-type ZoomSelection<T> = { item: T; trigger: HTMLButtonElement }
+export type ZoomSelection<T> = { item: T; trigger: HTMLButtonElement }
 
-function ZoomDialog({ label, trigger, dismiss, className = '', children }: {
+export function ZoomDialog({ label, trigger, dismiss, className = '', children }: {
   label: string; trigger: HTMLButtonElement; dismiss: () => void; className?: string; children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
