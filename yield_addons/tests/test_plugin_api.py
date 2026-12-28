@@ -78,7 +78,8 @@ def _matrix_artifact(spool):
     return plot.matrix_artifact(groups, cells, matrix, {"measurement_count": 2}, spool_dir=spool)
 
 
-def publish(employees, employee, session_id, tmp_path, *, tool="load_wafer_maps", rows=120, packed=True):
+def publish(employees, employee, session_id, tmp_path, *, tool="load_wafer_maps", rows=120, packed=True,
+            artifacts=None):
     """One result published by the production publisher into ``employee``'s results root."""
     results = plugin_module("results")
     types = plugin_module("tools.types")
@@ -89,9 +90,10 @@ def publish(employees, employee, session_id, tmp_path, *, tool="load_wafer_maps"
                                 rows=[dict(group_id="g1", label="LOTA")])]
     spool = tmp_path / f"spool-{session_id}-{len(list(tmp_path.glob('spool-*')))}"
     spool.mkdir()
-    artifact = _matrix_artifact(spool if packed else None)
+    if artifacts is None:
+        artifacts = [_matrix_artifact(spool if packed else None)]
     result = SimpleNamespace(status="partial", summary="done", scope={"lot": "LOTA"}, source_result_ids=[],
-                             tables=tables, artifacts=[artifact])
+                             tables=tables, artifacts=artifacts)
     store = results.LocalResultStore(results.results_root())
     import uuid
     return results.publish(store, session_id=session_id, run_id="r", tool_name=tool, result=result,
@@ -136,12 +138,37 @@ def test_markdown_label_is_escaped_and_single_line():
     assert ref["markdown"] == "[a\\*b \\[c\\]](/api/plugins/yield/artifacts/" + "0" * 32 + ".07?session_id=s+1%26x)"
 
 
-def test_only_load_wafer_maps_with_map_visuals_is_a_wafer_map(employees, tmp_path):
-    employees.session(A, "s1")
-    assert publish(employees, A, "s1", tmp_path, tool="render_yield_table")["is_wafer_map"] is False
+@pytest.mark.parametrize("tool", ["load_wafer_maps", "render_yield_table"])
+def test_a_map_ref_makes_a_wafer_map_whichever_tool_drew_it(tool):
     results = plugin_module("results")
-    assert results.is_wafer_map("load_wafer_maps", [{"kind": "file"}]) is False
-    assert results.is_wafer_map("load_wafer_maps", [{"kind": "matrix"}]) is True
+    assert results.is_wafer_map(tool, [{"kind": "html"}, {"kind": "wafer-map"}]) is True
+    assert results.is_wafer_map(tool, [{"kind": "matrix"}]) is True
+    assert results.is_wafer_map(tool, [{"kind": "html"}, {"kind": "file"}, {"kind": "wads-report"}]) is False
+
+
+def test_a_report_is_a_wafer_map_only_when_it_has_bin_maps(client, employees, tmp_path):
+    def page(title, **kind):
+        return dict(title=title, mime="text/html", data="<html></html>", **kind)
+
+    employees.session(A, "s1")
+    with_maps, without = (
+        publish(employees, A, "s1", tmp_path, tool="render_yield_table", artifacts=artifacts)["result_id"]
+        for artifacts in ([page("주별 수율"), page("산점도"), page("BIN CUMMAP", kind="wafer-map")],
+                          [page("주별 수율"), page("산점도")]))
+    listed = {r["result_id"]: r for r in get(client, "/sessions/s1").json()["results"]}
+    kinds = {rid: [ref["kind"] for ref in r["artifact_refs"] if ref["mime"] == "text/html"]
+             for rid, r in listed.items()}
+    assert kinds == {with_maps: ["html", "html", "wafer-map"], without: ["html", "html"]}
+    assert listed[with_maps]["is_wafer_map"] is True and listed[without]["is_wafer_map"] is False
+
+
+def test_execute_code_outputs_are_not_session_results(client, employees):
+    employees.session(A, "s1")
+    employees.act_as(A)
+    outputs = employees.workspace(A) / "outputs"
+    outputs.mkdir()
+    (outputs / "x.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    assert get(client, "/sessions/s1").json() == {"session_id": "s1", "results": []}
 
 
 def test_results_root_follows_the_files_root_not_the_agent_cwd(tmp_path, monkeypatch):

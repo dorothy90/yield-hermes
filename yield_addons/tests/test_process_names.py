@@ -249,7 +249,8 @@ def test_weekly_bin_comparison_counts_both_spellings_under_one_test(mixed_maps):
     start = datetime(2026, 10, 26)
     artifacts, facts = bins.report_bin_maps("4SS", [H], start, start + timedelta(weeks=2), start + timedelta(weeks=3))
     assert list(facts) == [H] and facts[H]["measurements"] == [3, 0] and facts[H]["occurrences"] == {"AB": 3}
-    assert facts[H]["unclassified"] == [0, 0] and len(artifacts) == 1
+    assert facts[H]["unclassified"] == [0, 0]
+    assert [artifact["kind"] for artifact in artifacts] == ["wafer-map"]   # what puts them in the session gallery
 
 
 def test_saved_wafer_item_keeps_one_test_under_either_spelling(mixed_maps, tmp_path, monkeypatch):

@@ -392,7 +392,8 @@ def write_manifest(directory: Path, obs: Observation, files: list[PublicFile]) -
 
 
 def is_wafer_map(tool_name: str, refs: list[dict]) -> bool:
-    return tool_name == "load_wafer_maps" and any(ref["kind"] in MAP_KINDS for ref in refs)
+    """The refs decide, whichever tool drew them: a report's BIN maps belong in the gallery like any other map."""
+    return any(ref["kind"] in MAP_KINDS for ref in refs)
 
 
 def csv_artifact_ids(entries: list[dict]) -> dict[str, str]:

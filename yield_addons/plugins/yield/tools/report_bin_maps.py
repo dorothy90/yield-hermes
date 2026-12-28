@@ -138,6 +138,6 @@ def report_bin_maps(lot_cd, tests, start, current_start, end, top_n=10):
         if bins:
             title = f'{lot_cd} · {test} · 주차별 BIN CUMMAP 및 델타'
             figure = _bin_figure(weeks, bins, title, labels)
-            artifacts.append(dict(title=title, mime='text/html', data=figure.to_html(
+            artifacts.append(dict(title=title, mime='text/html', kind='wafer-map', data=figure.to_html(
                 full_html=True, include_plotlyjs=True, config={'responsive': True, 'displaylogo': False})))
     return artifacts, facts

@@ -315,8 +315,9 @@ rendered PNGs, tool HTML artifacts, table CSVs. `artifacts.json` (`{"version": 1
 "relative_path", "matrix_panels_path", "table_id"}]}`) is written last with a temp file + `os.replace`;
 packed matrix coordinates go to `<NN>.matrix-panels.deflate` before it. `href` is
 `/api/plugins/yield/artifacts/<id>?session_id=<sid>`; markdown escapes the label. `kind` is `wafer-map`
-(PNGs and `load_wafer_maps` HTML), `matrix` (matrix HTML, marked by `map_matrix_plot`), `html`, or `file` (CSV);
-`is_wafer_map` = `load_wafer_maps` with a `wafer-map`/`matrix` ref. Tool JSON `artifact_refs` lists the
+(PNGs, `load_wafer_maps` HTML and the analysis report's weekly BIN maps), `matrix` (matrix HTML, marked by
+`map_matrix_plot`), `html`, or `file` (CSV);
+`is_wafer_map` = any `wafer-map`/`matrix` ref, whichever tool made it. Tool JSON `artifact_refs` lists the
 PNG/HTML refs (what the model pastes); CSVs are reachable through each table's `csv_artifact_id`. The
 API's `ResultSummary.artifact_refs` lists all of them.
 
