@@ -57,6 +57,10 @@ ADDONS = Path(__file__).resolve().parent
 UI_CHOICES = ("yagent",)  # the screen served at "/"; --ui is kept so deploy scripts passing --ui yagent still start
 REPO = ADDONS.parent
 COOKIE = "lastuser"
+# The template's platform_toolsets lists before memory and delegation were switched on. A home still holding
+# exactly this list moves to the template's current one; any other list is the employee's and stays. To switch both
+# off for good, an employee uses agent.disabled_toolsets: restoring this exact list would be moved again.
+PREVIOUS_TOOLSETS = ["terminal", "file", "code_execution", "clarify", "todo", "skills", "session_search", "yield"]
 EMPLOYEE_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 # Sandbox -> the executables it needs. "none", the default, runs every dashboard unconfined.
@@ -260,8 +264,9 @@ class Router:
         (home / ".no-bundled-skills").touch(exist_ok=True)
         config = home / "config.yaml"
         fresh = not config.exists()
+        template = yaml.safe_load((ADDONS / "config.yaml.template").read_text(encoding="utf-8"))
         if fresh:
-            settings = yaml.safe_load((ADDONS / "config.yaml.template").read_text(encoding="utf-8"))
+            settings = template
             settings.setdefault("terminal", {})["cwd"] = str(workspace)
         else:
             settings = yaml.safe_load(config.read_text(encoding="utf-8")) or {}
@@ -274,7 +279,13 @@ class Router:
         # Homes made before automatic learning was switched off get the same switches.
         learning = (section(section(settings, "auxiliary"), "background_review"), section(settings, "curator"))
         onboarding = section(settings, "onboarding")  # and no Hermes intro/profile offer on a first message
-        if fresh or any(block.get("enabled") is not False for block in learning) or onboarding.get("first_contact") != "off":
+        toolsets = settings.get("platform_toolsets")
+        outdated = [platform for platform in template["platform_toolsets"]
+                    if isinstance(toolsets, dict) and toolsets.get(platform) == PREVIOUS_TOOLSETS]
+        if (fresh or outdated or any(block.get("enabled") is not False for block in learning)
+                or onboarding.get("first_contact") != "off"):
+            for platform in outdated:
+                toolsets[platform] = template["platform_toolsets"][platform]
             for block in learning:
                 block["enabled"] = False
             onboarding["first_contact"] = "off"

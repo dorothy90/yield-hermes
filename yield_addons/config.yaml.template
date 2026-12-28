@@ -17,11 +17,12 @@ plugins:
   entries: {yield: {allow_tool_override: true}}
 
 # The CLI, the TUI and the dashboard chat resolve tools from platform_toolsets.cli; /v1/runs from
-# platform_toolsets.api_server. Only what the Y-Agent screen uses: browser, web, tts, image, memory,
-# cron and delegation tools stay off. "yield" is the toolset the plugin registers its tools under.
+# platform_toolsets.api_server. Only what Y-Agent uses, memory and delegation (delegate_task)
+# included: browser, web, tts, image and cron tools stay off. "yield" is the toolset the plugin registers
+# its tools under. When changing these lists, see PREVIOUS_TOOLSETS in router.py for existing homes.
 platform_toolsets:
-  cli: [terminal, file, code_execution, clarify, todo, skills, session_search, yield]
-  api_server: [terminal, file, code_execution, clarify, todo, skills, session_search, yield]
+  cli: [terminal, file, code_execution, clarify, todo, skills, session_search, memory, delegation, yield]
+  api_server: [terminal, file, code_execution, clarify, todo, skills, session_search, memory, delegation, yield]
 
 # Tool Search hides every plugin tool behind tool_search/tool_describe/tool_call. "off" sends the
 # yield tools to the model directly, as the old engine did (eager tools). Quoted: bare off is a YAML boolean.
