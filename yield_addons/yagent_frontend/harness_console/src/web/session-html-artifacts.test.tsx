@@ -95,6 +95,14 @@ it('leaves an execute_code image in chat as a file, outside the gallery and the 
  expect(fetcher.mock.calls.some(([path])=>path.includes('/results/'))).toBe(false)
  expect(container.querySelector('.web-session-maps')!.childElementCount).toBe(0)
 })
+it('draws a published execute_code image once in chat and leaves it out of the gallery',async()=>{
+ const ref={...bin.artifact_refs[0],title:'chart.jpg',filename:'01_chart.jpg',mime:'image/jpeg',kind:'file' as const}
+ const image:ResultSummary={...bin,tool_name:'execute_code',is_wafer_map:false,artifact_refs:[ref]}
+ const {container}=setup([image],`요약\n\n![chart.jpg](${ref.href})`)
+ await waitFor(()=>expect([...container.querySelectorAll('img')].map(img=>img.getAttribute('src'))).toEqual([ref.href]))
+ expect(screen.queryByRole('button',{name:/갤러리에서 보기/})).toBeNull()
+ expect(container.querySelector('.web-session-maps')!.childElementCount).toBe(0)
+})
 it('offers every owned HTML ref and keeps only the selected frame mounted',async()=>{
  const extra={...matrix.artifact_refs[1],artifact_id:matrixId+'.07',href:matrix.artifact_refs[1].href.replace('.02?', '.07?'),kind:'wafer-map' as const,title:'Alternate map'}
  const {container}=setup([{...matrix,artifact_refs:[...matrix.artifact_refs,extra]}])

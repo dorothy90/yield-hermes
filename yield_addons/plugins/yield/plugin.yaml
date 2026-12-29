@@ -13,3 +13,7 @@ provides_tools:
   - get_latest_measurement
 provides_hooks:
   - pre_llm_call
+  - pre_tool_call
+  - transform_tool_result
+  - transform_llm_output
+  - on_session_end

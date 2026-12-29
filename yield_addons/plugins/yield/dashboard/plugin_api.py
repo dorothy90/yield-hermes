@@ -32,7 +32,7 @@ ARTIFACT_ID = re.compile(r"([0-9a-f]{32})\.[0-9]{2,3}")
 MAX_PANEL_SLICE = 1024 * 1024
 MAX_LINEAGE_HOPS = 20
 LINE_MARK_STRIDE = 256
-INLINE_MIMES = {"text/html", "image/png"}
+INLINE_MIMES = {"text/html", "image/png", "image/jpeg"}
 HTML_CSP = ("sandbox allow-scripts; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; "
             "form-action 'none'")
 # WADS report originals are static documents: no script at all, images only from data: URIs.

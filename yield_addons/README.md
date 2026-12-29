@@ -147,7 +147,7 @@ writes (`tui_gateway/methods_tools.py`, `tui_gateway/ws_legacy_fallback.py`). So
   workspace is `HOME` (and `USERPROFILE` on Windows), the terminal cwd and the Files root (`HERMES_DASHBOARD_FILES_ROOT`); `.hermes/` inside
   it is `HERMES_HOME` (sessions, memory, config, logs, `tmp/`). `yield_results/` lands in the workspace.
   `config.yaml` is created from `config.yaml.template` on first start (plus `terminal.cwd`) and then left
-  to the employee.
+  to the employee, except the few switches `_prepare_home` keeps set.
 - **Sandbox, macOS** (`sandbox_policy`): the dashboard and everything it spawns (agent terminal, file tools,
   `execute_code`, `shell.exec`) run under `sandbox-exec`. Writes: own workspace only. Reads: own workspace,
   the repository and the Python install; never `/Users` otherwise, `/Volumes`, `/private/tmp`,
@@ -302,7 +302,7 @@ own dashboard, behind the router's cookie (401) and origin (403) checks and the 
 | GET | `/sessions/{sid}` | 200 `{"session_id", "results": ResultSummary[]}`: results of `sid` and its `parent_session_id` chain (≤ 20 hops), by `meta.json` mtime then id | 404 unknown session, 503 store |
 | GET | `/results/{rid}?session_id=` | 200 `ResultSummary` | 404, 422, 503 |
 | GET | `/results/{rid}?session_id=&table_id=&offset=0&limit=50` | 200 table page (`limit` 1..1000, `offset` ≥ 0; `truncated`, `complete`, `missing_reason`) | 404 (also unknown table), 422, 503 |
-| GET, HEAD | `/artifacts/{rid}.{NN}?session_id=[&download=1]` | 200 exact bytes / HEAD same headers, empty body; `Cache-Control: private, no-store`, `nosniff`; PNG/HTML inline, others attachment (`filename` + `filename*`); HTML gets the sandbox CSP | 404, 422, 503 |
+| GET, HEAD | `/artifacts/{rid}.{NN}?session_id=[&download=1]` | 200 exact bytes / HEAD same headers, empty body; `Cache-Control: private, no-store`, `nosniff`; PNG/JPEG/HTML inline, others attachment (`filename` + `filename*`); HTML gets the sandbox CSP | 404, 422, 503 |
 | GET | `/artifacts/{rid}.{NN}/matrix-panels?session_id=&offset=&length=` | 200 `application/octet-stream`, exactly `length` bytes | 404 no sidecar, 416 range (`length` 1..1 MiB, inside the file), 503 |
 
 Ownership: a result is served only when `meta.session_id` equals the requested `session_id` exactly and
@@ -316,10 +316,17 @@ rendered PNGs, tool HTML artifacts, table CSVs. `artifacts.json` (`{"version": 1
 packed matrix coordinates go to `<NN>.matrix-panels.deflate` before it. `href` is
 `/api/plugins/yield/artifacts/<id>?session_id=<sid>`; markdown escapes the label. `kind` is `wafer-map`
 (PNGs, `load_wafer_maps` HTML and the analysis report's weekly BIN maps), `matrix` (matrix HTML, marked by
-`map_matrix_plot`), `html`, or `file` (CSV);
+`map_matrix_plot`), `html`, or `file` (CSV, `execute_code` images);
 `is_wafer_map` = any `wafer-map`/`matrix` ref, whichever tool made it. Tool JSON `artifact_refs` lists the
 PNG/HTML refs (what the model pastes); CSVs are reachable through each table's `csv_artifact_id`. The
 API's `ResultSummary.artifact_refs` lists all of them.
+
+`execute_code` images (`plugins/yield/code_images.py`): PNG/JPEG files written anywhere in the workspace during a run
+(not in dot folders or `yield_results/`, no links, at most 20 MB each and the newest 12 per run) are published as one
+result, and the ones the final answer does not link are added at its end. `plt.show()` saves `outputs/figure_*.png`
+through `mpl/yield_mpl_backend.py`: the router sets `MPLBACKEND` and `PYTHONPATH`, and `terminal.env_passthrough`
+(added to existing homes too) lets `MPLBACKEND` into the kernel. Not shown: figures neither saved nor shown, `show()`
+after `matplotlib.use("Agg")`, and images of a run or turn that was stopped or timed out.
 
 Results root: `results.results_root()` = `$HERMES_DASHBOARD_FILES_ROOT/yield_results` when set (every
 router-started dashboard), so an agent `cd` no longer moves results out of the API's reach. Background

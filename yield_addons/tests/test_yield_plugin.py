@@ -51,7 +51,8 @@ def test_register_uses_original_plugin_surface(registered):
         entry = registered.tools[name]
         assert entry["toolset"] == "yield" and entry["is_async"] is True
         assert entry["schema"]["name"] == name and entry["schema"]["parameters"]["type"] == "object"
-    assert set(registered.hooks) == {"pre_llm_call"}
+    assert set(registered.hooks) == {"pre_llm_call", "pre_tool_call", "transform_tool_result", "transform_llm_output",
+                                     "on_session_end"}
     # Hermes caps each system-prompt section at 4,000 chars and all sections at 8,000.
     assert all(len(text) <= 4000 for text in registered.sections.values())
     assert sum(map(len, registered.sections.values())) <= 8000

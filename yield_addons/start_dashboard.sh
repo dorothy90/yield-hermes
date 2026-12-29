@@ -28,5 +28,8 @@ fi
 ln -sfn "$ADDONS/plugins/yield" "$LINK"
 
 export HERMES_HOME
+# plt.show() in execute_code saves a PNG; needs terminal.env_passthrough from config.yaml.template.
+export MPLBACKEND=module://yield_mpl_backend
+export PYTHONPATH="$ADDONS/mpl${PYTHONPATH:+:$PYTHONPATH}"
 cd "$REPO"
 exec "$PYTHON" -m hermes_cli.main serve --host 127.0.0.1 --port "$PORT"

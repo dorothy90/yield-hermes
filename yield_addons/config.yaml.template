@@ -30,6 +30,10 @@ tools:
   tool_search:
     enabled: "off"
 
+# execute_code drops variables it does not know. With this one plt.show() saves a PNG (mpl/yield_mpl_backend.py).
+terminal:
+  env_passthrough: [MPLBACKEND]
+
 # No automatic learning: the post-turn review fork wrote a wrong lesson into a user skill once.
 # Hermes' own switches; /refine and an asked-for skill_manage save still work.
 auxiliary:

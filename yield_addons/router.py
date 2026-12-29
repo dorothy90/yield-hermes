@@ -279,16 +279,21 @@ class Router:
         # Homes made before automatic learning was switched off get the same switches.
         learning = (section(section(settings, "auxiliary"), "background_review"), section(settings, "curator"))
         onboarding = section(settings, "onboarding")  # and no Hermes intro/profile offer on a first message
+        terminal = section(settings, "terminal")  # and plt.show() in execute_code saves a PNG
+        passthrough = terminal.get("env_passthrough")
+        passthrough = passthrough if isinstance(passthrough, list) else []
+        added = [name for name in template["terminal"]["env_passthrough"] if name not in passthrough]
         toolsets = settings.get("platform_toolsets")
         outdated = [platform for platform in template["platform_toolsets"]
                     if isinstance(toolsets, dict) and toolsets.get(platform) == PREVIOUS_TOOLSETS]
-        if (fresh or outdated or any(block.get("enabled") is not False for block in learning)
+        if (fresh or outdated or added or any(block.get("enabled") is not False for block in learning)
                 or onboarding.get("first_contact") != "off"):
             for platform in outdated:
                 toolsets[platform] = template["platform_toolsets"][platform]
             for block in learning:
                 block["enabled"] = False
             onboarding["first_contact"] = "off"
+            terminal["env_passthrough"] = passthrough + added
             temp = home / "config.yaml.tmp"
             temp.write_text(yaml.safe_dump(settings, allow_unicode=True, sort_keys=False), encoding="utf-8")
             os.replace(temp, config)
@@ -312,7 +317,9 @@ class Router:
         env.update(HOME=str(workspace), USERPROFILE=str(workspace), HERMES_HOME=str(home),
                    TMPDIR=str(home / "tmp"), TEMP=str(home / "tmp"), TMP=str(home / "tmp"),
                    HERMES_DASHBOARD_SESSION_TOKEN=token, HERMES_DASHBOARD_FILES_ROOT=str(workspace),
-                   PATH=os.pathsep.join([str(Path(self.python).parent), env.get("PATH", "/usr/bin:/bin")]))
+                   PATH=os.pathsep.join([str(Path(self.python).parent), env.get("PATH", "/usr/bin:/bin")]),
+                   MPLBACKEND="module://yield_mpl_backend",  # plt.show() in execute_code saves a PNG
+                   PYTHONPATH=os.pathsep.join(filter(None, [str(ADDONS / "mpl"), env.get("PYTHONPATH")])))
         return env
 
     def _spawn(self, command: list[str], workspace: Path, home: Path, token: str) -> subprocess.Popen:

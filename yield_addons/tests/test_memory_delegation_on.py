@@ -36,7 +36,7 @@ def _existing_home(proxy, toolsets):
     # The other switches are already set, so only the toolset lists can cause a rewrite.
     settings = {"model": {"default": "kept/model"}, "platform_toolsets": toolsets,
                 "auxiliary": {"background_review": {"enabled": False}}, "curator": {"enabled": False},
-                "onboarding": {"first_contact": "off"}}
+                "onboarding": {"first_contact": "off"}, "terminal": {"env_passthrough": ["MPLBACKEND"]}}
     (home / "config.yaml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
     return home
 

@@ -235,6 +235,9 @@ def register(ctx):
         logging.getLogger(__name__).warning(
             "yield: saved wafer items are off; set plugins.entries.yield.allow_tool_override: true in config.yaml")
     ctx.register_hook("pre_llm_call", plugin.pre_llm_call)
+    from .code_images import register as register_code_images
+
+    register_code_images(ctx)
     ctx.register_system_prompt_section("yield.behavior", _note("behavior.md"))
     ctx.register_system_prompt_section("yield.files", FILES_NOTE)
     ctx.register_system_prompt_section("yield.background", background_note())

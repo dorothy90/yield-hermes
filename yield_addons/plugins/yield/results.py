@@ -214,7 +214,7 @@ def _label(title: str) -> str:
 def artifact_ref(result_id: str, session_id: str, number: int, file: PublicFile) -> dict:
     artifact_id = f"{result_id}.{number:02d}"
     href = artifact_href(artifact_id, session_id)
-    image = "!" if file.mime == "image/png" else ""
+    image = "!" if file.mime.startswith("image/") else ""
     return {"artifact_id": artifact_id, "result_id": result_id, "session_id": session_id, "title": file.title,
             "filename": file.path.name, "mime": file.mime, "kind": file.kind, "href": href,
             "markdown": f"{image}[{_label(file.title)}]({href})"}
