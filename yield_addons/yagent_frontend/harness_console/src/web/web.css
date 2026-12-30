@@ -50,7 +50,7 @@ body:has(.hermes-web) ::-webkit-scrollbar-thumb:hover { background:var(--yagent-
  --dt-background:#ffffff; --dt-foreground:#1a1c1f; --dt-primary:#111111; --dt-primary-foreground:#ffffff; --dt-input:#e6e6e6; --dt-user-bubble:#f0f0f0; --dt-destructive:#626262; --dt-line-height:1.65;
  --ui-text-primary:#1a1c1f; --ui-text-secondary:#6f6f6f; --ui-text-tertiary:#6f6f6f; --ui-text-quaternary:#6f6f6f; --ui-stroke-primary:#e6e6e6; --ui-stroke-secondary:#e6e6e6; --ui-stroke-tertiary:#e6e6e6; --chrome-action-hover:#f0f0f0; --ui-control-active-background:#e8e8e8;
  --conversation-text-font-size:var(--yagent-font-chat); --conversation-tool-font-size:var(--yagent-font-caption); --conversation-caption-font-size:var(--yagent-font-caption); --conversation-line-height:1.65; --conversation-scaffold-meta:#6f6f6f; --conversation-turn-gap:24px; --message-text-indent:0px;
- --web-reading-width:1440px; --web-thread-gutter:32px; --composer-width:calc(var(--web-reading-width) + 2 * var(--web-thread-gutter)); --composer-fill:#ffffff; --composer-surface-pad-x:16px; --composer-surface-pad-y:16px;
+ --web-reading-width:860px; --web-wide-width:min(1200px,calc(100cqw - 2 * var(--web-thread-gutter))); --web-thread-gutter:32px; --composer-width:calc(var(--web-reading-width) + 2 * var(--web-thread-gutter)); --composer-fill:#ffffff; --composer-surface-pad-x:16px; --composer-surface-pad-y:16px;
  font-family:var(--hermes-system-font); font-size:var(--yagent-font-ui); line-height:1.65; font-variant-numeric:tabular-nums; color-scheme:light;
  display:flex; flex-direction:row; height:100dvh; width:100%; overflow:hidden; color:#1a1c1f; background:#ffffff;
 }
@@ -274,6 +274,17 @@ body:has(.hermes-web) ::-webkit-scrollbar-thumb:hover { background:var(--yagent-
 .hermes-web .web-report-subtitle { display:block; margin:0 0 12px; font-size:var(--yagent-font-caption); color:#6f6f6f; }
 .hermes-web .web-report-scroll { display:block; width:100%; overflow-x:hidden; border:1px solid #e6e6e6; border-radius:12px; }
 .hermes-web .yield-table-artifact-frame { display:block; width:100%; min-width:0; border:0; background:#ffffff; }
+/* Tables, reports and images outgrow the reading column, centered on it. 100cqw is the thread without its scrollbar. */
+.hermes-web [data-slot="aui_thread-viewport"] { container-type:inline-size; }
+.hermes-web [data-slot="aui_thread-content"] :is([data-slot="aui_assistant-message-root"],[data-slot="aui_assistant-message-content"],.aui-md):has(.aui-md-table,.web-report-section,[data-slot="aui_zoomable-image"]) { overflow:visible; }
+.hermes-web [data-slot="aui_thread-content"] .aui-md > div > :is(.aui-md-table,.web-report-section),
+.hermes-web [data-slot="aui_thread-content"] .aui-md > div > p > :is(.web-report-section,[data-slot="aui_markdown-image"]:has([data-slot="aui_zoomable-image"])) {
+ width:var(--web-wide-width) !important; max-width:none; margin-left:calc((100% - var(--web-wide-width)) / 2);
+}
+/* `!important` here and above beats the inline 640px-wide frame of an image. Without the frame its own ratio sets the height. */
+.hermes-web [data-slot="aui_thread-content"] .aui-md > div > p > [data-slot="aui_markdown-image"]:has([data-slot="aui_zoomable-image"]) { aspect-ratio:auto !important; }
+.hermes-web [data-slot="aui_thread-content"] .aui-md > div > p > [data-slot="aui_markdown-image"] [data-slot="aui_zoomable-image"] { position:relative; height:auto; max-width:100%; margin-inline:auto; }
+.hermes-web [data-slot="aui_thread-content"] .aui-md > div > p > [data-slot="aui_markdown-image"] [data-slot="aui_zoomable-image"] img { max-height:none; }
 .hermes-web .web-chat-stage { display:contents; }
 .hermes-web .web-chat-stage[hidden] { display:none; }
 .hermes-web .web-session-maps { overflow:auto; flex-shrink:0; padding:12px var(--web-thread-gutter); }
