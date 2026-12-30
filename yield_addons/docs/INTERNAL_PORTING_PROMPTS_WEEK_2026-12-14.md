@@ -28,10 +28,12 @@
 
 2026-12-30 추가: 메인 채팅 폭 확장(WK-S22). 글과 입력창은 740px 에서 860px 로 넓히고, 표·리포트·본문 이미지는 가운데 정렬로 최대 1200px 까지 넓힙니다. 화면이 좁으면 채팅 영역에 맞춰 줄어듭니다. CSS 파일 두 개만 바뀌고 백엔드 변경은 없습니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 8c7e870b3b 차이로 옮기고 dist 는 사내에서 다시 빌드합니다. 실제 execute_code 로 만든 이미지와 데스크톱 앱에서는 아직 확인하지 않았습니다. WK-S21 다음, 배포(WK-S8) 전에 합니다.
 
+2026-12-31 추가: 웨이퍼별 맵 보기와 설정 메뉴(WK-S23). 맵을 LOT별로 나누지 않고 웨이퍼 한 장을 타일 하나로 보이며, 500장이 넘어도 24장씩 넘겨 봅니다. 보기 방식은 서랍(기본값)과 답변 안에서 보기 두 가지로 줄고, 왼쪽 메뉴 아래의 새 "설정" 창에서 고릅니다. 설정 창에서는 모델, 말투와 개인 지침, 기억, 긴 대화 요약, 작업 위임, 명령 실행 승인도 사번별로 바꿉니다. 고를 수 있는 모델은 운영자가 새 파일 yield_addons/model_choices.yaml 에 적습니다. WK-S4(LOT별 PNG)와 WK-S19(A/B/C 보기)의 동작을 대체합니다. 백엔드와 화면이 함께 바뀌며 라우터를 다시 시작해야 반영됩니다. 패치 파일 없이 <클론 폴더>의 원본 커밋 3810859a2e 차이로 옮기고 dist 는 사내에서 다시 빌드합니다. 실제 모델 대화로 확인하지 못한 항목은 WK-S23 에 적었습니다. WK-S22 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -87,6 +89,7 @@
 | `a9ad5f6ff9` | `execute_code` 실행 중 작업 폴더에 저장된 PNG·JPEG 를 아티팩트로 공개하고 답변 끝에 붙임(`code_images.py`, 훅 네 개), `plt.show()` 를 PNG 로 저장하는 matplotlib 백엔드(`mpl/yield_mpl_backend.py`), router.py·start_dashboard.sh 의 `MPLBACKEND`·`PYTHONPATH`, 설정 템플릿과 기존 사번 홈의 `terminal.env_passthrough`, JPEG 화면 표시, 새 테스트 test_code_images.py | yield 플러그인 | 넣음 | WK-S20 (패치 없이 `<클론 폴더>`의 차이로 옮김). `dist` 변경 없음. README 문장 수정은 문서라 뺌 |
 | `65a648364e` | 왼쪽 메뉴 "불량 웨이퍼"(목록·검색·맵 타일·확대·이름 변경·삭제·등록 해제·채팅으로 분석), `/wafer-items` API 5개, 웨이퍼별 맵 요약과 사번 홈 캐시(`wafer_item_maps.py`), 등록 시각 `created_at` 열, 새 테스트 다섯 파일과 도우미, `dist` | yield 플러그인 + 화면 | 넣음 | WK-S21 (패치 없이 `<클론 폴더>`의 차이로 옮김, `dist` 는 사내에서 다시 빌드) |
 | `8c7e870b3b` | 메인 채팅의 글·입력창 폭 860px, 표·리포트·본문 이미지 폭 최대 1200px(`web.css`), 740px 덮어쓰기 제거(`yuri.css`), `dist` | 화면 | 넣음 | WK-S22 (패치 없이 `<클론 폴더>`의 차이로 옮김, `dist` 는 사내에서 다시 빌드) |
+| `3810859a2e` | 웨이퍼별 맵 타일(24장씩 쪽 나눔, 확대, 서랍·답변 안에서 보기), LOT별 나눔 제거, 25장씩 이어 그린 PNG, `/results/{id}/wafers` API 와 `wafer_tiles.py`, 설정 메뉴(`Settings.tsx`), `/harness/settings/models` 와 운영자용 `model_choices.yaml`, 새 사번 홈의 `delegation.max_concurrent_children: 3`, 새 테스트, `dist` | yield 플러그인 + 라우터 화면 브리지 + 화면 | 넣음 | WK-S23 (패치 없이 `<클론 폴더>`의 차이로 옮김, `dist` 는 사내에서 다시 빌드). WK-S4, WK-S19 의 동작을 대체 |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -110,7 +113,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -128,7 +131,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S22)
+## 단계 프롬프트 (WK-S1~WK-S23)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -197,6 +200,8 @@ WK-S3 을 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들�
 ```
 
 ### WK-S4. 맵 PNG 를 lot마다 5×5 한 장으로 (원본 aa8ed1ab34, 백엔드)
+
+참고: 이 단계의 LOT별 PNG 는 WK-S23 에서 LOT 구분 없이 25장씩 이어 그린 PNG 로 바뀝니다. 뒤 단계가 이 파일 위에 쌓이므로 순서대로 이 단계도 합니다.
 
 ```text
 WK-S4 를 하십시오. WK-S1 에서 "전체 들어감"이었으면 "이미 들어감"이라 적고 멈추십시오. WK-S2 가 먼저 들어가 있어야 합니다(results.py 의 같은 함수를 고칩니다).
@@ -649,6 +654,8 @@ WK-S18 을 하십시오. 세션 웨이퍼 맵 갤러리에 무엇이 들어가�
 
 ### WK-S19. 웨이퍼 맵 갤러리 A/B/C 보기 전환 모드 (원본 7f662a4b25, 2026-12-29 추가)
 
+참고: A/B/C 전환은 WK-S23 에서 없어지고 서랍과 답변 안에서 보기만 남습니다. WK-S23 이 이 단계의 파일을 고치므로 순서대로 이 단계도 합니다. WK-S23 까지 이어서 옮긴다면 B, C 의 화면 확인은 생략하고 "WK-S23 에서 대체"로 적어도 됩니다.
+
 ```text
 WK-S19 를 하십시오. 세션 웨이퍼 맵 갤러리를 보는 방식을 A 서랍, B 분할, C 비교 가운데 고를 수 있게 하는 화면 변경입니다. 원본 커밋은 7f662a4b25(부모 4aa94bfc5d) 하나이고 백엔드 변경은 없습니다. WK-S18 까지 끝나 있어야 합니다.
 대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 이 커밋이 없으면 멈추고 주인에게 <클론 폴더> 갱신을 요청하십시오.
@@ -954,11 +961,131 @@ WK-S22 를 하십시오. 메인 채팅의 글과 입력창을 860px 로, 표·�
 하지 말 것: 백엔드 수정, 원본 Hermes 엔진 수정, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 폭 값(860px, 1200px)과 gutter 바꾸기, 폭을 맞추려고 tsx 고치기, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ```
 
+### WK-S23. 웨이퍼별 맵 보기와 설정 메뉴 (원본 3810859a2e, 2026-12-31 추가)
+
+```text
+WK-S23 을 하십시오. 웨이퍼 맵을 웨이퍼마다 한 장씩 보이게 하고, 왼쪽 메뉴에 "설정"을 더하는 백엔드+화면 변경입니다. 원본 커밋은 3810859a2e(부모 bdde9817a7) 하나입니다. 두 기능이 파일과 dist 를 함께 쓰므로 나누지 말고 한 번에 옮깁니다. WK-S22 까지 끝나 있어야 합니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. <클론 폴더>에 이 커밋이 없으면 멈추고 주인에게 <클론 폴더> 갱신을 요청하십시오.
+화면 폴더(harness_console)는 WK-S22 와 같은 예외로, 이 단계에 한해 아래 목록의 src 파일 40개와 dist 만 바꿉니다. WK-S22 의 화면 쪽을 하지 않았으면(웹 화면 폴더 없음, 다른 dist 사용) 백엔드만 하고 화면 쪽은 "해당 없음"으로 적으십시오.
+
+대체되는 앞 단계:
+- WK-S4: LOT마다 PNG 한 장, 파일 이름의 LOT, 제목의 "(PNG 12/14 lots)" 가 없어집니다. MAX_LOT_WAFERS, MAX_LOT_PNGS 도 없어집니다.
+- WK-S18: 맵 결과의 "LOT별 PNG 3열 타일"은 웨이퍼 타일로 바뀝니다. 갤러리에 넣는 기준(kind 가 wafer-map, matrix)은 그대로입니다. 누적 맵, 매트릭스, 리포트 BIN 맵처럼 웨이퍼별 die 표가 없는 결과도 전처럼 보입니다.
+- WK-S19: B 분할, C 비교와 요약 막대의 전환 버튼이 없어집니다. wafer-compare.tsx 와 그 테스트를 지웁니다.
+
+화면 동작, 웨이퍼 맵:
+- 웨이퍼 측정 한 건이 타일 하나입니다. 같은 웨이퍼를 두 번 쟀으면 타일도 두 개입니다. 순서는 LOT, 웨이퍼 번호, 측정 종료 시각, 측정 시작 시각, measurement_id 이고 LOT 이 바뀌어도 줄을 바꾸지 않습니다.
+- 처음에는 두 줄만 보입니다. "더 보기"를 누르면 24장씩 쪽을 넘기고, 6쪽 이상이면 쪽 번호로 바로 갑니다. 한 줄은 폭에 따라 2~8장입니다.
+- 타일을 누르면 크게 보이고 수율, 통과 다이, 측정 시각, 검사, 제품, 범례가 나옵니다. ← → 키, 버튼, 아래쪽 목록으로 옮기고 ESC 로 닫습니다.
+- "맵 열기", "매트릭스 열기"로 전의 HTML 을 보고, "다운로드"에서 PNG 와 HTML 을 받습니다.
+- 서랍으로 보기(기본값): WK-S19 의 A 와 같습니다. 답변에는 "<제목> · 갤러리에서 보기" 버튼만 있습니다.
+- 답변 안에서 보기: 맵 링크 자리에 타일을 바로 그립니다. 한 답변에서 같은 결과는 한 번만 그립니다. 링크가 없는 맵 결과는 답변이 끝난 뒤 그 아래에 그립니다. 요약 막대와 서랍은 없습니다.
+- 방식은 전과 같이 브라우저 localStorage 의 yagent_gallery_mode 에 저장합니다. 전에 저장한 split, compare 와 주소의 /?gallery=a, b, c 는 모두 서랍으로 열립니다. /?gallery=inline 은 답변 안에서 보기입니다.
+
+화면 동작, 설정(왼쪽 메뉴 맨 아래 "설정"):
+- 화면: 웨이퍼 맵 보기, 생각 과정 보기. 즉시 적용.
+- 모델: 기본 모델, 예비 모델(최대 2개). 새 대화부터 적용.
+- 말투와 지침: 말투 5가지, 개인 지침(2,000자까지). 새 대화부터 적용.
+- 기억: 기억 사용, 내 정보 기억, 저장된 기억 보기·수정·삭제. 새 대화부터 적용.
+- 대화: 긴 대화 요약, 작업 위임(동시 보조 에이전트 1~5개). 새 대화부터 적용.
+- 안전: 명령 실행 승인의 "매번 확인"(manual)과 "자동 판단"(smart). 즉시 적용으로 표시합니다.
+- 저장 위치는 웨이퍼 맵 보기만 브라우저이고, 나머지는 그 사번 홈입니다. 개인 지침은 SOUL.md 끝의 <!-- yagent:personal:start --> 와 end 표시 사이에만 쓰고, 기억은 memories/ 에, 그 밖은 config.yaml 에 바꾼 값만 씁니다. 라우터를 다시 시작해도 남습니다.
+
+운영자가 할 일, yield_addons/model_choices.yaml 채우기:
+- 직원이 "설정 > 모델"에서 고를 수 있는 모델 목록입니다. 원본은 빈 목록([])으로 넣어 둡니다.
+- 모델을 더하려면 [] 줄을 지우고 한 줄에 하나씩 적습니다. provider 와 model 은 필수이고 config.yaml 의 model.provider, model.default 에 쓰는 철자 그대로 적습니다. label 은 화면에 보일 이름이고 없으면 model 이 보입니다.
+    - {provider: <provider>, model: <지금 쓰는 모델>, label: <화면 이름>}
+    - {provider: <provider>, model: <추가할 모델>, label: <화면 이름>}
+- 빈 목록이면 모델이 하나인 것으로 동작합니다. "현재 모델 · <모델> <provider>" 한 줄만 읽기 전용으로 보이고, 고르는 칸과 예비 모델 칸은 나오지 않습니다. 사내 모델이 하나면 [] 그대로 두면 됩니다.
+- 직원의 현재 모델은 목록에 없어도 항상 함께 보입니다. 그러나 목록에 없는 모델에서 다른 모델로 바꾸면 그 모델은 선택지에서 사라집니다. 그래서 둘 이상 열어 줄 때는 지금 쓰는 기본 모델도 꼭 적습니다.
+- [] 를 남긴 채 줄을 더하거나, 한 줄이라도 provider 나 model 칸이 빠지거나, YAML 문법이 틀리면 파일 전체를 무시합니다. 화면은 빈 목록과 같고 라우터 로그에 "ignoring ...model_choices.yaml" 경고가 남습니다.
+- 이 파일에는 주소(base_url)나 키 칸이 없습니다. 비밀값을 적지 마십시오. 사번 dashboard 에서 이미 쓸 수 있게 설정된 provider 의 모델만 적습니다. 주소가 다른 모델이면 그 provider 설정이 먼저 있어야 합니다.
+- 목록에 없는 모델을 저장하려는 요청은 서버(yagent_ui.py)가 400 으로 거절합니다. 이미 저장된 예비 모델은 목록에 없어도 유지합니다. 이 검사는 이 주소에만 있습니다. 직원이 자기 config.yaml 을 직접 바꾸는 것까지 막지는 않습니다.
+
+재시작:
+- 이 단계의 변경은 라우터를 다시 시작해야 반영됩니다. 라우터와 함께 사번 dashboard 도 새로 떠야 새 API 와 도구가 들어갑니다. 재시작 없이 dist 만 바꾸면 "모델"은 불러오지 못하고 맵은 전의 PNG 로 보입니다. 재시작 뒤 브라우저를 새로 고칩니다.
+- model_choices.yaml 도 배포한 뒤 라우터를 다시 시작해 반영하고 확인합니다. 코드는 이 파일을 요청마다 다시 읽지만, 파일이 이미지 안에 있으면 이미지를 다시 만들어 배포해야 라우터가 새 파일을 봅니다.
+
+명령 실행 승인의 한계:
+- 화면에서 off 와 yolo 를 숨긴 것은 화면 제한일 뿐이고 서버의 보안 경계가 아닙니다. 채팅의 /yolo, PUT /api/config 직접 호출, 자기 config.yaml 수정은 막지 않습니다. 이 메뉴를 보안 통제로 보고하지 마십시오. 막아야 하면 별도 작업으로 질문(WKQ)에 올리십시오.
+- 저장된 값이 off 이면 경고를 보이고, 직원이 하나를 고르면 다시 켜집니다. 값을 정한 적이 없는 사번은 Hermes 기본값 smart 라서 "자동 판단"으로 보입니다.
+
+바뀐 점(요지, 원본 기준):
+- plugins/yield/wafer_tiles.py(새 파일): 측정마다 작은 타일을 만들어 결과 폴더에 wafer_tiles.jsonl 과 wafer_tiles.json 으로 저장합니다. PNG 와 화면이 같은 타일을 씁니다.
+- plugins/yield/results.py: 결과를 낼 때 타일을 만들고, PNG 는 LOT 구분 없이 25장씩 최대 12장(wafer_binmaps_NN.png) 그립니다. 25장을 넘으면 제목에 "(1-25 of 35 wafers)" 처럼 적습니다.
+- plugins/yield/dashboard/plugin_api.py: GET /api/plugins/yield/results/{result_id}/wafers?session_id=&offset=&limit= 를 더합니다. limit 은 기본 24, 최대 60 입니다. 타일이 없는 옛 결과는 첫 요청 때 결과 폴더에 만듭니다. 소유 확인은 다른 결과 API 와 같습니다.
+- plugins/yield/tools/load_wafer_maps.py, map_bin_plot.py: LOT별 자동 묶음을 없앱니다. 묶음은 wafer_groups 나 등록 아이템을 줄 때만 생깁니다. grouped_binmaps 의 이름이 binmaps 로 바뀝니다. 도구 인자는 그대로이고 설명 문장만 바뀝니다.
+- plugins/yield/instructions/behavior.md: 맵 안내 문장을 바꿉니다. Hermes 의 지침 한 묶음 상한이 4,000자인데 원본은 이미 이 한도까지 찼습니다. 사내에서 더한 문장이 있으면 합친 뒤 글자 수를 확인하십시오.
+- yagent_ui.py: GET, PUT /harness/settings/models 와 model_choices.yaml 읽기를 더합니다.
+- config.yaml.template: 새 사번 홈은 delegation.max_concurrent_children 이 3 입니다. 기존 사번 홈은 바꾸지 않으므로 "현재 값 10" 이 보일 수 있습니다.
+- 화면: Settings.tsx 와 settings-*.ts(x) 가 설정 창, wafer-tile*.ts(x)·wafer-result-block.tsx 가 타일과 확대, inline-*.ts(x) 가 답변 안에서 보기입니다.
+- 바뀌지 않는 것: router.py, 원본 Hermes 엔진, Oracle 조회 조건, 누적 맵 집계, 불량 웨이퍼 메뉴.
+
+바뀐 파일(<클론 폴더>에서 git show --name-status --no-renames 3810859a2e -- yield_addons 로 확인. dist 를 빼고 60개: 수정 33, 신규 24, 삭제 3):
+- 백엔드 수정 7 <HERMES 루트>/yield_addons/: yagent_ui.py, config.yaml.template, plugins/yield/results.py, plugins/yield/dashboard/plugin_api.py, plugins/yield/instructions/behavior.md, plugins/yield/tools/load_wafer_maps.py, plugins/yield/tools/map_bin_plot.py
+- 백엔드 신규 2: model_choices.yaml, plugins/yield/wafer_tiles.py
+- 백엔드 테스트 수정 8 tests/: test_map_selection_scope.py, test_plugin_api.py, test_router.py, test_run_tool.py, test_wafer_items.py, test_wafer_png_titles.py, test_yagent_ui.py, test_yield_plugin.py
+- 백엔드 테스트 신규 2: test_wafer_png_pages.py, test_wafer_tiles.py. 삭제 1: test_wafer_png_per_lot.py
+- 화면 수정 18 <HERMES 루트>/yield_addons/yagent_frontend/harness_console/src/web/: HermesWebApp.test.tsx, HermesWebApp.tsx, artifact-presentation.test.tsx, artifact-presentation.tsx, defect-wafer-zoom.test.tsx, execution-trace.tsx, gallery-state.test.tsx, gallery-state.ts, gallery-test-utils.tsx, session-gallery.css, session-gallery.test.tsx, session-gallery.tsx, session-html-artifacts.test.tsx, session-wafer-gallery.test.tsx, session-wafer-gallery.tsx, sidebar.css, wafer-map-gallery.tsx, yield-api.ts
+- 화면 신규 20 src/web/: Settings.css, Settings.test.tsx, Settings.tsx, inline-map-anchor.ts, inline-wafer-maps.test.tsx, inline-wafer-maps.tsx, settings-api.ts, settings-controls.tsx, settings-model.test.ts, settings-model.ts, wafer-result-block.css, wafer-result-block.test.tsx, wafer-result-block.tsx, wafer-tile-canvas.tsx, wafer-tile-grid.test.tsx, wafer-tile-grid.tsx, wafer-tile-zoom.test.tsx, wafer-tile-zoom.tsx, wafer-tiles.test.ts, wafer-tiles.ts
+- 화면 삭제 2 src/web/: wafer-compare.test.tsx, wafer-compare.tsx
+- 화면 dist: harness_console/dist (다시 빌드한 결과. assets 의 해시 파일 74개가 새 이름으로 바뀌고 index.html 이 수정됨)
+
+할 일:
+1. 읽기만: <클론 폴더>에서 git show 3810859a2e -- <위 파일> 로 차이를 보십시오(dist 차이는 보지 않습니다). <사내 저장소>의 수정 33개와 삭제 3개가 원본 부모(bdde9817a7)와 같은지 비교해 파일별로 "같음/다름(어디)"을 적으십시오. 신규 24개와 같은 이름의 파일이 사내에 이미 있으면 덮어쓰지 말고 질문(WKQ)으로 올리고 멈추십시오.
+   브라우저 요청이 사번 dashboard 까지 가는 길(프론트 프록시, Ingress, <사내 저장소>/src/ 게이트웨이, router.py)도 읽고 다음을 파일:줄과 함께 적으십시오.
+   - /harness/settings/models 의 GET, PUT 을 누가 처리하는지. 원본에서는 router.py 가 yagent_ui.py 로 넘깁니다. 사내 게이트웨이에 yagent_ui.py 의 브리지를 옮겨 두었으면(프론트 설명서 2.2절) 게이트웨이에도 이 경로와 model_choices.yaml 읽기가 있어야 하고, 그 게이트웨이가 읽을 파일 위치도 정해야 합니다.
+   - /api/config, /api/profiles/default/soul 의 GET, PUT 과 /api/learning/graph 의 GET, /api/learning/node 의 GET, PUT, DELETE 를 막지 않고 넘기는지.
+   - 쓰기 요청의 Origin 을 검사하는지.
+   하나라도 아니면 게이트웨이나 설정을 고치지 말고 질문(WKQ)으로 올리십시오. 2번부터는 계속하되, 답이 반영되기 전에는 배포하지 않습니다.
+2. 적용: 신규 24개는 <클론 폴더>의 3810859a2e 버전을 그대로 복사하십시오. 수정 33개 가운데 같은 파일은 3810859a2e 버전 내용으로 바꾸고, 다른 파일은 차이(diff)만 손으로 옮겨 사내 수정은 살리십시오. 삭제 3개는 원본 부모와 같을 때만 지우고, 다르면 질문(WKQ)으로 올리십시오. test_wafer_png_per_lot.py 는 test_wafer_png_pages.py 가 대신하고 비교 기능은 없어지므로, 이 삭제는 WK-1 규칙 9 의 예외입니다. 위 목록 밖 파일과 <사내 저장소>/src/(회사 게이트웨이)는 고치지 않습니다. 충돌이 판단되지 않으면 파일:줄을 질문(WKQ)으로 올리고 멈추십시오.
+3. model_choices.yaml: 처음에는 [] 그대로 둡니다. 열어 줄 모델이 있는지 주인에게 질문(WKQ)으로 묻고, 답이 있을 때만 위 "운영자가 할 일"대로 채우십시오. 모델 이름을 추측하지 않습니다.
+4. 남은 참조 확인: Select-String -SimpleMatch 로 확인하십시오.
+   - yield_addons/plugins 와 yield_addons/tests 의 .py 에 "grouped_binmaps", "MAX_LOT_PNGS", "MAX_LOT_WAFERS" 가 없어야 합니다.
+   - plugin_api.py 에 "/results/{result_id}/wafers", yagent_ui.py 에 "/harness/settings/models" 와 "MODEL_CHOICES" 가 있어야 합니다.
+   - harness_console/src/web 에 "wafer-compare" 가 없고, HermesWebApp.tsx 에 "SettingsMenu" 와 "SessionWaferListing" 이 있어야 합니다.
+   - behavior.md 는 앞뒤 공백을 빼고 4,000자 이하여야 합니다.
+   - <사내 저장소>에서 git check-ignore 로 신규 24개가 무시되지 않는지 보십시오.
+5. 백엔드 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_wafer_tiles.py yield_addons/tests/test_wafer_png_pages.py yield_addons/tests/test_wafer_png_titles.py yield_addons/tests/test_plugin_api.py yield_addons/tests/test_yagent_ui.py yield_addons/tests/test_router.py -q -p no:cacheprovider -rs
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 345 passed, 2 skipped. 사내에서는 WK-S22 뒤 대비 새 실패 0)
+   model_choices.yaml 을 채웠으면 test_models_without_an_allowlist_offer_only_the_current_one 은 원본의 빈 목록을 전제로 하므로 실패합니다. 테스트는 [] 인 상태에서 돌리고 그 뒤에 채우십시오.
+6. 화면 테스트와 빌드(harness_console 에서). FRONTEND_DECISIONS.md 의 WD-1(사내 npm 미러) 답을 따릅니다.
+   - 미러가 있으면: node_modules 가 없을 때만 npm.cmd ci 를 하고 다음을 차례로 돌리십시오. 앞 명령이 실패하면 다음으로 가지 않습니다.
+     npm.cmd run test:protocol   (원본 기준 6109 passed, 98 skipped. 사내에서는 WK-S22 뒤 대비 새 실패 0)
+     npm.cmd run build   (tsc 검사 뒤 dist 를 다시 만듭니다. 이 단계에 한해 허락)
+   - 미러가 없으면: WK-S6 2번의 "미러가 없으면" 방법대로 하되, 반입본은 원본 커밋 3810859a2e 시점의 harness_console/dist 입니다. 백업 폴더는 docs/porting/week/dist-backup-s23 으로 합니다. 화면 소스에 사내 수정이 있으면 반입본에는 그 수정이 없으므로 바꾸지 말고 질문(WKQ)으로 올리고 멈추십시오. vitest 는 "미실시(npm 미러 없음)"로 적습니다.
+7. dist 확인: 새 dist/index.html 이 가리키는 /assets/ 파일이 모두 있는지 확인하십시오. assets 안 JS 에 "/harness/settings/models" 와 "yagent:personal", CSS 에 "settings-dialog" 와 "web-wafer-grid" 가 있어야 하고, "wafer-compare-pair" 는 없어야 합니다. JS 와 CSS 파일을 모두 찾으십시오. 해시 파일 이름은 원본과 비교하지 않습니다. 옛 해시 파일과 새 해시 파일이 섞이지 않게 dist 는 폴더 전체를 한 번에 바꿉니다.
+8. 동작 확인(가능하면 로컬 라우터로. 라우터와 시험 사번 dashboard 를 새로 띄우고 브라우저를 새로 고친 뒤 합니다). 설정은 시험 사번(TEST0001, TEST0002)으로만 바꿉니다.
+   - 맵: LOT 2개 이상, 웨이퍼 25장 이상을 물어봅니다. LOT 사이에 줄이 끊기지 않고 웨이퍼마다 타일이 나오는지. 장수가 결과의 wafer_count 와 맞는지(재측정이 있으면 타일이 더 많음). "더 보기", 쪽 넘기기, 확대, ← →, ESC 가 되는지.
+   - 값: 웨이퍼 한 장의 통과 다이 수가 load_wafer_maps 결과와 같은지.
+   - 답변 안에서 보기: 설정에서 바꾸면 바로 답변 안에 타일이 나오고, 같은 결과가 두 번 나오지 않고, 새로 고쳐도 유지되는지.
+   - 옛 결과: 이 변경 전에 만든 맵 세션도 타일로 보이는지. 다운로드에는 전의 LOT별 PNG 가 그대로 있습니다.
+   - 웨이퍼별 die 표가 없는 결과: 누적 맵, 매트릭스, 리포트 BIN 맵이 전처럼 보이는지. 원본에서는 브라우저로 확인하지 못했으므로 꼭 봅니다.
+   - 모델: [] 이면 읽기 전용 한 줄인지. 목록을 채웠으면 모델마다 고른 뒤 새 대화에서 답이 오는지.
+   - 개인 지침: 저장 전후의 SOUL.md 를 비교해 표시 사이만 바뀌었는지.
+   - 격리와 재시작: TEST0001 의 설정을 바꿔도 TEST0002 의 config.yaml 과 SOUL.md 가 그대로인지. 라우터를 다시 시작해도 TEST0001 의 값이 남는지.
+   로컬에서 못 하면 "미실시"로 적고, 배포(WK-S8) 뒤 WK-S9 를 할 때 함께 확인합니다.
+9. 원본에서 확인하지 못한 항목: 아래는 실제 모델 대화가 필요해 원본에서 확인하지 않았습니다. 확인한 것만 통과로 적고 나머지는 "미검증"으로 적으십시오.
+   - 답변 중에 생각 과정 보기를 끄면 그 대화에서 바로 멈추는지.
+   - 명령 실행 승인을 바꾸면 열려 있는 대화에도 바로 적용되는지.
+   - 작업 위임 수가 새 대화에서 실제 상한으로 지켜지는지.
+   - 기억 사용을 끄면 새 대화의 프롬프트에 기억이 들어가지 않는지.
+10. WEEK_PROGRESS.md 에 결과(1번 같음/다름과 요청 경로 확인, 고친 파일, 3번 답, 4번 참조, 테스트 passed/failed/skipped 수, dist 를 만든 방법, 8번과 9번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+주의:
+- 백엔드와 dist 를 함께 배포해야 합니다.
+- 결과 폴더에 쓸 수 없으면 옛 결과는 타일을 만들지 못해 전의 그림으로 보입니다.
+- PNG 는 300장까지만 그립니다. 나머지 웨이퍼는 화면 타일과 die CSV 에 있습니다. 누락이 아닙니다.
+- 기억 삭제는 되돌릴 수 없습니다.
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, model_choices.yaml 에 비밀값이나 추측한 모델 적기, 실제 직원의 설정·기억으로 시험하기, 기존 사번 홈의 config.yaml·SOUL.md 직접 수정, 목록에 없는 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S22 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S23 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -972,12 +1099,12 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 화면 시험은 내가 준비한 시험 계정으로 합니다. 브라우저를 직접 쓸 수 없으면 아래 항목과 방법을 나에게 주고 멈추십시오. 나는 결과를 WEEK_PROGRESS.md 에 적습니다.
 항목마다 통과 / 실패 / 검증 불가 / 정상 대체 동작 중 하나로 적습니다.
 순서: 8번을 맨 먼저 하고 그다음 1~7번을 합니다. 시작 전에 TEST0001·TEST0002 중 세션 이력이 없는 사번 하나를 주인에게 확인받아, 그 사번의 첫 질문으로 8번을 봅니다. 시험을 위해 사번 홈이나 세션을 지우지 않습니다.
-1. fail 이름 색: DF_BIN_SYMBOL_CD_REGEXP 에 그 LOT_CD·검사 행이 있고 fail die 가 있는 lot 하나의 PT1H 맵을 물어봅니다. PNG 제목이 "... by fail name" 이고 범례에 fail 이름(die 수)이 있으면 통과. "(red = fail)" 이면 bin_fail_colors.fallback_reason 의 분류(조회 실패/행 없음)를 적고 "정상 대체 동작"으로 판정합니다.
-2. lot마다 PNG: wafer 가 25장 안팎인 lot 2개 이상의 맵을 물어봅니다. 입력창 위에서 "A 서랍"을 고르고 "갤러리 열기"를 누릅니다(WK-S19). 갤러리 카드에 lot마다 PNG 타일이 한 장씩 보이고, 타일을 누르면 확대되고, 답변 본문에는 그림 없이 "<제목> · 갤러리에서 보기" 버튼만 있으면 통과(WK-S18 기준).
-3. 같은 폭: 2번 화면에서 서랍을 연 채로 카드의 타일을 끝까지 스크롤해 그림을 모두 불러온 뒤, 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다.
-   [...document.querySelectorAll('.web-session-maps .wafer-map-tile img')].map(i => [i.naturalWidth, i.naturalHeight, Math.round(i.getBoundingClientRect().width)])
-   naturalWidth 가 0 보다 크고 원본 크기가 같은 그림이 2개 이상 있을 때만 판정합니다(아니면 검증 불가). 원본 크기가 같은 그림의 표시 폭이 모두 같으면 통과입니다. 표시 폭은 타일 폭을 따르고 카드의 LOT 수에 따라 달라지므로, 같은 갤러리 카드 안의 그림끼리만 비교합니다(WK-S18 기준). 새로고침 뒤에 한 번 더 봅니다.
-4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻고 갤러리를 엽니다. 갤러리 카드 이름과 그림 alt 가 "엣지 링 · PT1H · <LOT> ..." 처럼 불량마다 다르면 통과. PNG 그림 안 제목도 같은 문구여야 합니다(P9 글꼴 동봉). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모. P10 이 들어갔으면 고쳐졌어야 하므로 WK-S5 4-1 이 통과했는지도 적음)를 질문으로 올리십시오.
+1. fail 이름 색: DF_BIN_SYMBOL_CD_REGEXP 에 그 LOT_CD·검사 행이 있고 fail die 가 있는 lot 하나의 PT1H 맵을 물어봅니다. 갤러리 카드의 "다운로드"에서 PNG 를 받아 봅니다(WK-S23). PNG 제목이 "... by fail name" 이고 범례에 fail 이름(die 수)이 있으면 통과. "(red = fail)" 이면 bin_fail_colors.fallback_reason 의 분류(조회 실패/행 없음)를 적고 "정상 대체 동작"으로 판정합니다.
+2. 웨이퍼별 타일(WK-S23 기준): wafer 가 25장 안팎인 lot 2개 이상의 맵을 물어봅니다. "설정 > 화면"에서 "서랍으로 보기"를 고르고 입력창 위 "갤러리 열기"를 누릅니다. 카드에 웨이퍼마다 타일이 한 장씩 LOT 구분 없이 이어지고, "더 보기"로 끝까지 넘어가고, 타일을 누르면 확대되고, 답변 본문에는 그림 없이 "<제목> · 갤러리에서 보기" 버튼만 있으면 통과. 이어서 "답변 안에서 보기"로 바꾸면 같은 타일이 답변 안에 한 번만 나와야 합니다.
+3. 같은 폭: 2번 화면에서 서랍을 연 채로 "더 보기"를 누른 뒤, 브라우저 개발자 도구 콘솔에 다음을 넣어 폭을 적습니다(WK-S23 기준).
+   [...document.querySelectorAll('.web-session-maps .web-wafer-tile canvas')].map(i => Math.round(i.getBoundingClientRect().width))
+   타일이 2개 이상일 때만 판정합니다(아니면 검증 불가). 같은 갤러리 카드 안의 표시 폭이 모두 같으면 통과입니다. 새로고침 뒤에 한 번 더 봅니다.
+4. 불량 아이템과 제목: 같은 lot 의 wafer 로 불량 아이템 두 개를 이름을 달리해 등록하게 한 뒤(예: "엣지 링", "스팟"), 새 대화에서 "등록된 불량별로 PT1H 맵 각각 보여줘" 라고 묻고 갤러리를 엽니다. 답변 본문의 "<제목> · 갤러리에서 보기" 버튼 이름이 "엣지 링 · PT1H · ..." 처럼 불량마다 다르면 통과. 카드의 "다운로드"에서 받은 PNG 그림 안 제목도 같은 이름표로 시작해야 합니다(P9 글꼴 동봉). 카드 제목은 "웨이퍼 맵 N장"이라 판정에 쓰지 않습니다(WK-S23 기준). 이름표가 빠지거나 □ 가 보이면 WK-S8 4번의 글꼴 확인을 다시 돌려 파일 없음, 해시 다름, 등록 실패 중 무엇인지 적고, 셋 다 아니면 이름표 원문 문자(예: 분해형 한글 자모. P10 이 들어갔으면 고쳐졌어야 하므로 WK-S5 4-1 이 통과했는지도 적음)를 질문으로 올리십시오.
 5. 사번 격리: TEST0001, TEST0002 가 서로 다른 이름의 아이템을 하나씩 등록합니다. 양쪽에서 kanban_list 호출이 성공하고, 자기 아이템은 보이고 상대 아이템은 보이지 않아야 통과입니다. 호출 자체가 실패하면 실패입니다.
 6. WADS 리포트 원문: 새 대화에서 WK-S10 3번 답의 키로 "<LOTCD> <PARAMETER> WADS 리포트 보여줘. 기간은 <시작 날짜>부터 <끝 날짜> 전까지." 라고 묻습니다. 답변 본문에 리포트마다 틀(iframe)이 하나씩 보이고, 틀 안을 스크롤하거나 "원본 열기"로 열었을 때 트렌드 scatterplot, wafer list 표, 유사 parameter list 표, bad map 10개가 모두 보이면 통과입니다. 틀 높이가 고정이라 안에서 스크롤해야 하고, 넓은 scatterplot 의 오른쪽이 틀 폭에서 잘리는 것은 알려진 동작이라 실패로 보지 않습니다. 개발자 도구 Network 에서 그 artifact 응답의 content-security-policy 가 "sandbox; default-src 'none'; img-src data:" 로 시작하는지 적습니다. 그림이나 표가 빠졌으면 화면 캡처와 함께 질문으로 올리고, 정제 규칙을 고치지 마십시오.
 7. 상한: WK-S10 3번에서 받은 리포트 6건 이상인 LOTCD·기간으로 원문을 묻습니다. 답의 "N건 중 M건"에서 M 이 max_reports(기본 5, 최대 10) 이하이고, 화면의 틀 수가 M 과 같으면 통과입니다. 원문이 비었거나 너무 커서 표시하지 않은 리포트는 M 에 들지 않으니, M 이 5 보다 작으면 표의 note 를 함께 적습니다.
@@ -995,7 +1122,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
