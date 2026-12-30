@@ -1,7 +1,8 @@
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query'
 import { render,screen,cleanup,act,waitFor,fireEvent } from '@testing-library/react'
 import { afterEach,expect,it,vi } from 'vitest'
-import { SessionWaferGallery } from './session-wafer-gallery'
+import { GalleryBar } from './session-gallery'
+import { SessionWaferGallery, SessionWaferListing } from './session-wafer-gallery'
 import type { HermesGateway } from '@/api/client'
 vi.mock('./wafer-map-gallery',async importOriginal=>({...await importOriginal<typeof import('./wafer-map-gallery')>(),WaferMapGallery:({children}:{children:React.ReactNode})=>children}))
 afterEach(cleanup)
@@ -12,7 +13,7 @@ function setup(fetcher:typeof fetch) {
  const events:Record<string,(event:{session_id:string})=>void>={}
  const gateway={on:vi.fn((name:string,callback:(event:{session_id:string})=>void)=>{events[name]=callback;return ()=>{delete events[name]}})} as unknown as HermesGateway
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
- const tree=(storedId:string)=><QueryClientProvider client={client}><SessionWaferGallery storedId={storedId} runtimeId="short" gateway={gateway} fetcher={fetcher}/></QueryClientProvider>
+ const tree=(storedId:string)=><QueryClientProvider client={client}><SessionWaferListing storedId={storedId} runtimeId="short" gateway={gateway} fetcher={fetcher}/><GalleryBar storedId={storedId} fetcher={fetcher}/><SessionWaferGallery storedId={storedId} fetcher={fetcher}/></QueryClientProvider>
  return {events,tree}
 }
 it('lists by stored SID without tool messages, keeps ancestor ownership and partial status, refreshes on completion',async () => {

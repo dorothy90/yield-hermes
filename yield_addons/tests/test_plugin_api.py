@@ -3,6 +3,7 @@ the real ``results.publish`` and a real ``SessionDB`` per employee."""
 import importlib.util
 import json
 import sqlite3
+import uuid
 import zlib
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,7 +96,6 @@ def publish(employees, employee, session_id, tmp_path, *, tool="load_wafer_maps"
     result = SimpleNamespace(status="partial", summary="done", scope={"lot": "LOTA"}, source_result_ids=[],
                              tables=tables, artifacts=artifacts)
     store = results.LocalResultStore(results.results_root())
-    import uuid
     return results.publish(store, session_id=session_id, run_id="r", tool_name=tool, result=result,
                            result_id=uuid.uuid4().hex)
 
@@ -281,6 +281,108 @@ def test_unpublished_and_legacy_results_are_invisible(client, employees, tmp_pat
     assert get(client, "/sessions/s1").json()["results"] == []
 
 
+# --- per-wafer tiles ---------------------------------------------------------------------------------------
+
+def publish_dies(employees, employee, session_id, wafers):
+    """A raw map result: ``wafers`` is [(lot_id, wf_id)], 2x2 dies each, one failing."""
+    results, types = plugin_module("results"), plugin_module("tools.types")
+    employees.act_as(employee)
+    dies = [dict(measurement_id=f"{lot}-{wf}", lot_id=lot, wf_id=wf, lot_cd="4SS", oper="PT1H", start_tm=None,
+                 end_tm="2026-12-01T00:00:00", row=r, col=c, bin="??" if r or c else "AB")
+            for lot, wf in wafers for r in range(2) for c in range(2)]
+    result = SimpleNamespace(status="success", summary="maps", scope={}, source_result_ids=[], artifacts=[],
+                             tables=[types.ResultTable(table_id="wafer_map_dies", title="dies", rows=dies, complete=True)])
+    return results.publish(results.LocalResultStore(results.results_root()), session_id=session_id, run_id="r",
+                           tool_name="load_wafer_maps", result=result, result_id=uuid.uuid4().hex)
+
+
+MANY = [("LOTB", wf) for wf in range(25, 0, -1)] + [("LOTA", wf) for wf in range(1, 11)]
+
+
+def test_wafer_pages_follow_lot_then_wafer_order(client, employees):
+    employees.session(A, "s1")
+    rid = publish_dies(employees, A, "s1", MANY)["result_id"]
+    first = get(client, f"/results/{rid}/wafers", session_id="s1")
+    assert first.headers["cache-control"] == "private, no-store"
+    assert first.headers["x-content-type-options"] == "nosniff"
+    pages = [first.json(), get(client, f"/results/{rid}/wafers", session_id="s1", offset=24, limit=24).json()]
+    assert [(p["result_id"], p["session_id"], p["total"], p["offset"], p["limit"]) for p in pages] == [
+        (rid, "s1", 35, 0, 24), (rid, "s1", 35, 24, 24)]
+    wafers = pages[0]["wafers"] + pages[1]["wafers"]
+    assert [(w["lot_id"], w["wf_id"]) for w in wafers] == sorted(MANY)
+    assert [w["index"] for w in wafers] == list(range(35))
+    assert {(w["die_count"], w["pass_count"]) for w in wafers} == {(4, 3)}
+    assert pages[0]["color_mode"] == "pass_fail" and pages[0]["legend"] == pages[1]["legend"]
+    beyond = get(client, f"/results/{rid}/wafers", session_id="s1", offset=35)
+    assert beyond.status_code == 200 and beyond.json()["wafers"] == [] and beyond.json()["total"] == 35
+    for bad in ({"limit": 0}, {"limit": 61}, {"offset": -1}):
+        assert get(client, f"/results/{rid}/wafers", session_id="s1", **bad).status_code == 422
+
+
+def test_a_result_without_the_sidecar_gets_it_on_the_first_request_only(client, employees):
+    employees.session(A, "s1")
+    out = publish_dies(employees, A, "s1", MANY)
+    directory, path = Path(out["result_dir"]), f"/results/{out['result_id']}/wafers"
+    expected = get(client, path, session_id="s1").json()
+    for name in ("wafer_tiles.json", "wafer_tiles.jsonl"):
+        (directory / name).unlink()
+    assert get(client, path, session_id="s1").json() == expected
+    built = {f.name: f.stat().st_mtime_ns for f in directory.glob("wafer_tiles.*")}
+    assert len(built) == 2 and not list(directory.glob(".*.tmp"))
+    assert get(client, path, session_id="s1", offset=24).json()["wafers"][0]["index"] == 24
+    assert {f.name: f.stat().st_mtime_ns for f in directory.glob("wafer_tiles.*")} == built
+    # a cut-off or older sidecar is replaced, not served
+    (directory / "wafer_tiles.jsonl").write_bytes(b"{}\n")
+    assert get(client, path, session_id="s1").json() == expected
+    (directory / "wafer_tiles.json").write_text('{"version": 0}')
+    assert get(client, path, session_id="s1").json() == expected
+
+
+def test_results_without_individual_maps_have_no_wafer_pages(client, employees, tmp_path):
+    employees.session(A, "s1")
+    cummap = publish(employees, A, "s1", tmp_path)["result_id"]
+    table = publish(employees, A, "s1", tmp_path, tool="query_db", artifacts=[])["result_id"]
+    gone = publish_dies(employees, A, "s1", MANY[:2])
+    for name in ("wafer_tiles.json", "wafer_tiles.jsonl", "wafer_map_dies.jsonl"):
+        (Path(gone["result_dir"]) / name).unlink()
+    for rid in (cummap, table, gone["result_id"]):
+        assert get(client, f"/results/{rid}/wafers", session_id="s1").status_code == 404
+
+
+def test_a_sidecar_that_cannot_be_written_is_404(client, employees, monkeypatch):
+    employees.session(A, "s1")
+    out = publish_dies(employees, A, "s1", MANY[:2])
+    (Path(out["result_dir"]) / "wafer_tiles.json").unlink()
+
+    def read_only(*_):
+        raise PermissionError("read-only")
+    monkeypatch.setattr(plugin_module("wafer_tiles"), "_replace", read_only)
+    assert get(client, f"/results/{out['result_id']}/wafers", session_id="s1").status_code == 404
+
+
+def test_wafer_pages_belong_to_their_employee_and_session(client, employees, tmp_path):
+    employees.session(A, "sA")
+    employees.session(A, "other")
+    out = publish_dies(employees, A, "sA", MANY[:2])
+    path = f"/results/{out['result_id']}/wafers"
+    assert get(client, path, session_id="sA").status_code == 200
+    assert get(client, path, session_id="other").status_code == 404
+    assert get(client, path, session_id="s").status_code == 404
+    assert get(client, path).status_code == 422
+    employees.session(B, "sA")
+    employees.act_as(B)
+    assert get(client, path, session_id="sA").status_code == 404
+    employees.act_as(A)
+    tiles = Path(out["result_dir"]) / "wafer_tiles.jsonl"
+    outside = tmp_path / "outside.jsonl"
+    tiles.rename(outside)
+    tiles.symlink_to(outside)
+    assert get(client, path, session_id="sA").status_code == 404
+    tiles.unlink()
+    employees.delete_session(A, "sA")
+    assert get(client, path, session_id="sA").status_code == 404
+
+
 # --- artifacts ---------------------------------------------------------------------------------------------
 
 def test_artifact_get_and_head(client, employees, tmp_path):
@@ -414,7 +516,7 @@ def test_unreadable_session_store_is_503(client, employees, tmp_path):
 
 
 @pytest.mark.parametrize("path", [
-    "/results/..%2F..%2Fetc", "/artifacts/..%2Fmeta.json", "/artifacts/" + "a" * 32 + ".1",
+    "/results/..%2F..%2Fetc", "/results/..%2F..%2Fetc/wafers", "/results/abc/wafers", "/artifacts/..%2Fmeta.json", "/artifacts/" + "a" * 32 + ".1",
 ])
 def test_malformed_ids_are_404(client, employees, path):
     employees.session(A, "s1")

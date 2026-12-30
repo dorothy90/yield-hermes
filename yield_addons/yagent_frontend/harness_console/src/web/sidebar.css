@@ -30,6 +30,8 @@
 .hermes-web .web-search-wrap { padding:4px 2px 3px; }
 .hermes-web .web-search { display:block; width:100%; margin:0; padding:6px 8px; font-size:var(--yagent-font-ui); }
 .hermes-web .web-session-list { min-height:0; flex:1; overflow:auto; margin-top:10px; padding-top:12px; border-top:1px solid #e6e6e6; }
+.hermes-web .web-sidebar-footer { flex:none; padding-top:8px; border-top:1px solid #e6e6e6; }
+.hermes-web .web-sidebar-action[aria-expanded="true"][aria-haspopup="dialog"] { background:#e8e8e8; }
 .hermes-web .web-list-heading { margin:28px 10px 8px; color:#737373; font-size:var(--yagent-font-caption); font-weight:590; line-height:16px; }
 .hermes-web .web-session-group:not(.web-archive-section) + .web-session-group { padding-block-start:18px; }
 .hermes-web .web-session-group > .web-list-heading { margin-block-start:0; }

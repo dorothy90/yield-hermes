@@ -15,6 +15,15 @@ from .map_aggregate_plot import _coordinate_axis
 from .load_wafer_maps import OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL, fail_class
 
 
+UNGROUPED = 'all'  # selection_id / group_id of a call that named no groups
+UNGROUPED_COLUMNS = 4
+
+
+def _order(dies):
+    d = dies[0]
+    return d['lot_id'], d['wf_id'], d['end_tm'] or '', d['start_tm'] or '', d['measurement_id']
+
+
 def _trace(dies, label, classes=None):
     x = _coordinate_axis(die['col'] for die in dies)
     y = _coordinate_axis(die['row'] for die in dies)
@@ -51,7 +60,8 @@ def _fail_classes(panels, fail_colors):
                 colors=[colors[name] for name in names], ticktext=[f'{name} ({counts[name]})' for name in names])
 
 
-def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None, fail_colors=None):
+def binmaps(die_rows, groups, source_id, *, added_groups=None, fail_colors=None):
+    """One panel per measurement: by the caller's ``groups``, or without any in one LOT, wafer, time sequence."""
     measurements = defaultdict(list)
     for _, rows in groupby(die_rows, key=itemgetter('measurement_id')):
         dies = list(rows)
@@ -62,10 +72,14 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None, fail_colo
         for wf in group['wf_ids']:
             for dies in measurements[group['lot_id'], wf]:
                 selected[dies[0]['measurement_id']] = dies
+    if not groups:
+        ordered = sorted((dies for wafer in measurements.values() for dies in wafer), key=_order)
+        panels[UNGROUPED] = {dies[0]['measurement_id']: dies for dies in ordered}
 
     is_saved_item = added_groups is not None
     added = {(group['lot_id'], wf) for group in (added_groups or []) for wf in group['wf_ids']}
-    columns = min(3 if is_saved_item else 2, max(len(selected) for selected in panels.values()))
+    max_columns = 3 if is_saved_item else 2 if groups else UNGROUPED_COLUMNS
+    columns = min(max_columns, max(len(selected) for selected in panels.values()))
     classes = _fail_classes(panels, fail_colors)
     titles, traces, members, manifest = [], [], [], []
     for label, selected in panels.items():
@@ -75,12 +89,15 @@ def grouped_binmaps(die_rows, groups, source_id, *, added_groups=None, fail_colo
         for identity, dies in selected.items():
             d = dies[0]
             position = len(titles)
-            traces.append((position // columns + 1, position % columns + 1, _trace(dies, label, classes)))
+            trace = _trace(dies, label if groups else None, classes)
+            traces.append((position // columns + 1, position % columns + 1, trace))
             title = f"{escape(label)} · {escape(d['lot_id'])} #{d['wf_id']}"
             if is_saved_item:
                 title = f"{escape(d['lot_id'])} · W{int(d['wf_id']):02d}"
                 if (d['lot_id'], d['wf_id']) in added:
                     title += ' · 신규'
+            elif not groups:
+                title = f"{escape(d['lot_id'])} / WF {d['wf_id']}"
             if len(measurements[d['lot_id'], d['wf_id']]) > 1:
                 title += f"<br>{escape(str(d['oper']))} · {escape(str(d['end_tm']))}"
             titles.append(title)

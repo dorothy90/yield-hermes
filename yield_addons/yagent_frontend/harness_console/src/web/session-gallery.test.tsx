@@ -1,36 +1,52 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setGalleryMode } from './gallery-state'
-import { mapResult, matrixHtml, png, renderGallery, stubGalleryDom } from './gallery-test-utils'
+import { dieResult, mapResult, matrixHtml, png, renderGallery, setElementWidth, stubGalleryDom, waferOffsets } from './gallery-test-utils'
 
 const lots = mapResult('a', 'LOT별 맵', ['LOT1', 'LOT2', 'LOT3', 'LOT4'].map(png))
 const matrix = mapResult('b', '설비 매트릭스', [png('Matrix PNG'), matrixHtml('설비 비교')])
 const link = (result: typeof lots) => `![${result.artifact_refs[0].title}](${result.artifact_refs[0].href})`
 
-beforeEach(() => { stubGalleryDom({ wide: false }); setGalleryMode('drawer') })
+beforeEach(() => { stubGalleryDom(); setGalleryMode('drawer') })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 const openButton = () => screen.findByRole('button', { name: '갤러리 열기' })
 const maps = () => screen.queryByRole('region', { name: '세션 웨이퍼 맵' })
 const card = (name: string) => screen.queryByRole('region', { name })
-const mode = (name: string) => screen.getByRole('button', { name })
 
 it('stays out of a session without maps, plain tables, plots and CSV included', async () => {
   const report = mapResult('c', '주별 수율', [['수율 표', 'html', 'text/html'], ['산점도', 'html', 'text/html'], ['CSV', 'file', 'text/csv']])
   const { listings } = renderGallery({ parent: [report, { ...lots, is_wafer_map: false }] })
   await waitFor(() => expect(listings()).toBe(1))
   await act(async () => {})
-  expect(screen.queryByRole('group', { name: '갤러리 보기 방식' })).toBeNull()
   expect(screen.queryByRole('button', { name: '갤러리 열기' })).toBeNull()
   expect(screen.queryByRole('complementary')).toBeNull()
 })
-it('counts the maps and marks only the current mode', async () => {
+it('counts the maps in a bar that only opens the drawer', async () => {
   renderGallery({ parent: [lots, matrix] })
-  expect(await screen.findByText('웨이퍼 맵 2건')).toBeTruthy()
-  const pressed = () => within(screen.getByRole('group', { name: '갤러리 보기 방식' })).getAllByRole('button').map(button => [button.textContent, button.getAttribute('aria-pressed')])
-  expect(pressed()).toEqual([['A 서랍', 'true'], ['B 분할', 'false'], ['C 비교', 'false']])
-  fireEvent.click(mode('C 비교'))
-  expect(pressed()).toEqual([['A 서랍', 'false'], ['B 분할', 'false'], ['C 비교', 'true']])
+  const bar = (await screen.findByText('웨이퍼 맵 2건')).parentElement!
+  expect(within(bar).getAllByRole('button').map(button => button.textContent)).toEqual(['갤러리 열기'])
+})
+it('leaves neither bar, backdrop nor panel in inline mode, and brings the drawer back closed', async () => {
+  const { container, listings } = renderGallery({ parent: [lots, matrix] })
+  fireEvent.click(await openButton())
+  act(() => setGalleryMode('inline'))
+  expect(container.querySelector('.web-gallery-bar, .web-gallery-backdrop, .web-gallery-panel')).toBeNull()
+  act(() => setGalleryMode('drawer'))
+  expect(await openButton()).toBeTruthy()
+  expect(maps()).toBeNull()
+  expect(listings()).toBe(1)
+})
+it('pages through every wafer in a drawer card, in as many columns as the drawer holds', async () => {
+  setElementWidth(700)
+  const { fetcher } = renderGallery({ parent: [dieResult('d', '개별 맵', 35)] })
+  fireEvent.click(await openButton())
+  const wafers = () => within(card('개별 맵')!).getAllByRole('button', { name: /확대$/ })
+  fireEvent.click(await screen.findByRole('button', { name: '더 보기 (27장)' }))
+  expect(wafers()).toHaveLength(24)
+  fireEvent.click(screen.getByRole('button', { name: '다음' }))
+  await waitFor(() => expect(wafers()).toHaveLength(11))
+  expect(waferOffsets(fetcher)).toEqual([0, 24])
 })
 it('reports a failed listing once, outside the closed drawer, and recovers on retry', async () => {
   const view = renderGallery({ parent: [lots] })
@@ -43,7 +59,7 @@ it('reports a failed listing once, outside the closed drawer, and recovers on re
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('keeps every LOT tile and the opened matrix in a drawer that starts closed', async () => {
+it('keeps every PNG tile and the opened matrix in a drawer that starts closed', async () => {
   renderGallery({ parent: [lots, matrix] })
   const open = await openButton()
   expect(maps()).toBeNull()
@@ -86,10 +102,9 @@ it('consumes the Escape that closes the drawer, so it cannot also stop a running
   expect(maps()).toBeNull()
   expect(onEscape).not.toHaveBeenCalled()
 })
-it.each(['A 서랍', 'C 비교'])('%s: a jump from the chat opens the drawer on that card', async name => {
+it('a jump from the chat opens the drawer on that card', async () => {
   renderGallery({ parent: [lots, matrix] }, link(matrix))
   await openButton()
-  fireEvent.click(mode(name))
   // The scroll must happen once the card is reachable, not while the drawer is still closed.
   const scrolled: boolean[] = []
   HTMLElement.prototype.scrollIntoView = function () { scrolled.push(card('설비 매트릭스') === this) }
@@ -98,72 +113,13 @@ it.each(['A 서랍', 'C 비교'])('%s: a jump from the chat opens the drawer on 
   expect(document.activeElement).toBe(card('설비 매트릭스'))
 })
 
-it('split shows the newest result and swaps to the one picked below', async () => {
-  stubGalleryDom({ wide: true })
-  setGalleryMode('split')
-  renderGallery({ parent: [lots, matrix] })
-  const picker = await screen.findByRole('group', { name: '결과 선택' })
-  expect(card('설비 매트릭스')).toBeTruthy()
-  expect(card('LOT별 맵')).toBeNull()
-  expect(screen.queryByRole('button', { name: '갤러리 열기' })).toBeNull()
-  fireEvent.click(within(picker).getByRole('button', { name: 'LOT별 맵' }))
-  expect(card('LOT별 맵')).toBeTruthy()
-  expect(card('설비 매트릭스')).toBeNull()
-  expect(within(picker).getByRole('button', { name: 'LOT별 맵' }).getAttribute('aria-pressed')).toBe('true')
-})
-it('split follows new results until one is picked, by a jump too, and then keeps it', async () => {
-  stubGalleryDom({ wide: true })
-  setGalleryMode('split')
-  const sessions = { parent: [lots] }
-  const view = renderGallery(sessions, link(lots))
-  await waitFor(() => expect(card('LOT별 맵')).toBeTruthy())
-  sessions.parent = [lots, matrix]
-  act(() => view.completeTool())
-  await waitFor(() => expect(card('설비 매트릭스')).toBeTruthy())
-  fireEvent.click(await screen.findByRole('button', { name: 'LOT1 · 갤러리에서 보기' }))
-  expect(document.activeElement).toBe(card('LOT별 맵'))
-  sessions.parent = [lots, matrix, mapResult('d', '세 번째', [png('LOT9')])]
-  act(() => view.completeTool())
-  expect(await screen.findByText('웨이퍼 맵 3건')).toBeTruthy()
-  expect(card('LOT별 맵')).toBeTruthy()
-  expect(card('세 번째')).toBeNull()
-})
-it('split in a narrow window works as the drawer', async () => {
-  setGalleryMode('split')
-  renderGallery({ parent: [lots, matrix] })
-  const open = await openButton()
-  expect(maps()).toBeNull()
-  fireEvent.click(open)
-  expect(card('LOT별 맵')).toBeTruthy()
-  expect(card('설비 매트릭스')).toBeTruthy()
-})
-it('switches modes without another listing or reloading an opened matrix', async () => {
-  stubGalleryDom({ wide: true })
-  const { listings } = renderGallery({ parent: [lots, matrix] })
-  await openButton()
-  const frame = document.querySelector('iframe')
-  expect(frame).toBeTruthy()
-  for (const name of ['B 분할', 'C 비교', 'A 서랍']) {
-    fireEvent.click(mode(name))
-    expect(document.querySelector('iframe')).toBe(frame)
-  }
-  expect(listings()).toBe(1)
-})
-it('closes the drawer and forgets the picked result on another session', async () => {
+it('closes the drawer on another session', async () => {
   const other = mapResult('e', '다른 세션', [png('LOT5')])
   const view = renderGallery({ parent: [lots, matrix], child: [lots, matrix, other] })
   fireEvent.click(await openButton())
   view.switchSession('child')
   expect(await screen.findByText('웨이퍼 맵 3건')).toBeTruthy()
   expect(maps()).toBeNull()
-  cleanup()
-  stubGalleryDom({ wide: true })
-  setGalleryMode('split')
-  const split = renderGallery({ parent: [lots, matrix], child: [lots, matrix] })
-  fireEvent.click(within(await screen.findByRole('group', { name: '결과 선택' })).getByRole('button', { name: 'LOT별 맵' }))
-  split.switchSession('child')
-  await waitFor(() => expect(card('설비 매트릭스')).toBeTruthy())
-  expect(card('LOT별 맵')).toBeNull()
 })
 it('starts closed again after the panel was removed while open', async () => {
   const view = renderGallery({ parent: [lots] })

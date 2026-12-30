@@ -42,6 +42,11 @@ auxiliary:
 curator:
   enabled: false
 
+# Hermes defaults to 10 parallel helpers. Each one spends the shared model key and opens its own Oracle
+# queries, so new homes start inside the 1-5 the settings menu offers.
+delegation:
+  max_concurrent_children: 3
+
 # Y-Agent has its own welcome: no Hermes self-introduction or profile offer on the first message.
 onboarding:
   first_contact: "off"

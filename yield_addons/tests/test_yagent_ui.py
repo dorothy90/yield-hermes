@@ -45,6 +45,9 @@ def _dashboard(seen, config):
     async def get_config(request):
         return web.json_response(config)
 
+    async def model_info(request):
+        return web.json_response({"provider": "openrouter", "model": "glm", "capabilities": {}})
+
     async def list_mcp(request):
         return web.json_response({"servers": [
             {"name": name, "env": {key: "***" for key in cfg.get("env", {})}} for name, cfg in config["mcp_servers"].items()]})
@@ -53,6 +56,7 @@ def _dashboard(seen, config):
     app.router.add_get("/api/skills", skills)
     app.router.add_get("/api/skills/content", skill_content)
     app.router.add_get("/api/config", get_config)
+    app.router.add_get("/api/model/info", model_info)
     app.router.add_get("/api/mcp/servers", list_mcp)
     app.router.add_route("*", "/{tail:.*}", record)
     return app
@@ -206,6 +210,71 @@ async def test_path_shaped_names_reach_the_original_api_intact(screens):
         assert [(m, p, b) for m, p, b, _ in seen] == [
             ("PUT", "/api/skills/toggle", {"name": "team/notes", "enabled": False}),
             ("POST", "/api/mcp/servers/a%2Fb/test", None)]
+    finally:
+        await client.close()
+        await upstream.close()
+
+
+MODELS = "/harness/settings/models"
+GLM, KIMI, QWEN = ({"provider": "openrouter", "model": name} for name in ("glm", "kimi", "qwen"))
+LOCAL = {"provider": "custom", "model": "local", "base_url": "http://llm.internal/v1"}
+
+
+@run
+async def test_models_without_an_allowlist_offer_only_the_current_one(screens, monkeypatch):
+    client, upstream, _, _ = await _client(screens)
+    try:
+        # The shipped file, then one an operator broke: both leave the current model alone.
+        broken = screens / "broken.yaml"
+        broken.write_text("- provider: [")
+        for path in (yagent_ui.MODEL_CHOICES, broken):
+            monkeypatch.setattr(yagent_ui, "MODEL_CHOICES", path)
+            body = await (await client.get(MODELS, cookies={"lastuser": "E1"})).json()
+            assert body == {"current": GLM, "fallbacks": [], "choices": [GLM]}
+    finally:
+        await client.close()
+        await upstream.close()
+
+
+@run
+async def test_models_outside_the_allowlist_are_refused_and_nothing_is_written(screens, monkeypatch):
+    allowlist = screens / "models.yaml"
+    allowlist.write_text("- {provider: openrouter, model: kimi, label: Kimi}\n- {provider: openrouter, model: qwen}\n")
+    monkeypatch.setattr(yagent_ui, "MODEL_CHOICES", allowlist)
+    client, upstream, seen, _ = await _client(screens, config={"fallback_providers": [LOCAL]})
+    try:
+        cookies = {"lastuser": "E1"}
+        body = await (await client.get(MODELS, cookies=cookies)).json()
+        assert body["choices"] == [GLM, {**KIMI, "label": "Kimi"}, QWEN]
+        assert body["fallbacks"] == [{"provider": "custom", "model": "local"}]
+        other = {"provider": "openrouter", "model": "opus"}
+        for refused in ({"main": other}, {"main": "kimi"}, {"main": KIMI, "fallbacks": [other]}, {"fallbacks": [GLM]},
+                        {"fallbacks": [KIMI, KIMI]}, {"fallbacks": [KIMI, QWEN, LOCAL]}, {"fallbacks": None}, {}):
+            assert (await client.put(MODELS, json=refused, cookies=cookies)).status == 400, refused
+        assert seen == []
+    finally:
+        await client.close()
+        await upstream.close()
+
+
+@run
+async def test_model_choices_are_saved_through_the_original_api(screens, monkeypatch):
+    allowlist = screens / "models.yaml"
+    allowlist.write_text("- {provider: openrouter, model: kimi}\n- {provider: openrouter, model: qwen}\n")
+    monkeypatch.setattr(yagent_ui, "MODEL_CHOICES", allowlist)
+    client, upstream, seen, _ = await _client(screens, config={"fallback_providers": [KIMI, LOCAL]})
+    try:
+        cookies = {"lastuser": "E1"}
+        # A stored fallback outside the allowlist stays, with the fields the screen never saw.
+        kept = {"provider": "custom", "model": "local"}
+        assert (await client.put(MODELS, json={"fallbacks": [kept, QWEN]}, cookies=cookies)).status == 200
+        assert [call[:3] for call in seen] == [("PUT", "/api/config", {"config": {"fallback_providers": [LOCAL, QWEN]}})]
+        seen.clear()
+        # The new main model may not stay its own fallback.
+        assert (await client.put(MODELS, json={"main": KIMI}, cookies=cookies)).status == 200
+        assert [call[:3] for call in seen] == [
+            ("POST", "/api/model/set", {"scope": "main", **KIMI, "confirm_expensive_model": True}),
+            ("PUT", "/api/config", {"config": {"fallback_providers": [LOCAL]}})]
     finally:
         await client.close()
         await upstream.close()

@@ -21,7 +21,7 @@ export async function responseError(response: Response): Promise<Error & { statu
   return Object.assign(new Error(detail), { status: response.status })
 }
 export async function requestJson<T>(fetcher: typeof fetch, path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
-  if (!path.startsWith('/api/') || path.includes('\\')) throw new Error('Expected a same-origin API path')
+  if (!/^\/(?:api|harness)\//.test(path) || path.includes('\\')) throw new Error('Expected a same-origin API path')
   const response = await fetcher(path, {method, credentials:'same-origin', redirect:'error', signal,
     ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})
   if (!response.ok) throw await responseError(response)
@@ -70,6 +70,13 @@ export async function downloadArtifact(
     link.click()
     return {saved:true}
   } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(blob), 30_000) }
+}
+/** The map and matrix refs of a result that belong to it, once each. Other tables, plots and files stay in chat. */
+export function waferRefs(result: ResultSummary) {
+  const refs = [...new Map(result.artifact_refs.filter(ref => ['wafer-map', 'matrix'].includes(ref.kind) && validArtifactRef(ref, result)).map(ref => [ref.artifact_id, ref])).values()]
+  return {refs,
+    htmlRefs: refs.filter(ref => ref.mime.split(';')[0].trim() === 'text/html'),
+    previews: refs.filter(ref => ref.mime.startsWith('image/'))}
 }
 export function validArtifactRef(ref: ArtifactRef, result: ResultSummary): boolean {
   const url = artifactUrl(ref.href)

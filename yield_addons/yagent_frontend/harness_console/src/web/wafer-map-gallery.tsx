@@ -60,7 +60,7 @@ export function ZoomDialog({ label, trigger, dismiss, className = '', children }
   </dialog>, document.body)
 }
 
-/** Published map PNGs (one per LOT) as tiles; a tile opens its original at full size. */
+/** Published map PNGs as tiles; a tile opens its original at full size. */
 export function WaferPngTiles({ refs }: { refs: ArtifactRef[] }) {
   const [zoom, setZoom] = useState<ZoomSelection<ArtifactRef> | null>(null)
   const image = (ref: ArtifactRef) => <img src={relativeUrl(artifactUrl(ref.href)!)} alt={ref.title} loading="lazy"/>

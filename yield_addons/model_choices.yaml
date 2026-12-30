@@ -1,0 +1,5 @@
+# Models an employee may pick in 설정 > 모델 (yagent_ui.py reads this file on every request).
+# The employee's current model is always offered too, so the empty list shows it read-only.
+# One row per model, provider and model spelled as in config.yaml:
+#   - {provider: openrouter, model: z-ai/glm-5.3-flash, label: GLM 5.3 Flash}
+[]

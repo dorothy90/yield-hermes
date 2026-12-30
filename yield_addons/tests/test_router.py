@@ -8,6 +8,7 @@ import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router
@@ -428,3 +429,38 @@ def test_bwrap_reads_and_runs_a_shared_runtime_outside_the_repo_but_cannot_write
     seen, stderr = _shared_probe("bwrap", tmp_path, fake_runtime)
     assert seen == ["yes", "yes", "no"], stderr
     assert not (fake_runtime["tools_dir"] / "new.txt").exists()
+
+
+def test_restart_keeps_what_an_employee_chose_in_settings(tmp_path):
+    chosen = {
+        "model": {"default": "kept/model", "provider": "openrouter"},
+        "fallback_providers": [{"provider": "openrouter", "model": "kept/spare"}],
+        "display": {"personality": "concise", "show_reasoning": False},
+        "memory": {"memory_enabled": False, "user_profile_enabled": False},
+        "compression": {"enabled": False},
+        "approvals": {"mode": "manual"},
+        "delegation": {"max_concurrent_children": 5},
+    }
+    proxy = _router(tmp_path, "none")
+    home = proxy.workspace("T9000001") / ".hermes"
+    (home / "memories").mkdir(parents=True)
+    texts = {home / "SOUL.md": "identity\n<!-- yagent:personal:start -->\nmine\n<!-- yagent:personal:end -->\n",
+             home / "memories" / "MEMORY.md": "remembered"}
+    for path, text in texts.items():
+        path.write_text(text, encoding="utf-8")
+    config = home / "config.yaml"
+    stale = {"platform_toolsets": {"cli": router.PREVIOUS_TOOLSETS}}  # makes the first start rewrite the file
+    config.write_text(yaml.safe_dump({**chosen, **stale}), encoding="utf-8")
+    before = config.read_bytes()
+    for _ in range(2):
+        proxy._prepare_home("T9000001")
+        settings = yaml.safe_load(config.read_text(encoding="utf-8"))
+        assert {key: settings[key] for key in chosen} == chosen
+        assert all(path.read_text(encoding="utf-8") == text for path, text in texts.items())
+    assert config.read_bytes() != before
+
+
+def test_new_homes_start_inside_the_delegation_range_of_the_settings_menu(tmp_path):
+    _, home = _router(tmp_path, "none")._prepare_home("T9000002")
+    settings = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
+    assert 1 <= settings["delegation"]["max_concurrent_children"] <= 5

@@ -6,7 +6,7 @@ import { MarkdownTextContent } from '@/components/assistant-ui/markdown-text'
 import { renderMediaTags } from '@/lib/chat-messages/parts'
 import type { HermesGateway } from '@/api/client'
 import { ArtifactPresentationProvider,summaryKey } from './artifact-presentation'
-import { SessionWaferGallery } from './session-wafer-gallery'
+import { SessionWaferGallery, SessionWaferListing } from './session-wafer-gallery'
 import { WebPresentationProvider } from './presentation'
 import { employeeKey } from './yield-api'
 
@@ -31,7 +31,7 @@ it('leaves map PNG and HTML in chat as gallery jumps only, and renders one resul
   return Response.json({result_id:rid,table_id:table,complete:true,total_rows:1,offset:0,rows:table==='wafer_map_groups' ? [{group_id:'g',wafer_count:1,fail_rate:0}] : [{group_id:'g',row:0,col:0,fail_rate:0}]})
  })
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
- const tree=wrapper(fetcher,<><div data-testid="inline"><MarkdownTextContent isRunning={false} text={'![Map PNG]('+href('01')+')\n\n[Map HTML]('+href('02')+')'}/></div><SessionWaferGallery storedId="child" runtimeId="runtime" gateway={gateway} fetcher={fetcher}/></>,client)
+ const tree=wrapper(fetcher,<><div data-testid="inline"><MarkdownTextContent isRunning={false} text={'![Map PNG]('+href('01')+')\n\n[Map HTML]('+href('02')+')'}/></div><SessionWaferListing storedId="child" runtimeId="runtime" gateway={gateway} fetcher={fetcher}/><SessionWaferGallery storedId="child" fetcher={fetcher}/></>,client)
  const view=render(tree)
  await waitFor(()=>expect(view.container.querySelectorAll('canvas')).toHaveLength(1))
  const inline=screen.getByTestId('inline')
@@ -44,8 +44,7 @@ it('leaves map PNG and HTML in chat as gallery jumps only, and renders one resul
  const gallery=view.container.querySelector<HTMLElement>('.web-session-maps')!
  expect(within(gallery).getByText('Partial map · partial')).toBeTruthy()
  expect(within(gallery).getByLabelText('데이터 범위').textContent).toContain('그룹 누락 1건')
- expect(screen.getByRole('link',{name:'map.png'}).getAttribute('href')).toBe(href('01'))
- expect(screen.getAllByRole('link',{name:'map.html'})).toHaveLength(1)
+ expect([...gallery.querySelectorAll('.web-wafer-menu li')].map(item=>item.textContent)).toEqual(['map.png','map.html'])
  expect(fetcher.mock.calls.filter(([path])=>path.includes('table_id='))).toHaveLength(2)
  expect(client.getQueryData([employeeKey(),sid,rid])).toBeTruthy()
  expect(globalFetch).not.toHaveBeenCalled()
@@ -56,7 +55,7 @@ it('leaves map PNG and HTML in chat as gallery jumps only, and renders one resul
 it('draws the same PNG once, in the gallery, when a result has no canvas data',async()=>{
  const lots={...result,artifact_refs:[png],tables:[]}
  const fetcher=vi.fn().mockImplementation(async(path:string)=>Response.json(path.includes('/sessions/') ? {session_id:sid,results:[lots]} : lots))
- const view=render(wrapper(fetcher,<><MarkdownTextContent isRunning={false} text={'![Map PNG]('+href('01')+')'}/><SessionWaferGallery storedId={sid} runtimeId="runtime" gateway={gateway} fetcher={fetcher}/></>))
+ const view=render(wrapper(fetcher,<><MarkdownTextContent isRunning={false} text={'![Map PNG]('+href('01')+')'}/><SessionWaferListing storedId={sid} runtimeId="runtime" gateway={gateway} fetcher={fetcher}/><SessionWaferGallery storedId={sid} fetcher={fetcher}/></>))
  expect(await screen.findByRole('button',{name:'Map PNG · 갤러리에서 보기'})).toBeTruthy()
  const image=await screen.findByRole('img')
  expect(image.getAttribute('src')).toBe(href('01'))

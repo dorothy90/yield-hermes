@@ -3,7 +3,9 @@
 Read-only views of the results the yield tools published (``results.publish``): product codes, the
 results of a stored session, table pages, artifact files and packed matrix-panel byte ranges.
 ``/wafer-items`` lists the wafers this employee registered in chat (``wafer_items.py``) with their maps, and
-is the only part that writes: rename, delete, unregister. The router checks Origin on those methods.
+is the only part that changes user data: rename, delete, unregister. The router checks Origin on those methods.
+``/results/{id}/wafers`` writes one derived cache, ``wafer_tiles.*``, inside the result's own directory when the
+result was published without it.
 
 Isolation: each employee has a dashboard of their own, so this process only sees that employee's
 results root and ``state.db``. On top of that every result is served only when its ``meta.session_id``
@@ -20,6 +22,7 @@ import importlib.util
 import json
 import re
 import sqlite3
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
@@ -45,6 +48,7 @@ SCRIPT_FREE_HTML_CSP = ("sandbox; default-src 'none'; img-src data:; style-src '
 HTML_CSP_BY_KIND = {"wads-report": SCRIPT_FREE_HTML_CSP}
 PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 MAP_WORKERS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="yield-item-maps")  # slow maps starve nothing else
+TILES_LOCK = threading.Lock()  # sidecar builds are rare: one at a time is enough
 
 
 @functools.cache
@@ -195,6 +199,26 @@ class Result:
                 "total_rows": total, "complete": table["complete"], "missing_reason": table.get("missing_reason"),
                 "truncated": offset > 0 or offset + len(rows) < total, "scope": self.meta.get("scope") or {}}
 
+    def wafers(self, offset: int, limit: int) -> dict:
+        """One page of per-wafer tiles, in display order. 404 for a result without individual wafer maps."""
+        table = next((t for t in self.meta["tables"] if t["table_id"] == "wafer_map_dies"), None)
+        if table is None or not table["total_rows"]:
+            raise _not_found()
+        tiles = _plugin_module("wafer_tiles")
+        head = tiles.header(self.directory)
+        if head is None:
+            self.file(tiles.DIES)
+            with TILES_LOCK:
+                head = tiles.header(self.directory) or tiles.build(self.directory, self.meta.get("scope") or {})
+        if head is None:
+            raise _not_found()
+        self.file(tiles.HEADER)
+        self.file(tiles.TILES)
+        rows = tiles.page(self.directory, offset, limit)
+        return {"result_id": self.meta["result_id"], "session_id": self.meta["session_id"], "total": head["total"],
+                "offset": offset, "limit": limit, "color_mode": head["color_mode"], "legend": head["legend"],
+                "wafers": [dict(row, index=offset + i) for i, row in enumerate(rows)]}
+
 
 def _root() -> Path:
     """The results root the tools write to (``results.results_root``, read per request), resolved. The
@@ -265,6 +289,17 @@ async def result(result_id: str, session_id: str, table_id: str | None = None,
     if table_id is None:
         return found.summary()
     return await asyncio.to_thread(found.page, table_id, offset, limit)
+
+
+@router.get("/results/{result_id}/wafers")
+async def result_wafers(result_id: str, session_id: str,
+                        offset: int = Query(0, ge=0), limit: int = Query(24, ge=1, le=60)):
+    found = await asyncio.to_thread(owned_result, result_id, session_id)
+    try:
+        body = await asyncio.to_thread(found.wafers, offset, limit)
+    except OSError as exc:  # the sidecar cannot be written, e.g. a read-only results root
+        raise _not_found() from exc
+    return JSONResponse(body, headers=PRIVATE)
 
 
 @router.api_route("/artifacts/{artifact_id}", methods=["GET", "HEAD"])

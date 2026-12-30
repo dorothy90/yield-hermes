@@ -2,7 +2,8 @@
 
 Replaces the harness result store (MongoDB) with plain files. Each call gets
 ``<workdir>/yield_results/<result_id>/``: ``meta.json``, one ``<table>.jsonl`` + ``<table>.csv``
-per table, and the HTML/PNG artifacts. Later calls in the same session resolve ``result_id``
+per table, and the HTML/PNG artifacts; individual wafer maps also get the ``wafer_tiles.*`` sidecar that the
+PNGs and the web gallery draw (``wafer_tiles.py``). Later calls in the same session resolve ``result_id``
 references (``lot_result_id``, ``report_scope_id``, table memberships) from those files.
 """
 from __future__ import annotations
@@ -22,13 +23,13 @@ from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from .domain.bin_mapping import PASS_BIN
+from . import wafer_tiles
 from .tools.types import ResultTable, StreamedResultTable
 
 RESULTS_DIRNAME = "yield_results"
 MAX_PNG_PANELS = 24
-MAX_LOT_WAFERS = 25  # one raw bin map PNG per lot, 5x5
-MAX_LOT_PNGS = 12
+PNG_WAFERS = 25  # one raw bin map PNG, 5x5, packed across lots
+MAX_WAFER_PNGS = 12
 MAX_TITLE_LABEL = 40
 MANIFEST = "artifacts.json"
 MANIFEST_VERSION = 1
@@ -226,15 +227,14 @@ def _read_jsonl(path: Path):
             yield json.loads(line)
 
 
-def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
-    """Static PNG wafer maps for the die table (pass/fail per die) and the cummap cells (fail rate)."""
+def render_wafer_pngs(directory: Path, obs: Observation, tiles: dict | None) -> list[PublicFile]:
+    """Static PNG wafer maps: ``tiles`` (the ``wafer_tiles`` header) in display order, and the cummap cells."""
     tables = {t.table_id for t in obs.tables if t.total_rows}
     refs = []
-    if "wafer_map_dies" in tables:
-        from .tools.load_wafer_maps import (FAIL_COLOR_TESTS, OTHER_COLOR, OTHER_LABEL, PASS_COLOR, PASS_LABEL,
-                                            fail_class)
+    if tiles:
+        from .tools.load_wafer_maps import FAIL_COLOR_TESTS, OTHER_LABEL, PASS_LABEL
 
-        # Maps of one lot called for different fails or tests are told apart by the call's map_label and test.
+        # Maps of the same wafers called for different fails or tests are told apart by the call's map_label and test.
         filters = obs.scope.get("filters") or {}
         label, oper = filters.get("map_label"), filters.get("oper")
         # Decomposed Hangul (NFD, e.g. from a macOS file name) has jamo no font here draws: compose before cutting.
@@ -246,37 +246,33 @@ def render_wafer_pngs(directory: Path, obs: Observation) -> list[PublicFile]:
         named = test and label and re.search(rf"(?<![A-Za-z0-9]){re.escape(test)}(?![A-Za-z0-9])", label,
                                    re.IGNORECASE)
         lead = f"{label} · {'' if named else plain_lead}" if label else plain_lead
-        fail_colors = obs.scope.get("bin_fail_colors") or {}
-        applied = fail_colors.get("status") == "applied"
-        lots: dict[str, dict[int, list[tuple[int, int, Any]]]] = {}
-        all_lots = set()
-        for row in _read_jsonl(directory / "wafer_map_dies.jsonl"):
-            all_lots.add(row["lot_id"])
-            if row["lot_id"] in lots or len(lots) < MAX_LOT_PNGS:
-                value = fail_class(row, fail_colors["codes"]) if applied else (
-                    0.0 if row["bin"] == PASS_BIN * 2 else 1.0)
-                lots.setdefault(row["lot_id"], {}).setdefault(row["wf_id"], []).append((row["row"], row["col"], value))
-        for number, (lot, wafers) in enumerate(lots.items(), 1):
-            shown = sorted(wafers)[:MAX_LOT_WAFERS]
-            panels = {f"{lot} / WF {wf}": wafers[wf] for wf in shown}
+        shown = wafer_tiles.page(directory, 0, PNG_WAFERS * MAX_WAFER_PNGS)
+        measured = Counter((tile["lot_id"], tile["wf_id"]) for tile in shown)
+        by_name = tiles["color_mode"] == "fail_name"
+        for start in range(0, len(shown), PNG_WAFERS):
+            panels: dict[str, list[tuple[int, int, float]]] = {}
+            for tile in shown[start:start + PNG_WAFERS]:
+                panel = f"{tile['lot_id']} / WF {tile['wf_id']}"
+                if measured[tile["lot_id"], tile["wf_id"]] > 1:
+                    panel += f"\n{tile['end_tm']}"
+                    if panel in panels:
+                        panel += f" · {tile['measurement_id']}"
+                panels[panel] = wafer_tiles.cells(tile)
             legend = None
-            if applied:
-                # Legend (and category index) covers only what these panels draw: pass, fails by PRMT_SEQ, unclassified.
-                fails = fail_colors["fails"]
+            if by_name:
+                # Legend (and category index) covers only what these panels draw.
                 counts = Counter(cell[2] for cells in panels.values() for cell in cells)
-                names = sorted((n for n in counts if n in fails), key=lambda n: (fails[n]["seq"], n))
-                names = [PASS_LABEL] * (PASS_LABEL in counts) + names + [OTHER_LABEL] * (OTHER_LABEL in counts)
-                colors = {**{n: fails[n]["color"] for n in fails}, PASS_LABEL: PASS_COLOR, OTHER_LABEL: OTHER_COLOR}
+                drawn = [entry for entry in tiles["legend"] if entry["index"] in counts]
                 english = {PASS_LABEL: "PASS", OTHER_LABEL: "OTHER (unclassified)"}
-                legend = [(f"{english.get(n, n)} ({counts[n]})", colors[n]) for n in names]
-                index = {n: i for i, n in enumerate(names)}
-                panels = {key: [(r, c, index[n]) for r, c, n in cells] for key, cells in panels.items()}
-            title = f"{lot} wafer bin maps by fail name" if applied else f"{lot} wafer bin maps (red = fail)"
-            if len(wafers) > len(shown):
-                title += f" ({len(shown)}/{len(wafers)} wafers)"
-            if number == len(lots) and len(all_lots) > len(lots):
-                title += f" (PNG {len(lots)}/{len(all_lots)} lots)"
-            refs.append(_render_panels(directory / f"wafer_binmaps_{number:02d}_{_slug(lot)}.png", lead + title,
+                legend = [(f"{english.get(e['name'], e['name'])} ({counts[e['index']]})", e["color"]) for e in drawn]
+                values = {entry["index"]: position for position, entry in enumerate(drawn)}
+            else:
+                values = {1: 0.0, 2: 1.0}
+            panels = {key: [(r, c, values[k]) for r, c, k in cells] for key, cells in panels.items()}
+            title = "wafer bin maps by fail name" if by_name else "wafer bin maps (red = fail)"
+            if tiles["total"] > PNG_WAFERS:
+                title += f" ({start + 1}-{start + len(panels)} of {tiles['total']} wafers)"
+            refs.append(_render_panels(directory / f"wafer_binmaps_{start // PNG_WAFERS + 1:02d}.png", lead + title,
                                        panels, legend, max_cols=5, plain_title=plain_lead + title))
     if "wafer_map_cells" in tables:
         labels = {g.get("group_id"): str(g.get("label") or g.get("group_id"))
@@ -439,7 +435,8 @@ def publish(store: LocalResultStore, *, session_id: str, run_id: str, tool_name:
                                 result_id=result_id)
     directory = store.root / obs.result_id
     html = write_artifacts(directory, result.artifacts, tool_name)
-    pngs = render_wafer_pngs(directory, obs) if tool_name == "load_wafer_maps" else []
+    tiles = wafer_tiles.build(directory, obs.scope) if tool_name == "load_wafer_maps" else None
+    pngs = render_wafer_pngs(directory, obs, tiles) if tool_name == "load_wafer_maps" else []
     csvs = [PublicFile(f"{ref.title} (CSV)", "text/csv", "file", csv_paths[ref.table_id], table_id=ref.table_id)
             for ref in obs.tables]
     entries = write_manifest(directory, obs, pngs + html + csvs)

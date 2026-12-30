@@ -6,7 +6,7 @@ import { MarkdownTextContent } from '@/components/assistant-ui/markdown-text'
 import type { HermesGateway } from '@/api/client'
 import { ArtifactPresentationProvider } from './artifact-presentation'
 import { WebPresentationProvider } from './presentation'
-import { SessionWaferGallery } from './session-wafer-gallery'
+import { SessionWaferGallery, SessionWaferListing } from './session-wafer-gallery'
 import type { ArtifactRef,ResultSummary } from './yield-api'
 
 const sid='20261206_153127_d1dc95'
@@ -16,7 +16,7 @@ function result(rid:string,kind:'wafer-map'|'matrix',title:string):ResultSummary
   artifact_id:rid+'.'+n,result_id:rid,session_id:sid,title,filename:n+(mime==='text/html' ? '.html' : '.png'),
   mime,kind:refKind,href:'/api/plugins/yield/artifacts/'+rid+'.'+n+'?session_id='+sid,markdown:'',
  })
- return {result_id:rid,session_id:sid,run_id:'run',tool_name:'load_wafer_maps',status:'success',summary:title,
+ return {result_id:rid,session_id:sid,run_id:'run',tool_name:'load_wafer_maps',status:'success',summary:title+' 요약',
   scope:{},source_result_ids:[],tables:[],is_wafer_map:true,artifact_refs:[ref('01','image/png','wafer-map'),ref('02','text/html',kind)]}
 }
 const bin=result(binId,'wafer-map','Bin map'),matrix=result(matrixId,'matrix','Inline matrix')
@@ -34,7 +34,8 @@ function setup(results=[bin,matrix],answer='') {
  const view=render(<QueryClientProvider client={client}><ArtifactPresentationProvider fetcher={fetcher}><WebPresentationProvider>
   <ThreadRuntime messages={[]}>
    {answer && <MarkdownTextContent isRunning={false} text={answer}/>}
-   <SessionWaferGallery storedId={sid} runtimeId="runtime" gateway={gateway} fetcher={fetcher}/>
+   <SessionWaferListing storedId={sid} runtimeId="runtime" gateway={gateway} fetcher={fetcher}/>
+   <SessionWaferGallery storedId={sid} fetcher={fetcher}/>
   </ThreadRuntime>
  </WebPresentationProvider></ArtifactPresentationProvider></QueryClientProvider>)
  return {...view,fetcher,refresh:()=>refresh()}
@@ -43,8 +44,8 @@ it('opens a matrix by default and bin-map HTML one click away, replacing the PNG
  const {container,fetcher}=setup()
  await waitFor(()=>expect(container.querySelectorAll('img')).toHaveLength(1))
  expect(container.querySelectorAll('iframe')).toHaveLength(1)
- const binOpen=screen.getByRole('button',{name:'맵 열기: Bin map'})
- const matrixOpen=screen.getByRole('button',{name:'매트릭스 열기: Inline matrix'})
+ const binOpen=screen.getByRole('button',{name:'맵 열기'})
+ const matrixOpen=screen.getByRole('button',{name:'매트릭스 열기'})
  expect(binOpen.getAttribute('aria-pressed')).toBe('false')
  fireEvent.click(binOpen)
  const binFrame=screen.getByTitle('Bin map') as HTMLIFrameElement
@@ -81,7 +82,7 @@ it('shows only the BIN maps of a report in the gallery, and only its tables and 
  const {container}=setup([report],[table,plot,map].map(ref=>`[${ref.title}](${ref.href})`).join('\n\n'))
  const gallery=await screen.findByRole('region',{name:'세션 웨이퍼 맵'})
  expect((await within(gallery).findByTitle('BIN CUMMAP')).getAttribute('src')).toBe(map.href)
- expect(within(gallery).getAllByRole('link',{name:/수율|산점도|BIN/}).map(link=>link.textContent)).toEqual(['BIN CUMMAP'])
+ expect([...gallery.querySelectorAll('.web-wafer-menu li')].map(item=>item.textContent)).toEqual(['BIN CUMMAP'])
  expect(await screen.findByRole('button',{name:'BIN CUMMAP · 갤러리에서 보기'})).toBeTruthy()
  await waitFor(()=>expect([...container.querySelectorAll('iframe')].filter(frame=>!gallery.contains(frame)).map(frame=>frame.title)).toEqual(['주별 수율','산점도']))
  expect(gallery.querySelectorAll('iframe')).toHaveLength(1)
@@ -106,7 +107,7 @@ it('draws a published execute_code image once in chat and leaves it out of the g
 it('offers every owned HTML ref and keeps only the selected frame mounted',async()=>{
  const extra={...matrix.artifact_refs[1],artifact_id:matrixId+'.07',href:matrix.artifact_refs[1].href.replace('.02?', '.07?'),kind:'wafer-map' as const,title:'Alternate map'}
  const {container}=setup([{...matrix,artifact_refs:[...matrix.artifact_refs,extra]}])
- fireEvent.click(await screen.findByRole('button',{name:'맵 열기: Alternate map'}))
+ fireEvent.click(await screen.findByRole('button',{name:'맵 열기'}))
  expect(container.querySelectorAll('iframe')).toHaveLength(1)
  expect(screen.getByTitle('Alternate map').getAttribute('src')).toBe(extra.href)
  expect(container.querySelector('img,canvas')).toBeNull()
@@ -135,5 +136,5 @@ it('scrolls and focuses the result card from the inline gallery control',async()
  expect(scroll).toHaveBeenCalledWith(expect.objectContaining({block:'start'}))
  expect(document.activeElement).toBe(card)
  expect(card.tabIndex).toBe(-1)
- expect(within(card).getByRole('button',{name:'매트릭스 열기: Inline matrix'})).toBeTruthy()
+ expect(within(card).getByRole('button',{name:'매트릭스 열기'})).toBeTruthy()
 })

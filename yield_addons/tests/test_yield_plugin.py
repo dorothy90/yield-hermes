@@ -97,15 +97,20 @@ def test_lot_history_then_wafer_maps_by_result_id(registered, workdir):
     dies = next(t for t in maps["tables"] if t["table_id"] == "wafer_map_dies")
     assert dies["total_rows"] == 75  # 3 wafers x 25 dies
     pngs = [ref for ref in maps["artifact_refs"] if ref["mime"] == "image/png"]
-    assert [ref["title"] for ref in pngs] == ["PT1H · LOTA wafer bin maps (red = fail)",
-                                              "PT1H · LOTB wafer bin maps (red = fail)"]
+    assert [ref["title"] for ref in pngs] == ["PT1H · wafer bin maps (red = fail)"]
     assert pngs[0]["artifact_id"] == f"{maps['result_id']}.01" and pngs[0]["kind"] == "wafer-map"
     png = Path(maps["result_dir"]) / pngs[0]["filename"]
     assert png.is_relative_to(workdir) and png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert pngs[0]["markdown"] == f"![{pngs[0]['title']}]({pngs[0]['href']})"
     assert maps["is_wafer_map"] is True and maps["session_id"] == "s1"
     html = [ref for ref in maps["artifact_refs"] if ref["mime"] == "text/html"]
-    assert html and (Path(maps["result_dir"]) / html[0]["filename"]).read_text(encoding="utf-8").lstrip().startswith("<html")
+    assert len(html) == 1
+    page = (Path(maps["result_dir"]) / html[0]["filename"]).read_text(encoding="utf-8")
+    assert page.lstrip().startswith("<html")
+    assert [m.split('"')[0] for m in page.split('"text":"LOT')[1:]] == ["A \\u002f WF 1", "A \\u002f WF 2",
+                                                                       "B \\u002f WF 1"]
+    manifest = next(t for t in maps["tables"] if t["table_id"] == "wafer_map_manifest")
+    assert [(row["group_id"], row["member_count"]) for row in manifest["preview_rows"]] == [("all", 3)]
 
 
 def test_result_ids_do_not_cross_sessions(registered, workdir):

@@ -8,16 +8,14 @@ afterEach(() => {
 })
 
 it.each([
-  ['a', 'drawer'], ['b', 'split'], ['c', 'compare'], ['B', 'split'],
-  ['drawer', 'drawer'], ['split', 'split'], ['Compare', 'compare'],
+  ['a', 'drawer'], ['b', 'drawer'], ['c', 'drawer'], ['B', 'drawer'], ['split', 'drawer'], ['Compare', 'drawer'], ['drawer', 'drawer'],
+  ['inline', 'inline'], ['Inline', 'inline'],
 ])('reads ?gallery=%s as %s over the saved mode', (value, mode) => {
-  const saved = mode === 'compare' ? 'split' : 'compare'
-  expect(initialGalleryMode('?gallery=' + value, () => saved)).toBe(mode)
+  expect(initialGalleryMode('?gallery=' + value, () => mode === 'inline' ? 'drawer' : 'inline')).toBe(mode)
 })
 it.each(['', '?gallery=', '?gallery=z', '?gallery=constructor'])('falls back from "%s" to the saved mode, then to the drawer', search => {
-  expect(initialGalleryMode(search, () => 'compare')).toBe('compare')
-  expect(initialGalleryMode(search, () => null)).toBe('drawer')
-  expect(initialGalleryMode(search, () => 'nonsense')).toBe('drawer')
+  expect(initialGalleryMode(search, () => 'inline')).toBe('inline')
+  for (const saved of ['split', 'compare', 'nonsense', null]) expect(initialGalleryMode(search, () => saved)).toBe('drawer')
 })
 it('uses the drawer when storage is missing or blocked', () => {
   expect(initialGalleryMode('', () => undefined)).toBe('drawer')
@@ -27,14 +25,14 @@ it('restores the chosen mode on the next load, even after arriving by a link', (
   const saved = new Map<string, string>()
   vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) })
   window.history.replaceState({ idx: 3 }, '', '/?gallery=c&user=alice#/session/one')
-  setGalleryMode('split')
-  expect(saved.get('yagent_gallery_mode')).toBe('split')
+  setGalleryMode('inline')
+  expect(saved.get('yagent_gallery_mode')).toBe('inline')
   expect(location.search + location.hash).toBe('?user=alice#/session/one')
   expect(window.history.state).toEqual({ idx: 3 })
-  expect(initialGalleryMode(location.search)).toBe('split')
+  expect(initialGalleryMode(location.search)).toBe('inline')
 })
 it('still switches when the choice cannot be saved', () => {
   vi.stubGlobal('localStorage', { setItem: () => { throw new Error('quota') } })
-  setGalleryMode('split')
-  expect($galleryMode.get()).toBe('split')
+  setGalleryMode('inline')
+  expect($galleryMode.get()).toBe('inline')
 })

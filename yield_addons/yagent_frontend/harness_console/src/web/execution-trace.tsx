@@ -16,6 +16,7 @@ import { useNewWebReply, useWebPresentation } from './presentation'
 import { toolStepLabel } from './tool-summary'
 import { ReplyProgress, replyPreparingLabel } from './YuriMascot'
 import { WaferItemCards } from './wafer-item-card'
+import { InlineWaferScope } from './inline-wafer-maps'
 
 export type TraceState = 'running' | 'done' | 'error' | 'stopped'
 const labels = { running: '실행 중', done: '완료', error: '오류', stopped: '중지됨' }
@@ -346,7 +347,7 @@ function ExecutionTrace({ indices, children }: ScopeProps) {
   return <TraceContext.Provider value={context}>
     <Dialog open={recordAvailable && recordOpen} onOpenChange={setRecordOpen}>
       {showNew && <div className="web-new-reply-divider" role="separator" aria-label="새 답변"><span>NEW</span></div>}
-      {children}
+      <InlineWaferScope messages={messages} indices={indices} live={live}>{children}</InlineWaferScope>
       {showTailTyping && <WebTraceProgressRow label={progressLabel} />}
       {live && <div id={inlineId} className="web-live-trace web-trace-disclosure" data-open={inlineOpen}
         aria-hidden={!inlineOpen || undefined} inert={!inlineOpen}>

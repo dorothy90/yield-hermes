@@ -26,6 +26,7 @@ import { displaySessionLabel, matchesSessionLabel, sessionDayGroup, sessionLabel
 import { WebPresentationProvider } from './presentation'
 import { ArtifactPresentationProvider } from './artifact-presentation'
 import { GalleryBar, GalleryPanel } from './session-gallery'
+import { SessionWaferListing } from './session-wafer-gallery'
 import { YuriMascot } from './YuriMascot'
 import { useReplyArrival } from './reply-arrival'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -39,6 +40,8 @@ import { ComposerOptions } from './ComposerOptions'
 import { McpServersPage, useMcpServers } from './McpServers'
 import { DefectWafersPage } from './DefectWafers'
 import { defectItemsKey, useDefectItems } from './defect-wafers-api'
+import { SettingsMenu } from './Settings'
+import { useReasoningVisibility } from './settings-api'
 import { WebSessionRow } from './WebSessionRow'
 import { useWebSession } from './use-web-session'
 export type ConnectionResolver = NonNullable<WebHostOptions['getWebSocketConnection']>
@@ -155,6 +158,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
  const showingDefects=settingsView==='defects'
  const showingSettings=settingsTitles.has(settingsView)
  const mcpServers=useMcpServers(fetcher).data ?? []
+ useReasoningVisibility(fetcher)
  const actions=useWebSession(host,showingSettings), gatewayState=useStore($gatewayState), sessions=useStore($sessions)
  const listError=useStore($sessionsLoadError), listLoading=useStore($sessionsLoading)
  const freshDraftKey=useStore($freshDraftKey)
@@ -736,6 +740,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
     {query && !groups.size && <p className="web-list-heading">불러온 대화에서 일치하는 대화가 없습니다.</p>}
     {actions.hasMoreSessions && <button className="web-load-more" disabled={!ready || listLoading} onClick={() => void actions.loadMoreSessions()}>이전 대화 더 보기</button>}
    </div>
+   <div className="web-sidebar-footer"><SettingsMenu fetcher={fetcher} gateway={host.gateway} sessionId={actions.activeSessionId} container={shell}/></div>
   </nav>
   {desktop && overlaySidebar && sidebarOpen && <button type="button" className="yuri-sidebar-dismiss" aria-label="대화 목록 닫기" onClick={closeSidebar}/>}
   <div className="hermes-web-chat" data-new-chat={(!showingSettings && isNewChat) || undefined} inert={overlaySidebar && drawerOpen}>
@@ -743,6 +748,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
     {desktop && <span className="yuri-header-drag-strip" aria-hidden="true" />}
     <div className="yuri-header-actions">
      {!sidebarOpen && <button ref={sidebarToggle} className="web-sidebar-toggle" aria-label="대화 목록 열기" aria-controls="web-sidebar" aria-expanded={false} onClick={() => {setSidebarOpen(true);requestAnimationFrame(() => sidebarClose.current?.focus())}}><img className="web-sidebar-icon" src="/icons/sidebar-open.svg" alt="" /></button>}
+     {!showingSettings && !isNewChat && <SessionWaferListing storedId={currentStoredId} runtimeId={actions.activeSessionId} gateway={host.gateway} fetcher={fetcher}/>}
     </div>
     <div className="yuri-identity"><YuriMascot state={mascotState}/><h2 title={pageTitle}><span>Y-Agent</span></h2></div>
     <div className="yuri-header-actions yuri-header-trailing">
@@ -806,7 +812,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
       }} onSteer={actions.steerWebPrompt}
       state={{model:{model:'',provider:'',canSwitch:false},tools:{enabled:false,label:''},voice:{enabled:false,active:false}}}/></div>
     </div>
-    {!showingSettings && !isNewChat && <GalleryPanel storedId={currentStoredId} runtimeId={actions.activeSessionId} gateway={host.gateway} fetcher={fetcher}/>}
+    {!showingSettings && !isNewChat && <GalleryPanel storedId={currentStoredId} fetcher={fetcher}/>}
    </ChatRuntimeBoundary></SessionViewProvider></WebPresentationProvider></ArtifactPresentationProvider>
   </div>
   </div>

@@ -11,6 +11,7 @@ import { stubMenuDomApis } from '@/test/jsdom'
 import { stubThreadEnvironment } from '@/components/assistant-ui/test-utils'
 import { settleConfirm } from '@/store/confirm'
 import { $clarifyRequests } from '@/store/clarify'
+import { $showReasoning } from '@/store/reasoning-disclosure'
 import { NEW_CHAT_ROUTE, sessionRoute } from '@/app/routes'
 import { $activeSessionId, $selectedStoredSessionId, $freshDraftReady, $messages } from '@/store/session'
 stubThreadEnvironment()
@@ -21,6 +22,13 @@ beforeEach(() => {
  })))
 })
 afterEach(() => {settleConfirm(false);cleanup();window.history.replaceState(null,'',`#${NEW_CHAT_ROUTE}`);vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals()})
+function saveStores() {
+ const resets=[$clarifyRequests,$activeSessionId,$selectedStoredSessionId,$freshDraftReady,$messages,$showReasoning].map(store => {
+  const value=store.get()
+  return () => { (store as {set:(value:unknown)=>void}).set(value) }
+ })
+ return () => resets.forEach(reset => reset())
+}
 it('previews an unanswered question from the active chat while the desktop app is collapsed', async () => {
  vi.useFakeTimers()
  window.history.replaceState(null,'',`#${sessionRoute('saved')}`)
@@ -31,11 +39,7 @@ it('previews an unanswered question from the active chat while the desktop app i
  vi.spyOn(host.gateway,'request').mockResolvedValue({session_id:'runtime',session_key:'saved',messages:[],running:false,info:{}})
  vi.spyOn(host,'api').mockImplementation(async call => call.path.includes('/messages')
   ? {messages:[{id:1,role:'user',content:'수율 알려줘'}]} : {sessions:[],total:0})
- const stores=[$clarifyRequests,$activeSessionId,$selectedStoredSessionId,$freshDraftReady,$messages]
- const restore=stores.map(store => {
-  const value=store.get()
-  return () => { (store as {set:(value:unknown)=>void}).set(value) }
- })
+ const restore=saveStores()
  try {
   render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host}/>)
   await act(async () => {await vi.advanceTimersByTimeAsync(100)})
@@ -65,7 +69,46 @@ it('previews an unanswered question from the active chat while the desktop app i
   expect(setReplyPreview).toHaveBeenLastCalledWith(false)
  } finally {
   cleanup()
-  restore.forEach(reset => reset())
+  restore()
+ }
+})
+
+it('keeps the map listing fresh without a header switch, applies the saved reasoning choice and opens 설정', async () => {
+ vi.useFakeTimers()
+ window.history.replaceState(null,'',`#${sessionRoute('saved')}`)
+ const host=new WebHostAdapter({rpcMode:'legacy',location:{href:'http://localhost/'},reconnect:false})
+ vi.spyOn(host,'connect').mockResolvedValue()
+ vi.spyOn(host.gateway,'request').mockResolvedValue({session_id:'runtime',session_key:'saved',messages:[],running:false,info:{}})
+ vi.spyOn(host,'api').mockImplementation(async call => call.path.includes('/messages')
+  ? {messages:[{id:1,role:'user',content:'수율 알려줘'}]} : {sessions:[],total:0})
+ const toolDone=new Set<(event:{session_id:string}) => void>()
+ const on=host.gateway.on.bind(host.gateway)
+ vi.spyOn(host.gateway,'on').mockImplementation(((name:string,callback:never) => {
+  const off=on(name as never,callback)
+  if(name!=='tool.complete')return off
+  toolDone.add(callback)
+  return () => {toolDone.delete(callback);off()}
+ }) as typeof host.gateway.on)
+ const fetcher=vi.fn(async (input:RequestInfo | URL) => String(input)==='/api/config'
+  ? Response.json({display:{show_reasoning:false}}) : Response.json({session_id:'saved',results:[],items:[],servers:[]}))
+ const restore=saveStores()
+ const listings=() => fetcher.mock.calls.filter(([path]) => String(path)==='/api/plugins/yield/sessions/saved').length
+ try {
+  render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host} fetcher={fetcher}/>)
+  await act(async () => {await vi.advanceTimersByTimeAsync(100)})
+  expect($showReasoning.get()).toBe(false)
+  expect(listings()).toBe(1)
+  await act(async () => {
+   toolDone.forEach(callback => callback({session_id:'saved'}))
+   await vi.advanceTimersByTimeAsync(100)
+  })
+  expect(listings()).toBe(2)
+  expect(screen.queryByRole('group',{name:'웨이퍼 맵 보기 방식'})).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'설정'}))
+  expect(screen.getByRole('dialog',{name:'설정'})).toBeTruthy()
+ } finally {
+  cleanup()
+  restore()
  }
 })
 

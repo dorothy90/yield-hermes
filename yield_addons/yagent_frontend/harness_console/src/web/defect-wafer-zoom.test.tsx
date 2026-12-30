@@ -5,7 +5,7 @@ import { $selectedDefectId } from './defect-wafers-api'
 import { cards, defect, renderDefects, tile } from './defect-wafers-test-utils'
 import { stubGalleryDom } from './gallery-test-utils'
 
-beforeEach(() => stubGalleryDom({ wide: true }))
+beforeEach(() => stubGalleryDom())
 afterEach(() => { settleConfirm(false); cleanup(); $selectedDefectId.set(null); vi.unstubAllGlobals() })
 
 const edge = defect('t_1', '엣지 링', 'STEP-A', [[9, 'SYN1A', 2], [4, 'SYN2B', 7], [3, 'SYN1A', 1]])

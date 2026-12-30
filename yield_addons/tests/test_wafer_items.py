@@ -96,8 +96,8 @@ def test_saved_item_maps_are_titled_by_item_and_test(registered, employee):
     items = {i["title"]: i["id"] for i in item_call(registered, "kanban_list")["items"]}
     titles = [[ref["title"] for ref in call(registered, "load_wafer_maps", wafer_item_id=items[name])["artifact_refs"]
                if ref["mime"] == "image/png"] for name in ("엣지 링", "스팟")]
-    assert titles == [["엣지 링 · PT1H · LOTA wafer bin maps (red = fail)"],
-                      ["스팟 · PT1H · LOTA wafer bin maps (red = fail)"]]
+    assert titles == [["엣지 링 · PT1H · wafer bin maps (red = fail)"],
+                      ["스팟 · PT1H · wafer bin maps (red = fail)"]]
 
 
 # --- the 불량 웨이퍼 menu's side of the store ----------------------------------------------------------------

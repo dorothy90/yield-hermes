@@ -1,4 +1,4 @@
-"""Map PNGs of one lot from separate calls carry the call's map_label and test, so they can be told apart."""
+"""Map PNGs of the same wafers from separate calls carry the call's map_label and test, so they can be told apart."""
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,13 +22,13 @@ def _titles(tmp_path: Path, filters: dict) -> list[str]:
 
 
 def test_the_test_of_the_call_leads_the_title(tmp_path):
-    assert _titles(tmp_path, {"oper": "PT1C TEST"}) == ["PT1C · SYN432V wafer bin maps (red = fail)"]
-    assert _titles(tmp_path / "x", {"oper": "FT2 TEST"}) == ["FT2 TEST · SYN432V wafer bin maps (red = fail)"]
+    assert _titles(tmp_path, {"oper": "PT1C TEST"}) == ["PT1C · wafer bin maps (red = fail)"]
+    assert _titles(tmp_path / "x", {"oper": "FT2 TEST"}) == ["FT2 TEST · wafer bin maps (red = fail)"]
 
 
 def test_a_label_that_names_the_test_does_not_repeat_it(tmp_path):
     assert _titles(tmp_path, {"map_label": "센터 스팟 · PT1H", "oper": "PT1H TEST"}) == [
-        "센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
+        "센터 스팟 · PT1H · wafer bin maps (red = fail)"]
 
 
 def test_without_a_hangul_font_the_png_draws_no_boxes(tmp_path, monkeypatch):
@@ -37,8 +37,8 @@ def test_without_a_hangul_font_the_png_draws_no_boxes(tmp_path, monkeypatch):
     monkeypatch.setattr(results, "_hangul_font", lambda: None)
     monkeypatch.setattr("matplotlib.figure.Figure.suptitle", lambda self, text, **kw: drawn.append(text))
     assert _titles(tmp_path, {"map_label": "센터 스팟", "oper": "PT1H TEST"}) == [
-        "센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
-    assert drawn == ["PT1H · SYN432V wafer bin maps (red = fail)"]
+        "센터 스팟 · PT1H · wafer bin maps (red = fail)"]
+    assert drawn == ["PT1H · wafer bin maps (red = fail)"]
 
 
 def test_without_a_hangul_font_a_latin_label_is_still_drawn(tmp_path, monkeypatch):
@@ -47,16 +47,16 @@ def test_without_a_hangul_font_a_latin_label_is_still_drawn(tmp_path, monkeypatc
     monkeypatch.setattr(results, "_hangul_font", lambda: None)
     monkeypatch.setattr("matplotlib.figure.Figure.suptitle", lambda self, text, **kw: drawn.append(text))
     _titles(tmp_path, {"map_label": "EDGE RING", "oper": "PT1H TEST"})
-    assert drawn == ["EDGE RING · PT1H · SYN432V wafer bin maps (red = fail)"]
+    assert drawn == ["EDGE RING · PT1H · wafer bin maps (red = fail)"]
 
 
 def test_odd_labels_still_publish_a_png(tmp_path):
     assert _titles(tmp_path, {"map_label": "$x_{ 불량", "oper": "PT1H TEST"}) == [
-        "$x_{ 불량 · PT1H · SYN432V wafer bin maps (red = fail)"]
+        "$x_{ 불량 · PT1H · wafer bin maps (red = fail)"]
     assert _titles(tmp_path / "ring", {"map_label": "pt1h_RING불량", "oper": "PT1H TEST"}) == [
-        "pt1h_RING불량 · SYN432V wafer bin maps (red = fail)"]
+        "pt1h_RING불량 · wafer bin maps (red = fail)"]
     long = "가" * 60
-    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
+    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · wafer bin maps (red = fail)"]
 
 
 HIDE_SYSTEM_FONTS = """
@@ -121,7 +121,7 @@ def test_a_decomposed_hangul_label_is_titled_and_drawn_composed(tmp_path, monkey
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         titles = _titles(tmp_path, {"map_label": decomposed, "oper": "PT1H TEST"})
-    assert titles == drawn == ["센터 스팟 · PT1H · SYN432V wafer bin maps (red = fail)"]
+    assert titles == drawn == ["센터 스팟 · PT1H · wafer bin maps (red = fail)"]
     assert [str(w.message) for w in caught if "missing from font" in str(w.message)] == []
     long = unicodedata.normalize("NFD", "가" * 45)  # 90 code points: within map_label's 100, cut only once composed
-    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · SYN432V wafer bin maps (red = fail)"]
+    assert _titles(tmp_path / "long", {"map_label": long}) == ["가" * 39 + "… · wafer bin maps (red = fail)"]

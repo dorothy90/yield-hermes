@@ -7,6 +7,7 @@ import csv
 import json
 import re
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -165,3 +166,22 @@ def test_turn_context_gives_kst_times_in_the_form_tools_read(registered):
     stamps = re.findall(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\S*", section)
     assert len(stamps) == 3 and all(re.fullmatch(r"[\d\-T:]+[.,]?", s) for s in stamps), stamps
     assert re.search(r"start_time=\d{4}-\d{2}-\d{2}T00:00:00", section)
+
+
+def _map_panels(result):
+    """Subplot titles of the interactive map, in panel order, and its (group, member count) manifest rows."""
+    html = next(ref for ref in result["artifact_refs"] if ref["mime"] == "text/html")
+    page = (Path(result["result_dir"]) / html["filename"]).read_text(encoding="utf-8")
+    start = page.index('"annotations":') + len('"annotations":')
+    titles = [note["text"] for note in json.JSONDecoder().raw_decode(page[start:].lstrip())[0]]
+    return titles, [(row["group_id"], row["member_count"]) for row in _table(result, "wafer_map_manifest")]
+
+
+def test_maps_of_several_lots_are_one_sequence_unless_groups_are_named(registered, workdir):
+    plain = call(registered, "load_wafer_maps", oper=PT1H, lot_ids=["LOTB", "LOTA"], render_maps=True)
+    assert _map_panels(plain) == (["LOTA / WF 1", "LOTA / WF 2", "LOTB / WF 1"], [("all", "3")])
+    named = call(registered, "load_wafer_maps", oper=PT1H, wafer_groups=[
+        {"label": "good", "lot_id": "LOTB", "wf_ids": [1]}, {"label": "bad", "lot_id": "LOTA", "wf_ids": [1, 2]}])
+    assert _map_panels(named) == (["good · LOTB #1", "bad · LOTA #1", "bad · LOTA #2"], [("good", "1"), ("bad", "2")])
+    data = call(registered, "load_wafer_maps", oper=PT1H, lot_ids=["LOTA"])
+    assert not [ref for ref in data["artifact_refs"] if ref["mime"] == "text/html"]

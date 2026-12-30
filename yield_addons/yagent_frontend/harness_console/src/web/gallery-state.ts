@@ -1,12 +1,14 @@
 import { atom } from 'nanostores'
 import { flushSync } from 'react-dom'
 
-export type GalleryMode = 'drawer' | 'split' | 'compare'
+export type GalleryMode = 'drawer' | 'inline'
 
 const STORAGE_KEY = 'yagent_gallery_mode'
 const URL_PARAM = 'gallery'
 const modeNames: Record<string, GalleryMode | undefined> = {
-  a: 'drawer', drawer: 'drawer', b: 'split', split: 'split', c: 'compare', compare: 'compare',
+  drawer: 'drawer', inline: 'inline',
+  // Retired names, still in saved choices and shared links.
+  a: 'drawer', b: 'drawer', c: 'drawer', split: 'drawer', compare: 'drawer',
 }
 
 export function parseGalleryMode(value: string | null | undefined): GalleryMode | null {
@@ -14,7 +16,7 @@ export function parseGalleryMode(value: string | null | undefined): GalleryMode 
   return (Object.hasOwn(modeNames, name) && modeNames[name]) || null
 }
 
-/** A shared link (`/?gallery=b`) wins over the mode this browser saved. */
+/** A shared link (`/?gallery=inline`) wins over the mode this browser saved. */
 export function initialGalleryMode(
   search: string,
   readSaved: () => string | null | undefined = () => globalThis.localStorage?.getItem(STORAGE_KEY),
@@ -30,7 +32,6 @@ export function initialGalleryMode(
 
 export const $galleryMode = atom<GalleryMode>(initialGalleryMode(globalThis.location?.search ?? ''))
 export const $galleryOpen = atom(false)
-export const $gallerySelected = atom<string | null>(null)
 
 export function setGalleryMode(mode: GalleryMode) {
   $galleryOpen.set(false)
@@ -49,18 +50,14 @@ export function setGalleryMode(mode: GalleryMode) {
 
 export function resetGalleryView() {
   $galleryOpen.set(false)
-  $gallerySelected.set(null)
 }
 
 /** Show a result's card and focus it; false when the gallery has no such card. */
 export function revealGalleryResult(resultId: string): boolean {
   const card = document.getElementById('yield-result-' + resultId)
   if (!card) return false
-  // A closed drawer or an unselected card can neither scroll nor take focus until this has rendered.
-  flushSync(() => {
-    $gallerySelected.set(resultId)
-    $galleryOpen.set(true)
-  })
+  // A closed drawer can neither scroll nor take focus until this has rendered.
+  flushSync(() => $galleryOpen.set(true))
   // Not smooth: a drawer's lazy images load as it opens, and only a finished scroll stays anchored while they grow.
   card.scrollIntoView({ block: 'start' })
   card.focus({ preventScroll: true })

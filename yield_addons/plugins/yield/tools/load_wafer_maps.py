@@ -127,7 +127,8 @@ class WaferGroup(Contract):
 class LoadWaferMapsInput(Contract):
     lot_result_id: str | None = Field(default=None, min_length=1, description=(
         "Use the result_id of a LOT history lookup in this chat to select every LOT in its "
-        "complete lot_summary table and show individual binmaps. Only LOT membership carries over; "
+        "complete lot_summary table and show individual binmaps in one continuous LOT, wafer, measurement-time "
+        "order. Only LOT membership carries over; "
         "DF_BIN_JSON dates filter measurement times and should be set only when separately requested. "
         "The authoritative membership key is lot_summary.lot_id = DF_BIN_JSON.LOT_ID (exact); "
         "lot_map_coverage covers the full selection regardless of the raw map page size."
@@ -153,7 +154,8 @@ class LoadWaferMapsInput(Contract):
         "pass lot IDs only for an explicitly selected subset."
     ))
     render_maps: bool = Field(default=False, description=(
-        "Show individual wafer charts when passing explicit lot_ids. With lot_result_id or wafer_groups "
+        "Show individual wafer charts, one per wafer in LOT, wafer, measurement-time order, when passing explicit "
+        "lot_ids. With lot_result_id or wafer_groups "
         "charts are already included. Data-only calls can omit this."
     ))
     map_label: str | None = Field(default=None, min_length=1, max_length=100, description=(
@@ -667,16 +669,11 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
     selection, selection_rows = found.get("wafer_selection") or (None, [])
     if args.wafer_groups:
         missing["lot_wafers"] = [[r["lot_id"], r["wf_id"]] for r in selection_rows if r["status"] == "missing"]
-    elif args.lot_result_id or args.render_maps:
-        by_lot = {}
-        for die in normalized.die_rows:
-            by_lot.setdefault(die["lot_id"], set()).add(die["wf_id"])
-        wafer_groups = [dict(label=lot, lot_id=lot, wf_ids=sorted(wafers)) for lot, wafers in by_lot.items()]
-    if wafer_groups and normalized.die_rows:
-        from .map_bin_plot import grouped_binmaps
+    if (wafer_groups or args.lot_result_id or args.render_maps) and normalized.die_rows:
+        from .map_bin_plot import binmaps
 
-        artifact, evidence_tables = grouped_binmaps(normalized.die_rows, wafer_groups, source_id,
-                                                   added_groups=added_groups, fail_colors=fail_colors)
+        artifact, evidence_tables = binmaps(normalized.die_rows, wafer_groups, source_id,
+                                            added_groups=added_groups, fail_colors=fail_colors)
         artifacts.append(artifact)
     if selection is not None:
         evidence_tables.append(ResultTable(
@@ -808,6 +805,8 @@ def register(registry):
         "모집단 누적 맵에는 확정된 lot_cd, DF_BIN_JSON의 정확한 OPER_DET_DESC(oper), 기간을 직접 전달한다. "
         "최근 N주는 recent_weeks=N, 명시한 범위는 start_time/end_time, 전체 기간은 all_time=true다. "
         "다른 LOT 이력 조회에서 찾은 LOT들의 개별 맵은 lot_result_id에 그 결과 ID를 넣는다. "
+        "개별 맵은 LOT별로 나누지 않고 LOT, wafer 번호, 측정 시각 순으로 이어서 그린다. 묶음은 wafer_groups로 "
+        "명시했을 때만 생긴다. "
         "이력 발생 기간은 맵 측정 기간과 독립적이다. 기본 개별 맵 조회는 동일 조건의 마지막 측정까지 도구 안에서 읽는다. "
         "lot_ids/wf_ids는 특정 웨이퍼를 지정할 때의 선택 필터다. 개별 binmap은 aggregate를 생략하고 lot_ids로 "
         "원본 die 표와 측정별 DF_BIN_JSON 통과 비율을 읽는다. 명명한 개별 맵은 wafer_groups에 "

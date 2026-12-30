@@ -9,11 +9,14 @@ dashboard spells differently. This module answers those after router.handle has 
 - /harness/skills*     -> /api/skills, /api/skills/content, /api/skills/toggle
 - /harness/mcp/servers* -> /api/mcp/servers*; an edit (PUT .../{name}) merges into the raw map and
   saves it with PUT /api/mcp/servers, keeping secrets the screen only saw redacted
+- /harness/settings/models -> /api/model/info, /api/model/set and fallback_providers in /api/config, limited to
+  the operator's model_choices.yaml
 - /harness/workflows/*  MOCK answers for the Workflow Studio, as in yagent_server.py: no agent runs
 """
 from __future__ import annotations
 
 import asyncio
+import logging
 import mimetypes
 import re
 from collections import defaultdict
@@ -21,10 +24,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
 
+import yaml
 from aiohttp import web
 from yarl import URL
 
+log = logging.getLogger(__name__)
 DIST = Path(__file__).resolve().parent / "yagent_frontend" / "harness_console" / "dist"
+MODEL_CHOICES = Path(__file__).resolve().parent / "model_choices.yaml"
+MAX_FALLBACKS = 2
 MOCK = "[모의] "
 # What the original API shows for an MCP env value (agent/redact.py mask_secret): "***" or "abcd...wxyz".
 MASKED = re.compile(r"\*\*\*|.{4}\.\.\..{4}", re.DOTALL)
@@ -147,6 +154,77 @@ async def _mcp(request: web.Request, backend, employee: str) -> web.Response:
         return _reply(*await _call(request, backend, request.method, "/api/mcp" + sub, body))
 
 
+def model_choices(path: Path) -> list[dict[str, str]]:
+    """The operator's allowlist. A broken file offers nothing extra instead of closing the settings pane."""
+    try:
+        rows = yaml.safe_load(path.read_text(encoding="utf-8")) or []
+        return [{key: str(row[key]) for key in ("provider", "model", "label") if row.get(key)}
+                for row in rows if row["provider"] and row["model"]]
+    except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError) as error:
+        log.warning("ignoring %s: %r", path, error)
+        return []
+
+
+def _model_key(ref: Any) -> tuple[str, str] | None:
+    """What identifies a model, or None for anything that is not a {provider, model} reference."""
+    if not isinstance(ref, dict):
+        return None
+    provider, model = ref.get("provider"), ref.get("model")
+    return (provider, model) if isinstance(provider, str) and isinstance(model, str) and provider and model else None
+
+
+async def _settings_models(request: web.Request, backend) -> web.Response:
+    """The main and fallback models. Reads both from the employee's dashboard; writes only allowed references."""
+    if request.path != "/harness/settings/models" or request.method not in {"GET", "PUT"}:
+        return _reply(404, {"detail": "unsupported settings route"})
+    (status, info), (config_status, config) = await asyncio.gather(
+        _call(request, backend, "GET", "/api/model/info"),
+        _call(request, backend, "GET", "/api/config?include_defaults=false"))
+    if status != 200:
+        return _reply(status, info)
+    if config_status != 200:
+        return _reply(config_status, config)
+    current = _model_key(info)
+    # The stored rows, whole: a kept fallback may carry its own base_url.
+    rows = config.get("fallback_providers") or []
+    stored = {key: row for row in ([rows] if isinstance(rows, dict) else rows) if (key := _model_key(row))}
+    allowed = {_model_key(row): row for row in model_choices(MODEL_CHOICES)}
+    if current and current not in allowed:
+        allowed = {current: {"provider": current[0], "model": current[1]}, **allowed}
+    if request.method == "GET":
+        shown = lambda key: allowed.get(key, {"provider": key[0], "model": key[1]})
+        return web.json_response({"current": shown(current or ("", "")), "fallbacks": [shown(key) for key in stored],
+                                  "choices": list(allowed.values())})
+
+    body = await request.json()
+    if not isinstance(body, dict) or not body.keys() & {"main", "fallbacks"}:
+        return _reply(400, {"detail": "expected main or fallbacks"})
+    main = _model_key(body["main"]) if "main" in body else current
+    if "main" in body and main not in allowed:
+        return _reply(400, {"detail": "선택할 수 없는 모델이에요."})
+    if "fallbacks" in body:
+        if not isinstance(body["fallbacks"], list):
+            return _reply(400, {"detail": "expected a list of fallbacks"})
+        fallbacks = [_model_key(ref) for ref in body["fallbacks"]]
+        if any(key not in allowed and key not in stored for key in fallbacks):
+            return _reply(400, {"detail": "선택할 수 없는 예비 모델이에요."})
+        if main in fallbacks or len(set(fallbacks)) != len(fallbacks) or len(fallbacks) > max(MAX_FALLBACKS, len(stored)):
+            return _reply(400, {"detail": f"예비 모델은 기본 모델과 다른 모델로 {MAX_FALLBACKS}개까지 고를 수 있어요."})
+    else:
+        fallbacks = [key for key in stored if key != main]
+    if "main" in body:
+        status, answer = await _call(request, backend, "POST", "/api/model/set", {
+            "scope": "main", "provider": main[0], "model": main[1], "confirm_expensive_model": True})
+        if status != 200:
+            return _reply(status, answer)
+    if fallbacks != list(stored):
+        rows = [stored.get(key) or {"provider": key[0], "model": key[1]} for key in fallbacks]
+        status, answer = await _call(request, backend, "PUT", "/api/config", {"config": {"fallback_providers": rows}})
+        if status != 200:
+            return _reply(status, answer)
+    return web.json_response({"ok": True})
+
+
 WORKFLOW_AGENTS = [
     {"id": agent_id, "name": name, "description": MOCK + description, "provider": "y-agent",
      "model": "yield-hermes", "avatarHue": hue}
@@ -198,7 +276,7 @@ async def _workflows(request: web.Request) -> web.Response:
 
 
 def owns(path: str) -> bool:
-    return path.startswith(("/harness/skills", "/harness/mcp/", "/harness/workflows/", "/harness/workflow-demo/"))
+    return path.startswith(("/harness/skills", "/harness/mcp/", "/harness/settings/", "/harness/workflows/", "/harness/workflow-demo/"))
 
 
 async def handle(request: web.Request, router, employee: str) -> web.Response:
@@ -208,4 +286,6 @@ async def handle(request: web.Request, router, employee: str) -> web.Response:
     backend = await router.backend(employee)
     if request.path.startswith("/harness/skills"):
         return await _skills(request, backend)
+    if request.path.startswith("/harness/settings/"):
+        return await _settings_models(request, backend)
     return await _mcp(request, backend, employee)
