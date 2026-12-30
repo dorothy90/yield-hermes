@@ -2,6 +2,8 @@
 
 Read-only views of the results the yield tools published (``results.publish``): product codes, the
 results of a stored session, table pages, artifact files and packed matrix-panel byte ranges.
+``/wafer-items`` lists the wafers this employee registered in chat (``wafer_items.py``) with their maps, and
+is the only part that writes: rename, delete, unregister. The router checks Origin on those methods.
 
 Isolation: each employee has a dashboard of their own, so this process only sees that employee's
 results root and ``state.db``. On top of that every result is served only when its ``meta.session_id``
@@ -18,11 +20,13 @@ import importlib.util
 import json
 import re
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import BaseModel
 
 router = APIRouter()
 
@@ -40,6 +44,7 @@ SCRIPT_FREE_HTML_CSP = ("sandbox; default-src 'none'; img-src data:; style-src '
                         "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
 HTML_CSP_BY_KIND = {"wads-report": SCRIPT_FREE_HTML_CSP}
 PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+MAP_WORKERS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="yield-item-maps")  # slow maps starve nothing else
 
 
 @functools.cache
@@ -294,3 +299,58 @@ async def matrix_panels(artifact_id: str, session_id: str, offset: int, length: 
         data = panels.read(length)
     return Response(data, media_type="application/octet-stream",
                     headers={**PRIVATE, "Content-Length": str(length)})
+
+
+class ItemTitle(BaseModel):
+    title: str
+
+
+async def _wafer_items(action: str, *args):
+    """``wafer_items.<action>(*args)`` off the event loop, its failures as HTTP errors."""
+    store = _plugin_module("wafer_items")
+    try:
+        return await asyncio.to_thread(getattr(store, action), *args)
+    except LookupError as exc:
+        raise _not_found() from exc
+    except store.TitleTaken as exc:
+        raise HTTPException(status_code=409, detail="같은 이름의 불량 항목이 이미 있습니다.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="이름은 1~100자로 입력해 주세요.") from exc
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=503, detail="Wafer item store unavailable") from exc
+
+
+@router.get("/wafer-items")
+async def wafer_items():
+    return JSONResponse({"items": await _wafer_items("list_items")}, headers=PRIVATE)
+
+
+@router.patch("/wafer-items/{item_id}")
+async def rename_wafer_item(item_id: str, body: ItemTitle):
+    return JSONResponse(await _wafer_items("rename_item", item_id, body.title), headers=PRIVATE)
+
+
+@router.delete("/wafer-items/{item_id}")
+async def delete_wafer_item(item_id: str):
+    await _wafer_items("delete_item", item_id)
+    return JSONResponse({"deleted": True}, headers=PRIVATE)
+
+
+@router.delete("/wafer-items/{item_id}/wafers/{seq}")
+async def unregister_wafer(item_id: str, seq: int):
+    return JSONResponse({"item": await _wafer_items("remove_member", item_id, seq)}, headers=PRIVATE)
+
+
+@router.get("/wafer-items/{item_id}/maps")
+async def wafer_item_maps(item_id: str, limit: int = Query(24, ge=1, le=60), offset: int = Query(0, ge=0)):
+    """Always 200 for a saved item: a wafer whose map cannot be read now says so in its own ``status``."""
+    item = await _wafer_items("saved_item", item_id)
+    maps = _plugin_module("wafer_item_maps")
+    query = item["wafers"][offset:offset + limit], item["oper"], maps.cache_dir()
+    loading = asyncio.get_running_loop().run_in_executor(MAP_WORKERS, maps.load_maps, *query)
+    try:
+        wafers, source = await asyncio.wait_for(loading, maps.REQUEST_TIMEOUT_S)
+    except TimeoutError:  # the worker goes on and fills the cache for the next request
+        wafers, source = await asyncio.to_thread(maps.cached_maps, *query), maps.SOURCE_TIMEOUT
+    return JSONResponse({"item_id": item["id"], "total": len(item["wafers"]), "offset": offset, "source": source,
+                         "wafers": wafers}, headers=PRIVATE)

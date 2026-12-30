@@ -1,4 +1,4 @@
-import { Folder, Workflow } from 'lucide-react'
+import { CircleDot, Folder, Workflow } from 'lucide-react'
 import { animate, AnimatePresence, motion } from 'motion/react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useStore } from '@nanostores/react'
@@ -37,6 +37,8 @@ import { SkillsCatalog } from './SkillsCatalog'
 import { ChatFiles, type ChatFile } from './ChatFiles'
 import { ComposerOptions } from './ComposerOptions'
 import { McpServersPage, useMcpServers } from './McpServers'
+import { DefectWafersPage } from './DefectWafers'
+import { defectItemsKey, useDefectItems } from './defect-wafers-api'
 import { WebSessionRow } from './WebSessionRow'
 import { useWebSession } from './use-web-session'
 export type ConnectionResolver = NonNullable<WebHostOptions['getWebSocketConnection']>
@@ -64,6 +66,11 @@ const workflowDemoEnabled =
   import.meta.env.VITE_YAGENT_WORKFLOWS === '1' ||
   (import.meta.env.DEV && import.meta.env.VITE_YAGENT_WORKFLOW_DEMO === '1')
 const WorkflowsPage = workflowDemoEnabled ? lazy(() => import('./Workflows').then(module => ({ default: module.WorkflowsPage }))) : null
+type SettingsView = 'skills' | 'mcp' | 'workflows' | 'defects'
+const settingsTitles = new Map<string | null, string>([
+  ['skills', '스킬'], ['mcp', 'MCP 서버'], ['defects', '불량 웨이퍼'],
+  ...(workflowDemoEnabled ? [['workflows', '워크플로'] as const] : []),
+])
 const archivedSessionsKey = ['y-agent', 'archived-sessions'] as const
 const archivePageSize = 40
 registerAppLocale('ko', {
@@ -111,6 +118,14 @@ export function HermesWebApp({resolver,fetcher=browserFetch,host:injected}:Herme
  if (host.rpcMode!=='legacy') return <p role="alert">채팅에는 legacy 연결이 필요합니다.</p>
  return <QueryClientProvider client={client}><I18nProvider configClient={null} initialLocale="ko"><HashRouter><WebChat host={host} fetcher={fetcher}/></HashRouter></I18nProvider></QueryClientProvider>
 }
+function DefectsMenuButton({fetcher,active,onOpen}:{fetcher:typeof fetch;active:boolean;onOpen:() => void}) {
+ const count=useDefectItems(fetcher).data?.length ?? 0
+ return <button className="web-sidebar-action" aria-current={active ? 'page' : undefined} onClick={onOpen}>
+  {active && <motion.span layoutId="web-sidebar-active" className="web-sidebar-active-pill" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
+  <CircleDot className="web-sidebar-action-icon" aria-hidden="true"/><span>불량 웨이퍼</span>
+  {count>0 && <span className="mcp-sidebar-count">{count}</span>}
+ </button>
+}
 function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
  const desktop=(window as Window & {yoriDesktop?: YuriDesktopBridge}).yoriDesktop
  const [expanded,setExpanded]=useState(!desktop)
@@ -136,8 +151,9 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
  const settingsView=new URLSearchParams(location.search).get('view')
  const showingSkills=settingsView==='skills'
  const showingMcp=settingsView==='mcp'
- const showingWorkflows=workflowDemoEnabled && settingsView==='workflows'
- const showingSettings=showingSkills || showingMcp || showingWorkflows
+ const showingWorkflows=settingsView==='workflows'
+ const showingDefects=settingsView==='defects'
+ const showingSettings=settingsTitles.has(settingsView)
  const mcpServers=useMcpServers(fetcher).data ?? []
  const actions=useWebSession(host,showingSettings), gatewayState=useStore($gatewayState), sessions=useStore($sessions)
  const listError=useStore($sessionsLoadError), listLoading=useStore($sessionsLoading)
@@ -183,16 +199,18 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
   }
  },[desktop,expanded,arrival,questionKey])
  const [completed,setCompleted]=useState<'result'|'success'|null>(null)
+ const queryClient=useQueryClient()
  const wasBusy=useRef(false)
  useEffect(() => {
   if(actions.busy){wasBusy.current=true;setCompleted(null);return}
   if(!wasBusy.current)return
   wasBusy.current=false
+  void queryClient.invalidateQueries({queryKey:defectItemsKey()}) // the answer may have registered wafers
   setCompleted('result')
   const successTimer=setTimeout(() => setCompleted('success'),1500)
   const idleTimer=setTimeout(() => setCompleted(null),4500)
   return () => {clearTimeout(successTimer);clearTimeout(idleTimer)}
- },[actions.busy])
+ },[actions.busy,queryClient])
  const mascotState=error || (ready && gatewayState==='closed') ? 'error' : actions.busy ? 'thinking' : completed ?? 'idle'
  const mobile=useMediaQuery('(max-width: 650px)')
  const wideLayout=desktop ? maximized : !mobile
@@ -209,7 +227,6 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
  const overlaySidebar=!wideLayout
  const sidebarOpen=overlaySidebar ? drawerOpen : desktopExpanded
  const setSidebarOpen=overlaySidebar ? setDrawerOpen : setDesktopExpanded
- const queryClient=useQueryClient()
  const archive=useInfiniteQuery({
   queryKey:archivedSessionsKey,
   initialPageParam:0,
@@ -510,9 +527,10 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
   group.rows.push({session,label})
   groups.set(key,group)
  }
+ const pageTitle=settingsTitles.get(settingsView) ?? title
  useEffect(() => {
-  document.title=(showingWorkflows ? '워크플로' : showingMcp ? 'MCP 서버' : showingSkills ? '스킬' : title)+' · 수율 분석'
- },[showingWorkflows,showingMcp,showingSkills,title])
+  document.title=pageTitle+' · 수율 분석'
+ },[pageTitle])
  useEffect(() => {
   const onKey=(event:KeyboardEvent) => {
    if((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==='k'){
@@ -536,11 +554,12 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
   actions.startFreshSessionDraft()
   requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus())
  }
- const createSkill=() => {
+ const startChatWith=(prompt:string) => {
   startNewChat()
-  stashSessionDraft(freshDraftScope(),'다음 작업을 스킬로 만들어줘. ',[])
+  stashSessionDraft(freshDraftScope(),prompt,[])
  }
- const openSettings=(view:'skills'|'mcp'|'workflows') => {
+ const createSkill=() => startChatWith('다음 작업을 스킬로 만들어줘. ')
+ const openSettings=(view:SettingsView) => {
   setDrawerOpen(false)
   const params=new URLSearchParams(location.search)
   params.set('view',view)
@@ -625,7 +644,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
    style={{ '--yuri-preview-head': `${previewLayout.mascotOffsetX + 45}px` } as CSSProperties}
    aria-label={nextQuestion ? '추가 질문 열기' : '새 답변 열기'} onClick={() => {
     const sessionId=nextQuestion ? currentStoredId : arrival?.sessionId
-    if(showingSkills)navigate(sessionId ? sessionRoute(sessionId) : '/')
+    if(showingSettings)navigate(sessionId ? sessionRoute(sessionId) : '/')
     setExpanded(true)
     if(!nextQuestion)requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus({preventScroll:true}))
    }}>
@@ -701,6 +720,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
     {showingWorkflows && <motion.span layoutId="web-sidebar-active" className="web-sidebar-active-pill" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
     <Workflow className="web-sidebar-action-icon" aria-hidden="true"/><span>워크플로</span>
    </button>}
+   <DefectsMenuButton fetcher={fetcher} active={showingDefects} onOpen={() => openSettings('defects')}/>
    <div className="web-session-list">
     {(archivedRows.length>0 || archive.isError) && <section className="web-session-group web-archive-section" aria-labelledby="web-archive-heading">
      <h2 className="web-list-heading" id="web-archive-heading">보관함</h2>
@@ -724,7 +744,7 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
     <div className="yuri-header-actions">
      {!sidebarOpen && <button ref={sidebarToggle} className="web-sidebar-toggle" aria-label="대화 목록 열기" aria-controls="web-sidebar" aria-expanded={false} onClick={() => {setSidebarOpen(true);requestAnimationFrame(() => sidebarClose.current?.focus())}}><img className="web-sidebar-icon" src="/icons/sidebar-open.svg" alt="" /></button>}
     </div>
-    <div className="yuri-identity"><YuriMascot state={mascotState}/><h2 title={showingWorkflows ? '워크플로' : showingSkills ? '스킬' : title}><span>Y-Agent</span></h2></div>
+    <div className="yuri-identity"><YuriMascot state={mascotState}/><h2 title={pageTitle}><span>Y-Agent</span></h2></div>
     <div className="yuri-header-actions yuri-header-trailing">
      {desktop && <div className="yuri-window-controls" role="group" aria-label="창 제어">
       {desktop.toggleMaximized && <button type="button" className="yuri-window-control-btn" aria-label={maximized ? '창 크기 복원' : '최대화'} title={maximized ? '창 크기 복원' : '최대화'} disabled={changingWindowSize || collapsing} onClick={toggleMaximized}>
@@ -742,7 +762,8 @@ function WebChat({host,fetcher}:{host:WebHostAdapter;fetcher:typeof fetch}) {
    {showingSettings && <div ref={skillsWrapRef} className="web-skills-stage">
     {showingWorkflows && WorkflowsPage ? (
      <Suspense fallback={<p role="status">워크플로를 불러오는 중…</p>}><WorkflowsPage fetcher={fetcher}/></Suspense>
-    ) : showingMcp ? <McpServersPage fetcher={fetcher} container={shell}/> : <SkillsCatalog fetcher={fetcher} onCreate={createSkill}/>}
+    ) : showingDefects ? <DefectWafersPage fetcher={fetcher} container={shell} onAnalyze={startChatWith}/>
+     : showingMcp ? <McpServersPage fetcher={fetcher} container={shell}/> : <SkillsCatalog fetcher={fetcher} onCreate={createSkill}/>}
    </div>}
    <ArtifactPresentationProvider fetcher={fetcher}><WebPresentationProvider newReplyId={arrival?.id}>
    <SessionViewProvider value={PRIMARY_SESSION_VIEW}><ChatRuntimeBoundary busy={actions.busy} suppressMessages={false} onCancel={actions.stopWebRun} onEdit={actions.editMessage} onReload={actions.reloadFromMessage} onThreadMessagesChange={actions.handleThreadMessagesChange}>

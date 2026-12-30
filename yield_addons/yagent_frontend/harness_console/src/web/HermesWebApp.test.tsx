@@ -565,6 +565,35 @@ it('navigates to MCP settings from the sidebar and keeps the chat stage hidden',
  expect(document.querySelector('.web-chat-stage')?.hasAttribute('hidden')).toBe(true)
 })
 
+it('opens the 불량 웨이퍼 menu under MCP 서버 with the number of defect names and starts a prefilled chat', async () => {
+ vi.useFakeTimers()
+ window.history.replaceState(null,'',`#${NEW_CHAT_ROUTE}`)
+ const host=new WebHostAdapter({rpcMode:'legacy',location:{href:'http://localhost/'},reconnect:false})
+ vi.spyOn(host,'connect').mockResolvedValue()
+ vi.spyOn(host.gateway,'request').mockResolvedValue({})
+ vi.spyOn(host,'api').mockResolvedValue({sessions:[],total:0})
+ const wafer=(seq:number) => ({seq,order:1,lot_id:'LOT'+seq,wf_id:seq,registered_at:null})
+ const items=[
+  {id:'t_1',title:'엣지 링',oper:null,last_registered_at:null,wafers:[wafer(3),wafer(2)]},
+  {id:'t_2',title:'스팟',oper:null,last_registered_at:null,wafers:[wafer(1)]}]
+ const fetcher=vi.fn<typeof fetch>(async input => Response.json(String(input).endsWith('/wafer-items') ? {items}
+  : String(input).includes('/maps') ? {source:{status:'ok',detail:null},wafers:[]} : {servers:[]}))
+ render(<HermesWebApp resolver={async () => ({url:'ws://localhost/api/ws'})} host={host} fetcher={fetcher}/>)
+ await act(async () => {await vi.advanceTimersByTimeAsync(100)})
+ const menu=screen.getByRole('button',{name:'불량 웨이퍼2'})
+ expect(screen.getByRole('button',{name:/^MCP 서버/}).compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+ fireEvent.click(menu)
+ await act(async () => {await vi.advanceTimersByTimeAsync(100)})
+ expect(window.location.hash).toContain('view=defects')
+ expect(document.title).toBe('불량 웨이퍼 · 수율 분석')
+ expect(document.querySelector('.web-chat-stage')?.hasAttribute('hidden')).toBe(true)
+ fireEvent.click(within(screen.getByRole('article',{name:'엣지 링'})).getByRole('button',{name:'채팅으로 분석'}))
+ await act(async () => {await vi.advanceTimersByTimeAsync(100)})
+ expect(window.location.hash).not.toContain('view=')
+ expect(document.querySelector('.web-chat-stage')?.hasAttribute('hidden')).toBe(false)
+ expect(screen.getByRole('main').querySelector('[contenteditable="true"]')?.textContent).toContain('wafer_item_id=t_1')
+})
+
 
 it('moves the hash route and gallery listing to a proven compressed descendant',async () => {
  vi.useFakeTimers()

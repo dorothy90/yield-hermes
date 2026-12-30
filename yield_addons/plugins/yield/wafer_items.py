@@ -3,6 +3,7 @@
 Each employee's dashboard runs with its own HERMES_HOME (router.py), so the store under get_hermes_home()
 is that employee's alone. The tools keep the kanban_create/kanban_comment/kanban_list names because the
 Y-Agent screen draws a wafer card from those results (yagent_frontend/.../wafer-item-card.tsx).
+The functions after ``handle`` serve the 불량 웨이퍼 menu (dashboard/plugin_api.py) and are not model tools.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import json
 import sqlite3
 import uuid
 from contextlib import closing
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -53,10 +55,36 @@ TOOLS = {
 }
 
 
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, title TEXT NOT NULL, title_key TEXT UNIQUE NOT NULL,"
+    " oper TEXT);"
+    "CREATE TABLE IF NOT EXISTS members (item_id TEXT NOT NULL, lot_id TEXT NOT NULL, wf_id INTEGER NOT NULL,"
+    " seq INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, UNIQUE (item_id, lot_id, wf_id));")
+
+
+class TitleTaken(ValueError):
+    """Another item already has this title."""
+
+
 def store_path() -> Path:
     from hermes_constants import get_hermes_home
 
     return get_hermes_home() / "yield" / "wafer_items.db"
+
+
+def _add_created_at(conn):
+    """Stores made before registration times were kept: their wafers stay NULL, the true time is unknown."""
+    if "created_at" in {row["name"] for row in conn.execute("PRAGMA table_info(members)")}:
+        return
+    try:
+        conn.execute("ALTER TABLE members ADD COLUMN created_at TEXT")
+    except sqlite3.OperationalError as exc:  # the agent and the dashboard can open an old store at the same moment
+        if "duplicate column name" not in str(exc):
+            raise
+
+
+def _title_key(title: str) -> str:
+    return title.strip().casefold()
 
 
 def _connect():
@@ -64,11 +92,8 @@ def _connect():
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
-    conn.executescript(
-        "CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, title TEXT NOT NULL, title_key TEXT UNIQUE NOT NULL,"
-        " oper TEXT);"
-        "CREATE TABLE IF NOT EXISTS members (item_id TEXT NOT NULL, lot_id TEXT NOT NULL, wf_id INTEGER NOT NULL,"
-        " seq INTEGER PRIMARY KEY AUTOINCREMENT, UNIQUE (item_id, lot_id, wf_id));")
+    conn.executescript(SCHEMA)
+    _add_created_at(conn)
     return conn
 
 
@@ -97,17 +122,17 @@ def read_item(item_id: str) -> dict:
 
 
 def _add(conn, item_id, groups):
-    added = []
+    added, now = [], datetime.now(UTC).isoformat(timespec="seconds")
     for group in groups:
         for wf in group.wf_ids:
-            if conn.execute("INSERT OR IGNORE INTO members (item_id, lot_id, wf_id) VALUES (?, ?, ?)",
-                            (item_id, group.lot_id, wf)).rowcount:
+            if conn.execute("INSERT OR IGNORE INTO members (item_id, lot_id, wf_id, created_at) VALUES (?, ?, ?, ?)",
+                            (item_id, group.lot_id, wf, now)).rowcount:
                 added.append((group.lot_id, wf))
     return _item(conn, item_id, added)
 
 
 def _create(conn, cmd: Create):
-    key = cmd.title.strip().casefold()
+    key = _title_key(cmd.title)
     row = conn.execute("SELECT id, oper FROM items WHERE title_key=?", (key,)).fetchone()
     if row is None:
         item_id = "t_" + uuid.uuid4().hex[:8]
@@ -121,7 +146,7 @@ def _create(conn, cmd: Create):
 
 
 def _list(conn, cmd: ListItems):
-    where, binds = ("WHERE title_key=?", (cmd.title.strip().casefold(),)) if cmd.title else ("", ())
+    where, binds = ("WHERE title_key=?", (_title_key(cmd.title),)) if cmd.title else ("", ())
     items = [_item(conn, row["id"]) for row in conn.execute(f"SELECT id FROM items {where} ORDER BY rowid DESC", binds)]
     return dict(status="success", items=[{k: v for k, v in item.items() if k != "added_wafer_groups"} for item in items])
 
@@ -139,6 +164,71 @@ def handle(name, args, **_):
     except (ValidationError, ValueError, LookupError) as exc:
         result = dict(status="error", error=str(exc))
     return json.dumps(result, ensure_ascii=False)
+
+
+def _dashboard_item(conn, item_id) -> dict:
+    """The menu's view of an item: wafers newest first, ``seq`` their stable id, ``order`` their rank in the item."""
+    item = conn.execute("SELECT id, title, oper FROM items WHERE id=?", (item_id,)).fetchone()
+    if item is None:
+        raise LookupError(f"No saved wafer item {item_id!r}.")
+    rows = conn.execute("SELECT seq, lot_id, wf_id, created_at FROM members WHERE item_id=? ORDER BY seq DESC",
+                        (item_id,)).fetchall()
+    wafers = [dict(seq=row["seq"], order=len(rows) - i, lot_id=row["lot_id"], wf_id=row["wf_id"],
+                   registered_at=row["created_at"]) for i, row in enumerate(rows)]
+    return dict(id=item["id"], title=item["title"], oper=item["oper"],
+                last_registered_at=max((w["registered_at"] for w in wafers if w["registered_at"]), default=None),
+                wafers=wafers)
+
+
+def _open_store():
+    if not store_path().is_file():
+        raise LookupError("No saved wafer items.")
+    return closing(_connect())
+
+
+def list_items() -> list[dict]:
+    """Every item, the one that received a wafer last first."""
+    if not store_path().is_file():
+        return []
+    with _open_store() as conn:
+        ids = conn.execute("SELECT item_id FROM members JOIN items ON items.id = item_id "
+                           "GROUP BY item_id ORDER BY MAX(seq) DESC").fetchall()
+        return [_dashboard_item(conn, row["item_id"]) for row in ids]
+
+
+def saved_item(item_id: str) -> dict:
+    with _open_store() as conn:
+        return _dashboard_item(conn, item_id)
+
+
+def rename_item(item_id: str, title: str) -> dict:
+    title = title.strip()
+    if not 1 <= len(title) <= 100:
+        raise ValueError("Item title must be 1 to 100 characters.")
+    with _open_store() as conn, conn:
+        try:
+            conn.execute("UPDATE items SET title=?, title_key=? WHERE id=?", (title, _title_key(title), item_id))
+        except sqlite3.IntegrityError as exc:
+            raise TitleTaken(title) from exc
+        return _dashboard_item(conn, item_id)
+
+
+def delete_item(item_id: str) -> None:
+    with _open_store() as conn, conn:
+        conn.execute("DELETE FROM members WHERE item_id=?", (item_id,))
+        if not conn.execute("DELETE FROM items WHERE id=?", (item_id,)).rowcount:
+            raise LookupError(f"No saved wafer item {item_id!r}.")
+
+
+def remove_member(item_id: str, seq: int) -> dict | None:
+    """The item without that wafer, or None: an item never stays empty, so its last wafer takes it along."""
+    with _open_store() as conn, conn:
+        if not conn.execute("DELETE FROM members WHERE item_id=? AND seq=?", (item_id, seq)).rowcount:
+            raise LookupError(f"No wafer {seq} in saved wafer item {item_id!r}.")
+        if conn.execute("DELETE FROM items WHERE id=? AND NOT EXISTS (SELECT 1 FROM members WHERE item_id=items.id)",
+                        (item_id,)).rowcount:
+            return None
+        return _dashboard_item(conn, item_id)
 
 
 def register(ctx, toolset):
