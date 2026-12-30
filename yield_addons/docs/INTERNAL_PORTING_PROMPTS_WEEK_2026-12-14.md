@@ -32,10 +32,12 @@
 
 2026-12-31 추가: 도메인 용어집에 팹아웃 자재와 웨이퍼 테스트 기준 오늘(WK-S24). "팹아웃 자재"(fabout, fab out)는 웨이퍼 테스트가 찍힌 웨이퍼를 뜻하고, 어느 검사인지 되묻지 않고 검사별로 찾습니다. 웨이퍼 테스트 질문의 "오늘"은 전날 07:00부터 오늘 07:00 전까지(KST)입니다. 지침 파일 domain-notes.md 하나만 바뀌고 코드와 dist 는 그대로입니다. 이 파일은 플러그인이 시작할 때 한 번만 읽으므로 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S24 안에 넣은 원본 커밋 a66c407f8d 차이로 옮깁니다. WK-S23 다음, 배포(WK-S8) 전에 합니다.
 
+2026-12-31 추가: 웨이퍼 테스트의 모든 날짜에 07시 기준(WK-S25). WK-S24 의 "오늘" 기준을 어제, 특정일, 기간으로 넓힙니다. 날짜 D 는 D-1 일 07:00부터 D 일 07:00 전까지(KST)이고, 12/27 은 12/26 07:00 ~ 12/27 07:00 입니다. WK-S24 에서 빠진 DF_GMS_YIELD_WEEKLY 행 정의도 되살립니다. 지침 파일 domain-notes.md 하나만 바뀌고 코드와 dist 는 그대로입니다. 기간 리포트 등 일부 도구는 아직 자정 기준이며 그 목록을 WK-S25 에 적었습니다. 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S25 안에 넣은 원본 커밋 a007e74b1c 차이로 옮깁니다. WK-S24 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S24 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S24 → WK-S25 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -93,6 +95,7 @@
 | `8c7e870b3b` | 메인 채팅의 글·입력창 폭 860px, 표·리포트·본문 이미지 폭 최대 1200px(`web.css`), 740px 덮어쓰기 제거(`yuri.css`), `dist` | 화면 | 넣음 | WK-S22 (패치 없이 `<클론 폴더>`의 차이로 옮김, `dist` 는 사내에서 다시 빌드) |
 | `3810859a2e` | 웨이퍼별 맵 타일(24장씩 쪽 나눔, 확대, 서랍·답변 안에서 보기), LOT별 나눔 제거, 25장씩 이어 그린 PNG, `/results/{id}/wafers` API 와 `wafer_tiles.py`, 설정 메뉴(`Settings.tsx`), `/harness/settings/models` 와 운영자용 `model_choices.yaml`, 새 사번 홈의 `delegation.max_concurrent_children: 3`, 새 테스트, `dist` | yield 플러그인 + 라우터 화면 브리지 + 화면 | 넣음 | WK-S23 (패치 없이 `<클론 폴더>`의 차이로 옮김, `dist` 는 사내에서 다시 빌드). WK-S4, WK-S19 의 동작을 대체 |
 | `a66c407f8d` | domain-notes.md에 용어집 추가: 팹아웃 자재(웨이퍼 테스트가 찍힌 웨이퍼, 검사를 되묻지 않고 검사별로 조회), 웨이퍼 테스트 기준 오늘(전날 07:00 ~ 오늘 07:00 KST). 10,000자 상한 때문에 겹치는 문장과 편집자용 절을 뺌 | yield 플러그인(지침) | 넣음 | WK-S24 (패치 없이 단계 안에 넣은 차이로 옮김). `dist` 변경 없음 |
+| `a007e74b1c` | domain-notes.md의 07시 기준을 웨이퍼 테스트 질문의 모든 날짜로 넓힘(날짜 D = D-1일 07:00 ~ D일 07:00 KST), 시간대 항목 수정, `DF_GMS_YIELD_WEEKLY` 행 정의 복원. 10,000자 상한 때문에 용어집 문장을 줄임 | yield 플러그인(지침) | 넣음 | WK-S25 (패치 없이 단계 안에 넣은 차이로 옮김). `dist` 변경 없음 |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -116,7 +119,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -134,7 +137,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S24)
+## 단계 프롬프트 (WK-S1~WK-S25)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -1248,11 +1251,126 @@ index defa717f4a..eae311ed85 100644
 하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, turn_time_note 등 코드로 07시 기준 넣기, 글자 수 상한 바꾸기, 사내에서 더한 지식을 묻지 않고 지우기, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ```
 
+### WK-S25. 도메인 용어집: 웨이퍼 테스트의 모든 날짜에 07시 기준 (원본 a007e74b1c, 2026-12-31 추가)
+
+```text
+WK-S25 를 하십시오. 도메인 지식 문서 domain-notes.md 에서 웨이퍼 테스트 기준 "오늘"을 모든 날짜로 넓히고, WK-S24 에서 빠진 DF_GMS_YIELD_WEEKLY 행 정의를 되살리는 지침 변경입니다. 원본 커밋은 a007e74b1c(부모 3b79e29921) 하나이고, 코드·테스트·화면·dist 변경은 없습니다. WK-S24 까지 끝나 있어야 합니다. WK-S24 를 아직 안 했으면 WK-S24 를 먼저 하고, 두 단계를 하나로 합치지 마십시오.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. 차이 전체가 아래에 있으므로 <클론 폴더>에 이 커밋이 없어도 진행할 수 있습니다.
+
+뜻(사용자 확인, 2026-12-31):
+- 웨이퍼 테스트 질문의 모든 날짜(오늘, 어제, 특정일, 기간)에 07시 기준을 씁니다. 날짜 D 는 D-1 일 07:00부터 D 일 07:00 전까지(KST, 끝 시각 미포함)입니다.
+- 특정일: 12/27 = 12/26 07:00 ~ 12/27 07:00.
+- 오늘이 31일이면 오늘 = 30일 07:00 ~ 31일 07:00, 어제 = 29일 07:00 ~ 30일 07:00.
+- 기간은 첫날의 시작부터 마지막 날의 끝까지입니다. 12/1~12/7 = 11/30 07:00 ~ 12/7 07:00.
+- WK-S24 의 "정해지지 않은 것"에 있던 "어제" 등 다른 날짜 표현은 이 정의로 정해졌습니다. WK-S24 와 다르면 이 단계를 따릅니다.
+- 시간대 항목도 웨이퍼 테스트의 "오늘" 대신 "모든 날짜"가 용어집을 따른다고 고쳤습니다.
+- DF_GMS_YIELD_WEEKLY: WK-S24 에서 글자 수 때문에 뺐던 한 행의 뜻(제품 하나·주차 하나의 FAB_YIELD, PRB_YIELD, CUM0_YIELD)을 되살렸습니다.
+- 바뀌지 않는 것: WADS 리포트 등 웨이퍼 테스트가 아닌 데이터의 날짜, 팹아웃 자재의 뜻과 찾는 법, Current turn time 노트를 만드는 코드(turn_time_note), 도구, 원본 Hermes 엔진.
+
+글자 수 상한:
+- 상한은 WK-S24 와 같습니다. domain-notes.md 전체와 Current turn time 노트를 합친 글이 10,000자 미만이어야 합니다.
+- 원본에서 합친 글은 9,993자라 여유가 거의 없습니다. domain-notes.md 만 세면 9,369자가 9,392자가 되었습니다(파일 끝 줄바꿈 포함, 바이트가 아니라 글자 수).
+- 늘어난 글의 자리는 용어집 문장을 짧게 고쳐서만 만들었습니다. 용어집 밖에서 뺀 정의는 없습니다.
+
+바뀐 파일(<클론 폴더>에서 git show --stat a007e74b1c 로 확인. 1개):
+- 지침 <HERMES 루트>/yield_addons/plugins/yield/instructions/domain-notes.md
+
+원본 차이(git show a007e74b1c --format= -- yield_addons 의 출력 그대로. "차이 시작"과 "차이 끝" 줄은 차이가 아님):
+----- 차이 시작 -----
+diff --git a/yield_addons/plugins/yield/instructions/domain-notes.md b/yield_addons/plugins/yield/instructions/domain-notes.md
+index eae311ed85..198a798266 100644
+--- a/yield_addons/plugins/yield/instructions/domain-notes.md
++++ b/yield_addons/plugins/yield/instructions/domain-notes.md
+@@ -9,17 +9,17 @@
+ ### 팹아웃 자재
+ 
+ - 별칭: fabout, fab out, 팹아웃
+-- 뜻: 팹아웃은 웨이퍼가 공정을 모두 마친 것이다. “팹아웃 자재”는 웨이퍼 테스트(PT1H TEST, PT1C TEST 등, 이 둘로 한정하지 않음)가 찍힌 웨이퍼와 같은 말이다.
+-- 찾는 법: DF_WF_ALL_PRB_V2에서 MEASURETIME_START가 해당 기간인 웨이퍼다. PROCESS(검사)를 제한하거나 검사를 다시 묻지 않고, 그 기간에 기록이 있는 검사를 찾아 검사별로 각각 조회한다. 사용자가 검사를 말하면 그 검사만 따른다.
+-- 자재·맵을 고를 때는 PT1H 기본값을 쓰지 않는다. 검사를 말하지 않은 “수율” 질문의 수율 값은 PT1H 기준이다.
+-- 예: “오늘 fabout 자재 맵 보여줘” = 오늘 웨이퍼 테스트가 찍힌 웨이퍼의 맵을 검사별로.
++- 뜻: 웨이퍼가 공정을 모두 마친 것. “팹아웃 자재”는 웨이퍼 테스트(PT1H TEST, PT1C TEST 등 모든 검사)가 찍힌 웨이퍼다.
++- 찾는 법: DF_WF_ALL_PRB_V2에서 MEASURETIME_START가 해당 기간인 웨이퍼. 검사(PROCESS)를 제한하거나 되묻지 않고, 그 기간에 기록이 있는 검사마다 조회한다. 사용자가 검사를 말하면 그 검사만.
++- 자재·맵 선정에는 PT1H 기본값을 쓰지 않는다. 검사를 말하지 않은 “수율” 값은 PT1H 기준이다.
++- 예: “오늘 fabout 자재 맵 보여줘” = 오늘 테스트가 찍힌 웨이퍼의 맵을 검사별로.
+ 
+-### 오늘 (웨이퍼 테스트 기준)
++### 날짜 (웨이퍼 테스트 기준)
+ 
+-- 별칭: 웨이퍼 테스트 질문의 “오늘” 전부(“오늘 fabout 자재”, “오늘 나온 맵”, 오늘 테스트가 찍힌 자재)
+-- 뜻: 전날 07:00부터 오늘 07:00 전까지(KST)다.
+-- 찾는 법: Current turn time 노트의 “Today: start_time=...T00:00:00, end_time=...T00:00:00”은 자정 기준이다. 웨이퍼 테스트 질문에서는 이 07시 기준이 우선한다. WADS 리포트 등 웨이퍼 테스트가 아닌 데이터에는 적용하지 않는다.
+-- 예: 12월 31일의 “오늘” = 2026-12-30 07:00 ~ 2026-12-31 07:00(끝 시각 미포함)
++- 별칭: 웨이퍼 테스트 질문의 모든 날짜(오늘·어제·특정일·기간, “오늘 fabout 자재”, “오늘 나온 맵”)
++- 뜻: 날짜 D = [D-1 07:00, D 07:00) KST. 기간은 첫날 시작~마지막 날 끝.
++- 찾는 법: Current turn time 노트의 Today(자정 기준)보다 우선한다. 웨이퍼 테스트가 아닌 데이터(WADS 리포트 등)는 제외.
++- 예: 12/27 = 12/26 07:00~12/27 07:00. 31일의 오늘 = 30일 07:00~31일 07:00, 어제 = 29일 07:00~30일 07:00. 12/1~12/7 = 11/30 07:00~12/7 07:00.
+ 
+ ## 사용자가 확인한 사내 업무 정의
+ 
+@@ -44,7 +44,7 @@
+ - 수율과 bin rate의 정확한 분모, 제외 die, 결측·미측정 처리 기준은 미확인이다. 아래 cummap 구현의 좌표별 분모와 업무 수율 분모를 혼동하지 않는다.
+ - `??` 이외의 전체 left/right SDA 심볼과 fail/bin 매핑, 매핑 테이블의 업무상 권위는 미확인이다.
+ - 저수율 판정 임계값·기준 출처는 미확인이다. 85%를 기본 기준으로 사용하지 않는다.
+-- 시간대: 오프셋 없는 시각은 KST(공장 현지 시각)다. 웨이퍼 테스트의 “오늘”은 용어집을 따르고, 그 밖의 날짜 컬럼과 “오늘”의 마감 시각은 실제 데이터 정의를 확인한다. 미래 날짜나 최신 데이터 날짜로 요청 날짜를 임의 대체하지 않는다.
++- 시간대: 오프셋 없는 시각은 KST(공장 현지 시각)다. 웨이퍼 테스트의 모든 날짜는 용어집을 따르고, 그 밖의 날짜 컬럼과 “오늘”의 마감 시각은 실제 데이터 정의를 확인한다. 미래 날짜나 최신 데이터 날짜로 요청 날짜를 임의 대체하지 않는다.
+ 
+ ## 기존 구현 참고 — 사용자 확인 정의와 구분
+ 
+@@ -90,6 +90,7 @@
+ 
+ ### DF_GMS_YIELD_WEEKLY (제품별 주차 GMS)
+ 
++- 한 행은 제품(LOTCODE) 하나·주차(PERIOD_DATE) 하나의 FAB_YIELD, PRB_YIELD, CUM0_YIELD다.
+ - PERIOD_DATE는 대시 없는 'YYYYWW' 문자열(예: '202646')이다. 문자열이라 '>= 2026-46' 같은 대시 형식 비교는 모든 주차에 맞아 버리므로, 필요한 주차를 'YYYYWW'로 바꿔 IN으로 조회한다.
+ 
+ ### LOT 이벤트 이력
+----- 차이 끝 -----
+
+할 일:
+1. 읽기만: <사내 저장소>의 domain-notes.md 가 원본 부모(3b79e29921, WK-S24 를 마친 내용)와 같은지 비교해 "같음/다름(어디)"을 적으십시오. 사내에서 더하거나 고친 줄이 있으면 그 줄을 적습니다. <클론 폴더>에 커밋이 없으면 위 차이의 '-' 줄과 앞뒤 줄이 사내 파일에 그대로 있는지로 비교합니다.
+2. 적용: 위 차이와 같은 변경을 사내 파일에 하십시오. 부모와 같으면 <클론 폴더>의 a007e74b1c 버전 내용으로 바꾸고, <클론 폴더>에 커밋이 없으면 위 차이를 손으로 옮깁니다. 부모와 다르면 차이만 손으로 옮기고 사내 수정은 살리십시오. DF_GMS_YIELD_WEEKLY 행 정의가 이미 있으면 두 번 넣지 않습니다. 사내 수정이 날짜 기준을 용어집과 다르게 정의하면 고르지 말고 두 문장을 질문(WKQ)으로 올리고 멈추십시오. UTF-8(BOM 없음)로 저장하고 위 목록 밖 파일은 고치지 않습니다.
+3. 글자 수 확인: 다음 명령의 결과를 적으십시오. 사내 파일이 원본과 다르면 꼭 보고합니다.
+   & $PY -c "import pathlib,sys; print(len(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')))" "<HERMES 루트>/yield_addons/plugins/yield/instructions/domain-notes.md"   (원본 9392)
+   Current turn time 노트까지 합친 길이는 4번 테스트가 확인합니다. 상한을 넘으면 사내에서 더한 글을 마음대로 줄이지 말고, 글자 수와 줄일 후보 문장을 질문(WKQ)으로 올리고 멈추십시오. 상한이나 테스트 값을 바꾸지 마십시오.
+4. 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_yield_plugin.py -q -p no:cacheprovider -rs -k test_turn_context_stays_under_hook_spill_limit
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 345 passed, 2 skipped. 사내에서는 WK-S24 뒤 대비 새 실패 0)
+5. 동작 확인(가능하면 로컬 라우터로. 아래 "재시작"대로 라우터와 시험 사번 dashboard 를 새로 띄운 뒤에 합니다): 시험 사번의 새 대화에서 "12월 27일 fabout 자재 맵 보여줘" 라고 묻고 다음을 보십시오. 사내에 그날 데이터가 없으면 데이터가 있는 날짜 D 로 바꿔 묻고, 시각도 D-1 일 07:00 ~ D 일 07:00 으로 바꿔 봅니다.
+   - 어느 검사인지 되묻지 않는지.
+   - DF_WF_ALL_PRB_V2 를 조회한 query_db 호출의 조건이 MEASURETIME_START >= 2026-12-26T07:00:00, MEASURETIME_START < 2026-12-27T07:00:00 이고, PROCESS 제한이 없는지.
+   - load_wafer_maps 를 검사별로 따로 부르고, 호출마다 start_time 2026-12-26T07:00:00, end_time 2026-12-27T07:00:00 이 같은지.
+   - 화면에 나온 맵의 검사와 기간이 질문과 맞는지. 도구 인자만 보고 통과로 적지 않습니다.
+   원본 확인 결과(2026-12-31):
+   - 도구 인자는 위와 같았습니다. query_db 결과는 192행이었고, PT1H TEST 와 PT1C TEST 가 각각 10 lot, 96 wafer 였습니다.
+   - PT1C TEST 는 84 wafer 의 맵을 그렸습니다. 나머지 12 wafer 는 맵이 없었습니다.
+   - PT1H TEST 의 첫 백그라운드 실행은 인자 파일을 상대 경로 이름으로 받아, 관계없는 옛 요청(지난주, 12/21~12/28)의 맵을 그렸습니다. 모델이 이를 알아채 그 결과를 버리고, 맞는 인자 파일의 절대 경로로 다시 실행해 84 wafer 의 맵을 그렸습니다.
+   - 12 wafer 차이와 옛 인자 파일 문제는 이번 용어집 변경과 관계없습니다. 이 단계에서 고치지 않습니다. 사내에서도 나오면 검사, wafer 수, 실행한 인자 파일 경로(사번은 가림)를 질문(WKQ)으로 올리십시오.
+   로컬에서 못 하면 "미실시"로 적고, 배포(WK-S8) 뒤 WK-S9 를 할 때 함께 확인합니다.
+6. WEEK_PROGRESS.md 에 결과(1번 같음/다름, 고친 파일, 3번 글자 수, 테스트 passed/failed/skipped 수, 5번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+재시작:
+- domain-notes.md 는 Yield 플러그인이 초기화될 때 한 번만 읽습니다. 라우터와 사번 dashboard 를 모두 다시 시작해야 반영됩니다. 끄는 방법과 옛 프로세스 확인은 WK-S24 의 "재시작"과 같습니다. 운영 재시작은 배포(WK-S8)에서 합니다.
+
+아직 자정 기준인 곳(이번에 고치지 않음. 줄 번호는 원본 a007e74b1c 기준, 경로는 <HERMES 루트>/yield_addons/plugins/yield 아래):
+- tools/yield_report_data.py:6, 303-308: 일·월 묶음은 YEAR/MONTH/DAY, 주 묶음은 WEEK_HYNIX 열을 그대로 씁니다. DAY 는 TRUNC(MEASURETIME_START)와 같은 달력 날짜입니다.
+- tools/yield_report_data.py:319, 326-327: 최근 N주/월/일의 기준일은 최신 측정 시각의 달력 날짜이고, 조회 기간은 첫날 00:00부터 마지막 날 다음 날 00:00 전까지입니다.
+- instructions/domain-notes.md:84: DAY·WEEK_HYNIX 와 최근 N주/월/일을 측정 시각의 달력 날짜로 설명합니다.
+- tools/latest_measurement.py:21: measurement_date 는 최신 측정 시각의 달력 날짜입니다.
+- tools/load_wafer_maps.py:172-173, 397: recent_weeks 는 TRUNC(MAX(END_TM))을 기준으로 달력 주를 셉니다.
+- tools/load_wafer_maps.py:179: end_time 설명이 마지막 날을 포함하려면 다음 자정을 쓰라고 안내합니다.
+그래서 같은 날짜를 물어도 기간 리포트·표와 query_db·맵 조회의 자재나 수율이 다를 수 있습니다. 어느 쪽에 맞출지는 사용자가 정하지 않았습니다. 규칙을 만들거나 도구를 고치지 말고, 충돌을 보면 질문 문장, 쓴 도구, 두 기간, 달라진 값을 질문(WKQ)으로 올리십시오.
+
+정해지지 않은 것(추측해서 지침에 더하지 말고, 필요하면 질문(WKQ)으로 올리십시오):
+- 07:00 전에 물은 "오늘"이 어느 날짜를 가리키는지는 사용자가 따로 정하지 않았습니다.
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, turn_time_note 나 리포트·맵 도구에 07시 기준 넣기, 글자 수 상한 바꾸기, 사내에서 더한 지식을 묻지 않고 지우기, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S24 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist, WK-S24 의 plugins/yield/instructions/domain-notes.md)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S25 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist, WK-S24·WK-S25 의 plugins/yield/instructions/domain-notes.md)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -1289,7 +1407,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
