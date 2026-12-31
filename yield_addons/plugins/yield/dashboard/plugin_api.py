@@ -2,8 +2,9 @@
 
 Read-only views of the results the yield tools published (``results.publish``): product codes, the
 results of a stored session, table pages, artifact files and packed matrix-panel byte ranges.
-``/wafer-items`` lists the wafers this employee registered in chat (``wafer_items.py``) with their maps, and
-is the only part that changes user data: rename, delete, unregister. The router checks Origin on those methods.
+Two parts change user data, and the router checks Origin on those methods. ``/wafer-items`` lists the wafers
+this employee registered in chat (``wafer_items.py``) with their maps: rename, delete, unregister.
+``/learning/pending`` lists the skill and memory writes Hermes staged for approval: approve, reject.
 ``/results/{id}/wafers`` writes one derived cache, ``wafer_tiles.*``, inside the result's own directory when the
 result was published without it.
 
@@ -49,6 +50,9 @@ HTML_CSP_BY_KIND = {"wads-report": SCRIPT_FREE_HTML_CSP}
 PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 MAP_WORKERS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="yield-item-maps")  # slow maps starve nothing else
 TILES_LOCK = threading.Lock()  # sidecar builds are rare: one at a time is enough
+PENDING_ID = re.compile(r"[0-9a-f]{8}")
+MAX_PREVIEW_CHARS = 20_000
+LEARNING_LOCK = threading.Lock()  # one decision at a time: a double click must not apply a record twice
 
 
 @functools.cache
@@ -389,3 +393,99 @@ async def wafer_item_maps(item_id: str, limit: int = Query(24, ge=1, le=60), off
         wafers, source = await asyncio.to_thread(maps.cached_maps, *query), maps.SOURCE_TIMEOUT
     return JSONResponse({"item_id": item["id"], "total": len(item["wafers"]), "offset": offset, "source": source,
                          "wafers": wafers}, headers=PRIVATE)
+
+
+def _as_replayed(op: dict) -> dict:
+    """``patch`` with ``content`` replays as a full rewrite; Hermes' diff would call it a failing patch."""
+    return {**op, "action": "edit"} if op.get("action") == "patch" and op.get("content") else op
+
+
+def _memory_preview(op: dict) -> str:
+    """One memory op as diff lines. ``matched_entry`` is the whole entry approval is pinned to."""
+    action, entry = op.get("action"), op.get("matched_entry")
+    old, new = op.get("old_text") or "", op.get("content") or op.get("new_text") or ""
+    if action == "patch":
+        lines = [f"  {entry}"] if entry else []
+        return "\n".join([*lines, f"- {old}", f"+ {new}"])
+    lines = [f"- {entry or old}"] if action in ("remove", "replace") else []
+    return "\n".join(lines if action == "remove" else [*lines, f"+ {new}"])
+
+
+def _pending_item(record: dict) -> dict:
+    from tools import write_approval as wa
+
+    payload = record["payload"]
+    batch = payload.get("action") == "batch"
+    if record["subsystem"] == wa.SKILLS:
+        payload = {**payload, "operations": [_as_replayed(op) for op in payload["operations"]]} if batch \
+            else _as_replayed(payload)
+        names = [op.get("name") or "" for op in payload["operations"]] if batch else [payload["name"]]
+        target = ", ".join(dict.fromkeys(names))
+        preview = wa.skill_pending_diff({"payload": payload})
+    else:
+        target = payload["target"]
+        preview = "\n".join(map(_memory_preview, payload["operations"] if batch else [payload]))
+    return {**{key: record[key] for key in ("id", "subsystem", "origin", "created_at", "summary")},
+            "action": payload["action"], "target": target, "preview": preview[:MAX_PREVIEW_CHARS],
+            "preview_truncated": len(preview) > MAX_PREVIEW_CHARS}
+
+
+def pending_learning() -> dict:
+    from tools import write_approval as wa
+
+    subsystems = (wa.SKILLS, wa.MEMORY)
+    records = [record for subsystem in subsystems for record in wa.list_pending(subsystem)]
+    return {"gates": {subsystem: wa.write_approval_enabled(subsystem) for subsystem in subsystems},
+            "items": [_pending_item(record) for record in sorted(records, key=lambda r: r["created_at"])]}
+
+
+def _check_pending_id(subsystem: str, pending_id: str) -> None:
+    """Both parts name a file under ``pending/``, so nothing but a known store and a Hermes id gets there."""
+    if subsystem not in ("skills", "memory") or not PENDING_ID.fullmatch(pending_id):
+        raise _not_found()
+
+
+def approve_pending(subsystem: str, pending_id: str) -> None:
+    """Replay the staged write, then drop its record. A replay that fails keeps the record (409)."""
+    from tools import write_approval as wa
+
+    _check_pending_id(subsystem, pending_id)
+    with LEARNING_LOCK:
+        record = wa.get_pending(subsystem, pending_id)
+        if record is None:
+            raise _not_found()
+        if subsystem == wa.SKILLS:
+            from tools.skill_manager_tool import apply_skill_pending
+            result = json.loads(apply_skill_pending(record["payload"]))
+        else:
+            from tools.memory_tool import apply_memory_pending, load_on_disk_store
+            result = apply_memory_pending(record["payload"], load_on_disk_store())
+        if not result.get("success"):
+            raise HTTPException(status_code=409, detail=str(result.get("error") or "apply failed"))
+        wa.discard_pending(subsystem, pending_id)
+
+
+def reject_pending(subsystem: str, pending_id: str) -> None:
+    from tools import write_approval as wa
+
+    _check_pending_id(subsystem, pending_id)
+    with LEARNING_LOCK:
+        if not wa.discard_pending(subsystem, pending_id):
+            raise _not_found()
+
+
+@router.get("/learning/pending")
+async def learning_pending():
+    return JSONResponse(await asyncio.to_thread(pending_learning), headers=PRIVATE)
+
+
+@router.post("/learning/pending/{subsystem}/{pending_id}/approve")
+async def approve_learning(subsystem: str, pending_id: str):
+    await asyncio.to_thread(approve_pending, subsystem, pending_id)
+    return JSONResponse({"approved": True}, headers=PRIVATE)
+
+
+@router.post("/learning/pending/{subsystem}/{pending_id}/reject")
+async def reject_learning(subsystem: str, pending_id: str):
+    await asyncio.to_thread(reject_pending, subsystem, pending_id)
+    return JSONResponse({"rejected": True}, headers=PRIVATE)

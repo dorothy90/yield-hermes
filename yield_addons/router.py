@@ -276,8 +276,12 @@ class Router:
                 parent[key] = {}
             return parent[key]
 
-        # Homes made before automatic learning was switched off get the same switches.
-        learning = (section(section(settings, "auxiliary"), "background_review"), section(settings, "curator"))
+        # Learning needs approval: every skill write is staged, and the curator, which archives skills outside
+        # that gate, stays off. A home whose gate is not on predates this policy (its review was forced off) or had
+        # the gate switched off; both get the whole policy. After that an employee's own review switch stays.
+        review = section(section(settings, "auxiliary"), "background_review")
+        curator, skills, memory = (section(settings, key) for key in ("curator", "skills", "memory"))
+        adopting = skills.get("write_approval") is not True
         onboarding = section(settings, "onboarding")  # and no Hermes intro/profile offer on a first message
         terminal = section(settings, "terminal")  # and plt.show() in execute_code saves a PNG
         passthrough = terminal.get("env_passthrough")
@@ -286,12 +290,16 @@ class Router:
         toolsets = settings.get("platform_toolsets")
         outdated = [platform for platform in template["platform_toolsets"]
                     if isinstance(toolsets, dict) and toolsets.get(platform) == PREVIOUS_TOOLSETS]
-        if (fresh or outdated or added or any(block.get("enabled") is not False for block in learning)
+        if (fresh or outdated or added or adopting or curator.get("enabled") is not False
                 or onboarding.get("first_contact") != "off"):
             for platform in outdated:
                 toolsets[platform] = template["platform_toolsets"][platform]
-            for block in learning:
-                block["enabled"] = False
+            if adopting:
+                review["enabled"] = True
+                skills["write_approval"] = True
+                memory.setdefault("write_approval", False)
+                memory["nudge_interval"] = 0
+            curator["enabled"] = False
             onboarding["first_contact"] = "off"
             terminal["env_passthrough"] = passthrough + added
             temp = home / "config.yaml.tmp"

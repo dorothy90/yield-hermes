@@ -34,11 +34,19 @@ tools:
 terminal:
   env_passthrough: [MPLBACKEND]
 
-# No automatic learning: the post-turn review fork wrote a wrong lesson into a user skill once.
-# Hermes' own switches; /refine and an asked-for skill_manage save still work.
+# Learning with approval. The post-turn review fork wrote a wrong lesson into a user skill once
+# (2026-12-06), so every skill write is staged under $HERMES_HOME/pending/skills until the employee
+# approves it in 설정 > 학습 승인. Memory holds personal preferences only and saves without approval;
+# nudge_interval 0 keeps the unattended fork away from the memory tool. The curator archives skills
+# outside the approval gate, so it stays off.
 auxiliary:
   background_review:
-    enabled: false
+    enabled: true
+skills:
+  write_approval: true
+memory:
+  write_approval: false
+  nudge_interval: 0
 curator:
   enabled: false
 

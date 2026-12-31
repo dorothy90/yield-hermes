@@ -6,13 +6,14 @@ import type { HermesGateway } from '@/api/client'
 import { localShowReasoning } from '@/store/reasoning-disclosure'
 import { $galleryMode, setGalleryMode } from './gallery-state'
 import {
-  canEditSoul, reasoningChange, useMemories, useMemoryChange, useMemoryText, useModels, useModelSave, usePersonalSave,
-  useSettingSave, useSettingsConfig, useSoul, type SettingsConfig,
+  canEditSoul, reasoningChange, useLearningDecision, useLearningPending, useMemories, useMemoryChange, useMemoryText,
+  useModels, useModelSave, usePersonalSave, useSettingSave, useSettingsConfig, useSoul, type SettingsConfig,
 } from './settings-api'
 import { Choices, DrawerPreview, InlinePreview, LoadState, SettingsItem, ToggleItem } from './settings-controls'
 import {
-  approvalMode, clampDelegation, DELEGATION_CHOICES, isOn, modelKey, PERSONAL_LIMIT, personalityChoices, readPersonal,
-  type ApprovalChoice, type ConfigPatch, type MemoryCard, type ModelRef, type ModelSettings,
+  approvalMode, clampDelegation, DELEGATION_CHOICES, isOn, learningActionLabel, learningOriginLabel, learningSubsystems,
+  learningTargetLabel, modelKey, PERSONAL_LIMIT, personalityChoices, readPersonal,
+  type ApprovalChoice, type ConfigPatch, type LearningItem, type MemoryCard, type ModelRef, type ModelSettings,
 } from './settings-model'
 import './Settings.css'
 
@@ -193,6 +194,79 @@ function MemoryEditor({ fetcher, id, busy, onSubmit }: { fetcher: typeof fetch; 
   </div>
 }
 
+function LearningPane({ fetcher }: PaneProps) {
+  const pending = useLearningPending(fetcher)
+  return <>
+    <WithConfig fetcher={fetcher}>{({ auxiliary }) =>
+      <ConfigToggle fetcher={fetcher} title="자동 학습 제안" value={auxiliary?.background_review?.enabled}
+        patch={on => ({ auxiliary: { background_review: { enabled: on } } })}
+        description="대화가 끝난 뒤 다음에 쓸 만한 분석 절차를 찾아 스킬로 제안해요. 승인하기 전에는 저장되지 않아요."/>}</WithConfig>
+    {pending.data?.gates.skills === false && <GateOffWarning fetcher={fetcher} onSaved={() => void pending.refetch()}/>}
+    <SettingsItem title="승인 대기" timing="next-chat" description="승인한 내용만 저장되고, 새 대화부터 쓰여요.">
+      {!pending.data ? <LoadState query={pending}/>
+        : !pending.data.items.length ? <p className="settings-hint">승인을 기다리는 학습 내용이 없어요.</p>
+        : <ul className="settings-pending">{pending.data.items.map(item => <PendingItem key={item.id} fetcher={fetcher} item={item}/>)}</ul>}
+    </SettingsItem>
+  </>
+}
+
+function GateOffWarning({ fetcher, onSaved }: { fetcher: typeof fetch; onSaved: () => void }) {
+  const save = useSettingSave(fetcher)
+  return <SettingsItem title="스킬 승인" timing="next-chat" error={save.error}>
+    <p className="settings-warning">스킬 승인이 꺼져 있어요. 지금은 스킬이 승인 없이 바로 저장돼요.</p>
+    <div className="settings-actions">
+      <button type="button" className="settings-primary" disabled={save.isPending}
+        onClick={() => save.mutate({ patch: { skills: { write_approval: true } } }, { onSuccess: onSaved })}>다시 켜기</button>
+    </div>
+  </SettingsItem>
+}
+
+const pendingTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'short', timeStyle: 'short' })
+type Decision = 'approve' | 'reject'
+const confirmTexts: Record<Decision, string> = {
+  approve: '승인하면 이 스킬이 삭제돼요. 되돌릴 수 없어요', reject: '이 제안을 버릴까요? 되돌릴 수 없어요',
+}
+const decisionErrors: Record<Decision, string> = {
+  approve: '저장하지 못했어요. 그 사이 스킬이 바뀌었을 수 있어요. 거절한 뒤 다시 요청해 주세요.',
+  reject: '거절하지 못했어요. 잠시 후 다시 시도해 주세요.',
+}
+
+function PendingItem({ fetcher, item }: { fetcher: typeof fetch; item: LearningItem }) {
+  const { mutate, isPending, isError, variables } = useLearningDecision(fetcher)
+  const [showing, setShowing] = useState(false)
+  const [confirming, setConfirming] = useState<Decision | null>(null)
+  const created = new Date(item.created_at * 1000)
+  const decide = (decision: Decision) => { setConfirming(null); mutate({ item, decision }) }
+  const busy = isPending ? variables.decision : null
+  const buttons: Record<Decision, ReactNode> = {
+    approve: <button type="button" className="settings-primary" disabled={isPending}
+      onClick={() => confirming || item.action !== 'delete' ? decide('approve') : setConfirming('approve')}>{busy === 'approve' ? '승인 중…' : '승인'}</button>,
+    reject: <button type="button" className="settings-secondary" disabled={isPending}
+      onClick={() => confirming ? decide('reject') : setConfirming('reject')}>{busy === 'reject' ? '거절 중…' : '거절'}</button>,
+  }
+  return <li>
+    <div className="settings-pending-head">
+      <span className="settings-chip">{learningSubsystems[item.subsystem]}</span>
+      <span>{learningActionLabel(item.subsystem, item.action)}</span>
+      <strong>{learningTargetLabel(item)}</strong>
+      <span className="settings-chip">{learningOriginLabel(item.origin)}</span>
+      <time dateTime={created.toISOString()}>{pendingTime.format(created)}</time>
+    </div>
+    <p className="settings-hint">{item.summary}</p>
+    <button type="button" className="settings-pending-toggle" aria-expanded={showing} onClick={() => setShowing(!showing)}>{showing ? '내용 접기' : '내용 보기'}</button>
+    {showing && <>
+      <pre className="settings-pending-preview" tabIndex={0} aria-label="제안 내용">{item.preview}</pre>
+      {item.preview_truncated && <p className="settings-hint">내용이 길어 앞부분만 보여 줘요.</p>}
+    </>}
+    {isError && <p role="alert" className="settings-error">{decisionErrors[variables.decision]}</p>}
+    {confirming ? <div className="settings-actions" role="group" aria-label={confirming === 'approve' ? '승인 확인' : '거절 확인'}>
+      <span>{confirmTexts[confirming]}</span>
+      <button type="button" className="settings-secondary" onClick={() => setConfirming(null)}>취소</button>
+      {buttons[confirming]}
+    </div> : <div className="settings-actions">{buttons.reject}{buttons.approve}</div>}
+  </li>
+}
+
 function ChatPane({ fetcher }: PaneProps) {
   return <WithConfig fetcher={fetcher}>{({ compression, delegation }) => <>
     <ConfigToggle fetcher={fetcher} title="긴 대화 요약" value={compression?.enabled} patch={on => ({ compression: { enabled: on } })}
@@ -237,25 +311,30 @@ const categories = [
   { id: 'model', title: '모델', Pane: ModelPane },
   { id: 'tone', title: '말투와 지침', Pane: TonePane },
   { id: 'memory', title: '기억', Pane: MemoryPane },
+  { id: 'learning', title: '학습 승인', Pane: LearningPane },
   { id: 'chat', title: '대화', Pane: ChatPane },
   { id: 'safety', title: '안전', Pane: SafetyPane },
 ] as const
 type Category = typeof categories[number]['id']
 
+const PendingCount = ({ count }: { count: number }) =>
+  count > 0 && <span className="settings-count" role="img" aria-label={`승인 대기 ${count}건`}>{count}</span>
+
 /** The sidebar's 설정 button and its dialog. The chat stays mounted behind it. */
 export function SettingsMenu({ container, ...source }: Pick<PaneProps, 'fetcher' | 'gateway' | 'sessionId'> & { container: RefObject<HTMLElement | null> }) {
   const [category, setCategory] = useState<Category>('view')
   const [draft, setDraft] = useState<string | null>(null)
+  const pendingCount = useLearningPending(source.fetcher).data?.items.length ?? 0
   const { title, Pane } = categories.find(({ id }) => id === category)!
-  return <Dialog.Root onOpenChange={open => { if (open) setCategory('view') }}>
-    <Dialog.Trigger className="web-sidebar-action"><Settings className="web-sidebar-action-icon" size={18} aria-hidden="true"/><span>설정</span></Dialog.Trigger>
+  return <Dialog.Root onOpenChange={open => { if (open) setCategory(pendingCount ? 'learning' : 'view') }}>
+    <Dialog.Trigger className="web-sidebar-action"><Settings className="web-sidebar-action-icon" size={18} aria-hidden="true"/><span>설정</span><PendingCount count={pendingCount}/></Dialog.Trigger>
     <Dialog.Portal container={container.current}>
       <Dialog.Overlay className="settings-overlay"/>
       <Dialog.Content className="settings-dialog" aria-describedby={undefined}>
         <header><Dialog.Title>설정</Dialog.Title><Dialog.Close className="settings-close" aria-label="설정 닫기"><X size={18} strokeWidth={1.8}/></Dialog.Close></header>
         <div className="settings-body">
           <nav aria-label="설정 분류">{categories.map(({ id, title }) =>
-            <button type="button" key={id} aria-current={id === category || undefined} onClick={() => setCategory(id)}>{title}</button>)}</nav>
+            <button type="button" key={id} aria-current={id === category || undefined} onClick={() => setCategory(id)}>{title}{id === 'learning' && <PendingCount count={pendingCount}/>}</button>)}</nav>
           <div className="settings-pane" key={category} role="region" aria-label={title}><Pane {...source} draft={draft} setDraft={setDraft}/></div>
         </div>
         <footer><Dialog.Close className="settings-secondary">닫기</Dialog.Close></footer>

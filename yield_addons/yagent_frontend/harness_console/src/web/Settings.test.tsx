@@ -11,20 +11,30 @@ import { $galleryMode, setGalleryMode } from './gallery-state'
 import { mapResult, png, renderGallery, stubGalleryDom } from './gallery-test-utils'
 import { SettingsMenu } from './Settings'
 import { useReasoningVisibility } from './settings-api'
-import { mergeConfig, readPersonal, stripBlock, writePersonal } from './settings-model'
+import { mergeConfig, readPersonal, stripBlock, writePersonal, type LearningItem } from './settings-model'
 
 const GLM = { provider: 'openrouter', model: 'glm' }, KIMI = { provider: 'openrouter', model: 'kimi', label: 'Kimi' }
 const QWEN = { provider: 'openrouter', model: 'qwen' }, OUTSIDE = { provider: 'custom', model: 'local' }
+
+const PENDING = '/api/plugins/yield/learning/pending'
+const staged = (change: Partial<LearningItem> = {}): LearningItem => ({
+  id: 'aaaaaaaa', subsystem: 'skills', action: 'create', target: 'test-skill', origin: 'background_review',
+  created_at: 1_800_000_000, summary: 'test summary', preview: 'test preview', preview_truncated: false, ...change,
+})
 
 function fakeServer() {
   return {
     config: {
       display: { show_reasoning: true, personality: '' }, memory: { memory_enabled: true, user_profile_enabled: true },
       compression: { enabled: true }, approvals: { mode: 'smart' as unknown }, delegation: { max_concurrent_children: 3 },
+      skills: { write_approval: true }, auxiliary: { background_review: { enabled: true } },
     } as Record<string, Record<string, unknown>>,
     models: { current: GLM, fallbacks: [] as { provider: string; model: string }[], choices: [GLM] as { provider: string; model: string }[] },
     soul: { content: 'You are Hermes.\n', exists: true },
     memories: [['memory', 'LOT은 4SA로 시작'], ['profile', '수율 담당']] as [string, string][],
+    pending: [] as LearningItem[],
+    /** Status of the next learning list or decision, when it is not to succeed. */
+    learningFailure: null as number | null,
     /** Holds every write until it settles, then refuses it. */
     refusal: null as Promise<void> | null,
   }
@@ -58,6 +68,12 @@ function setup(change: (server: ReturnType<typeof fakeServer>) => void = () => {
       if (method === 'PUT') server.soul.content = body.content
       return Response.json(server.soul)
     }
+    if (path.startsWith(PENDING)) {
+      if (server.learningFailure) return Response.json({ detail: 'refused' }, { status: server.learningFailure })
+      const id = path.slice(PENDING.length).split('/')[2]
+      if (id) server.pending = server.pending.filter(item => item.id !== id)
+      return Response.json(id ? {} : { gates: { skills: server.config.skills.write_approval, memory: false }, items: server.pending })
+    }
     if (path === '/api/learning/graph') return Response.json({ nodes: [{ id: 'yield-maps', label: 'yield-maps', kind: 'skill' }, ...nodes()] })
     if (path === '/api/learning/node') {
       const index = nodes().findIndex(node => node.id === (body?.id ?? url.searchParams.get('id')))
@@ -82,7 +98,7 @@ function setup(change: (server: ReturnType<typeof fakeServer>) => void = () => {
   render(wrap(<App/>))
   return { server, writes, request, fetcher }
 }
-const trigger = () => screen.getByRole('button', { name: '설정', hidden: true })
+const trigger = () => screen.getByRole('button', { name: /^설정(\s*승인 대기 \d+건)?$/, hidden: true })
 async function open(category?: string) {
   fireEvent.click(trigger())
   const dialog = await screen.findByRole('dialog', { name: '설정' })
@@ -260,4 +276,107 @@ it('says how to add a memory when there is none', async () => {
   setup(server => { server.memories = [] })
   await open('기억')
   expect(await screen.findByText(/저장된 기억이 없어요/)).toBeTruthy()
+})
+
+it('counts what waits for approval on the sidebar button and opens there', async () => {
+  setup(server => { server.pending = [staged(), staged({ id: 'bbbbbbbb', target: 'other-skill' })] })
+  expect(await within(trigger()).findByLabelText('승인 대기 2건')).toBeTruthy()
+  await open()
+  expect(screen.getByRole('region', { name: '학습 승인' })).toBeTruthy()
+  expect(await screen.findAllByRole('listitem')).toHaveLength(2)
+  expect(within(screen.getByRole('navigation')).getByLabelText('승인 대기 2건').textContent).toBe('2')
+})
+it('shows no count and opens on 화면 when nothing waits', async () => {
+  const { fetcher } = setup()
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url === PENDING)).toBe(true))
+  await open()
+  expect(screen.getByRole('region', { name: '화면' })).toBeTruthy()
+  expect(screen.queryByLabelText(/승인 대기 \d+건/)).toBeNull()
+  fireEvent.click(button('학습 승인'))
+  expect(await screen.findByText('승인을 기다리는 학습 내용이 없어요.')).toBeTruthy()
+})
+const openPending = async (...items: LearningItem[]) => {
+  const page = setup(server => { server.pending = items })
+  await within(trigger()).findByLabelText(/승인 대기/)
+  await open()
+  await screen.findByRole('listitem')
+  return page
+}
+it('shows what a proposal is, and its content on request', async () => {
+  await openPending(staged({ subsystem: 'memory', action: 'add', target: 'user', origin: 'foreground', preview: '+ line', preview_truncated: true }))
+  const item = screen.getByRole('listitem')
+  for (const text of ['기억', '추가', '내 정보', '대화 중 요청', 'test summary']) expect(within(item).getByText(text)).toBeTruthy()
+  expect(item.querySelector('time')!.dateTime).toBe(new Date(1_800_000_000_000).toISOString())
+  expect(within(item).queryByText('+ line')).toBeNull()
+  fireEvent.click(button('내용 보기'))
+  expect(within(item).getByText('+ line')).toBeTruthy()
+  expect(within(item).getByText(/앞부분만 보여 줘요/)).toBeTruthy()
+  fireEvent.click(button('내용 접기'))
+  expect(within(item).queryByText('+ line')).toBeNull()
+})
+it('approves a proposal once and drops it from the list', async () => {
+  const { writes, fetcher } = await openPending(staged())
+  const answer = fetcher.getMockImplementation()!
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  fetcher.mockImplementation(async (input, init) => { if (init?.method === 'POST') await held; return answer(input, init) })
+  fireEvent.click(button('승인'))
+  expect((await screen.findByRole<HTMLButtonElement>('button', { name: '승인 중…' })).disabled).toBe(true)
+  expect(button('거절').disabled).toBe(true)
+  release()
+  expect(await screen.findByText('승인을 기다리는 학습 내용이 없어요.')).toBeTruthy()
+  expect(writes).toEqual([{ method: 'POST', path: `${PENDING}/skills/aaaaaaaa/approve`, body: undefined }])
+  expect(screen.queryByLabelText(/승인 대기 \d+건/)).toBeNull()
+})
+it('asks before it rejects a proposal or approves a deletion', async () => {
+  const { writes } = await openPending(staged({ action: 'delete' }))
+  for (const [name, group] of [['거절', '거절 확인'], ['승인', '승인 확인']]) {
+    fireEvent.click(button(name))
+    expect(screen.getByRole('group', { name: group })).toBeTruthy()
+    fireEvent.click(button('취소'))
+  }
+  expect(writes).toEqual([])
+  fireEvent.click(button('거절'))
+  fireEvent.click(button('거절'))
+  await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: `${PENDING}/skills/aaaaaaaa/reject`, body: undefined }]))
+})
+it('approves a deletion after the question', async () => {
+  const { writes } = await openPending(staged({ action: 'delete' }))
+  fireEvent.click(button('승인'))
+  fireEvent.click(button('승인'))
+  await waitFor(() => expect(writes.map(write => write.path)).toEqual([`${PENDING}/skills/aaaaaaaa/approve`]))
+})
+it('keeps a proposal whose approval failed and says so', async () => {
+  const { server } = await openPending(staged())
+  server.learningFailure = 409
+  fireEvent.click(button('승인'))
+  expect((await screen.findByRole('alert')).textContent).toContain('그 사이 스킬이 바뀌었을 수 있어요')
+  expect(screen.getByRole('listitem')).toBeTruthy()
+  await waitFor(() => expect(button('승인').disabled).toBe(false))
+})
+it('offers a retry when the learning list does not load', async () => {
+  const { server } = setup(server => { server.learningFailure = 500 })
+  await open('학습 승인')
+  const retry = await screen.findByRole('button', { name: '다시 시도' })
+  server.learningFailure = null
+  fireEvent.click(retry)
+  expect(await screen.findByText('승인을 기다리는 학습 내용이 없어요.')).toBeTruthy()
+})
+it('warns while skill approval is off and turns it on again', async () => {
+  const { writes } = setup(({ config }) => { config.skills.write_approval = false })
+  await open('학습 승인')
+  expect(await screen.findByText(/스킬 승인이 꺼져 있어요/)).toBeTruthy()
+  fireEvent.click(button('다시 켜기'))
+  await waitFor(() => expect(screen.queryByText(/스킬 승인이 꺼져 있어요/)).toBeNull())
+  expect(writes).toEqual([{ method: 'PUT', path: '/api/config', body: { config: { skills: { write_approval: true } } } }])
+})
+it('turns the automatic proposals off', async () => {
+  const { writes } = setup()
+  await open('학습 승인')
+  const proposals = await toggle('자동 학습 제안')
+  expect(isOn(proposals)).toBe(true)
+  fireEvent.click(proposals)
+  await waitFor(() => expect(writes).toEqual([
+    { method: 'PUT', path: '/api/config', body: { config: { auxiliary: { background_review: { enabled: false } } } } }]))
+  expect(isOn(proposals)).toBe(false)
 })

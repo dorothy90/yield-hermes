@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
-  approvalMode, clampDelegation, mergeConfig, PERSONAL_LIMIT, personalityChoices, readPersonal, stripBlock, writePersonal,
+  approvalMode, clampDelegation, learningActionLabel, learningOriginLabel, learningTargetLabel, mergeConfig, PERSONAL_LIMIT, personalityChoices, readPersonal, stripBlock,
+  writePersonal,
 } from './settings-model'
 
 const START = '<!-- yagent:personal:start -->', END = '<!-- yagent:personal:end -->'
@@ -57,4 +58,15 @@ it('merges a patch without touching its siblings, and replaces lists', () => {
   expect(mergeConfig(config, { display: { show_reasoning: false }, list: [3] }))
     .toEqual({ display: { personality: 'concise', show_reasoning: false }, list: [3] })
   expect(config.display.show_reasoning).toBe(true)
+})
+it('names every staged action, and shows an unknown one as it is', () => {
+  expect(['create', 'edit', 'patch', 'delete', 'write_file', 'remove_file', 'batch', 'rename'].map(action => learningActionLabel('skills', action)))
+    .toEqual(['생성', '전체 수정', '부분 수정', '삭제', '파일 추가·수정', '파일 삭제', '여러 변경', 'rename'])
+  expect(['add', 'patch', 'replace', 'remove', 'batch', 'merge'].map(action => learningActionLabel('memory', action)))
+    .toEqual(['추가', '수정', '교체', '삭제', '여러 변경', 'merge'])
+  expect(['background_review', 'foreground', 'cron'].map(learningOriginLabel)).toEqual(['자동 제안', '대화 중 요청', 'cron'])
+})
+it('names the memory stores but not a skill that is called like one', () => {
+  expect(['memory', 'user', 'other'].map(target => learningTargetLabel({ subsystem: 'memory', target }))).toEqual(['업무 기억', '내 정보', 'other'])
+  expect(learningTargetLabel({ subsystem: 'skills', target: 'memory' })).toBe('memory')
 })

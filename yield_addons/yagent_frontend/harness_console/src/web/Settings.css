@@ -14,7 +14,7 @@
 .settings-dialog > footer { display:flex; flex:none; justify-content:flex-end; padding:14px 28px; border-top:1px solid #e6e6e6; }
 .settings-body { display:flex; flex:1; min-height:0; }
 .settings-body > nav { display:flex; flex:none; flex-direction:column; gap:2px; width:168px; padding:16px 12px; overflow:auto; border-right:1px solid #e6e6e6; }
-.settings-body > nav button { flex:none; padding:7px 12px; border-radius:8px; text-align:left; color:#52525b; }
+.settings-body > nav button { display:flex; flex:none; align-items:center; gap:8px; padding:7px 12px; border-radius:8px; text-align:left; color:#52525b; }
 .settings-body > nav button:hover { background:#f4f4f5; }
 .settings-body > nav button[aria-current] { background:#ececee; color:#18181b; font-weight:620; }
 .settings-pane { flex:1; min-width:0; padding:8px 28px 24px; overflow:auto; }
@@ -78,6 +78,17 @@
 .settings-memory-editor { padding:0 14px 12px; }
 .settings-memory-editor textarea { margin-top:0; }
 .settings-memories li > .settings-hint, .settings-memories li > .settings-error { margin:0; padding:0 14px 10px; }
+.settings-count { min-width:18px; margin-left:auto; padding:0 6px; border-radius:999px; background:#18181b; color:#fff; font-size:11px; font-weight:600; line-height:18px; text-align:center; }
+.settings-pending { margin:12px 0 0; padding:0; border:1px solid #e6e6e6; border-radius:10px; list-style:none; }
+.settings-pending li { padding:12px 14px; }
+.settings-pending li + li { border-top:1px solid #ededee; }
+.settings-pending-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+.settings-pending-head strong { font-weight:620; overflow-wrap:anywhere; }
+.settings-pending-head time { margin-left:auto; color:#71717a; font-size:var(--yagent-font-caption); }
+.settings-chip { padding:1px 8px; border:1px solid #d4d4d8; border-radius:999px; color:#3f3f46; font-size:11px; white-space:nowrap; }
+.settings-pending .settings-hint { overflow-wrap:anywhere; }
+.settings-pending-toggle { margin-top:4px; color:#3f3f46; font-size:var(--yagent-font-caption); text-decoration:underline; }
+.settings-pending-preview { max-height:220px; margin:8px 0 0; padding:10px 12px; overflow:auto; border:1px solid #e6e6e6; border-radius:8px; background:#fafafa; font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
 @media (max-width:620px) {
  .settings-body { flex-direction:column; }
  .settings-body > nav { flex-direction:row; width:auto; padding:8px 12px; border-right:0; border-bottom:1px solid #e6e6e6; }

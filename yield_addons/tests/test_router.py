@@ -455,7 +455,10 @@ def test_restart_keeps_what_an_employee_chose_in_settings(tmp_path):
     for _ in range(2):
         proxy._prepare_home("T9000001")
         settings = yaml.safe_load(config.read_text(encoding="utf-8"))
-        assert {key: settings[key] for key in chosen} == chosen
+        kept = {key: settings[key] for key in chosen}
+        # Adopting the learning policy adds its own keys beside the employee's memory switches.
+        kept["memory"] = {key: settings["memory"][key] for key in chosen["memory"]}
+        assert kept == chosen
         assert all(path.read_text(encoding="utf-8") == text for path, text in texts.items())
     assert config.read_bytes() != before
 

@@ -56,6 +56,7 @@ def test_register_uses_original_plugin_surface(registered):
     # Hermes caps each system-prompt section at 4,000 chars and all sections at 8,000.
     assert all(len(text) <= 4000 for text in registered.sections.values())
     assert sum(map(len, registered.sections.values())) <= 8000
+    assert "skill_manage로만 제안한다" in registered.sections["yield.behavior"]
 
 
 def test_turn_context_stays_under_hook_spill_limit(registered):

@@ -5,9 +5,10 @@ import { localShowReasoning, setShowReasoningFromConfig } from '@/store/reasonin
 import { $gatewayState } from '@/store/session'
 import type { HermesConfig } from '@/types/hermes'
 import {
-  mergeConfig, writePersonal, type ConfigPatch, type MemoryCard, type ModelRef, type ModelSettings,
+  mergeConfig, writePersonal, type ConfigPatch, type LearningItem, type LearningPending, type MemoryCard, type ModelRef,
+  type ModelSettings,
 } from './settings-model'
-import { requestJson } from './yield-api'
+import { requestJson, YIELD_API } from './yield-api'
 
 export interface SettingsConfig {
   display?: HermesConfig['display']
@@ -15,6 +16,7 @@ export interface SettingsConfig {
   compression?: { enabled?: unknown }
   approvals?: { mode?: unknown }
   delegation?: { max_concurrent_children?: unknown }
+  auxiliary?: { background_review?: { enabled?: unknown } }
 }
 const settingsKey = (name: string) => ['y-agent', 'settings', name] as const
 const configKey = settingsKey('config')
@@ -133,5 +135,26 @@ export function useMemoryChange(fetcher: typeof fetch) {
     mutationFn: ({ id, content }: { id: string; content: string | null }) => content === null
       ? requestJson(fetcher, NODE, 'DELETE', { id }) : requestJson(fetcher, NODE, 'PUT', { id, content }),
     onSettled: () => client.invalidateQueries({ queryKey: settingsKey('memories') }),
+  })
+}
+
+const PENDING = `${YIELD_API}/learning/pending`
+/** Polled: the review that proposes a skill finishes after its answer was delivered. */
+export function useLearningPending(fetcher: typeof fetch) {
+  return useQuery({ queryKey: settingsKey('learning'), refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      const pending = await requestJson<Partial<LearningPending>>(fetcher, PENDING, 'GET', undefined, signal)
+      // The sidebar reads this on every screen, so an unexpected answer must be a failed load, not a crash.
+      if (!pending.gates || !Array.isArray(pending.items)) throw new Error('Unexpected learning list')
+      return pending as LearningPending
+    } })
+}
+/** Pending until the list is read again, so a decided item cannot be decided twice. */
+export function useLearningDecision(fetcher: typeof fetch) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ item, decision }: { item: LearningItem; decision: 'approve' | 'reject' }) =>
+      requestJson(fetcher, `${PENDING}/${item.subsystem}/${item.id}/${decision}`, 'POST'),
+    onSettled: () => client.invalidateQueries({ queryKey: settingsKey('learning') }),
   })
 }

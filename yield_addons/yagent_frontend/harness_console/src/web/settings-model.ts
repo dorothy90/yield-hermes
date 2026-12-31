@@ -90,6 +90,33 @@ export function approvalMode(stored: unknown): ApprovalChoice | 'off' {
 export const DELEGATION_CHOICES = [1, 2, 3, 4, 5]
 export const clampDelegation = (count: number) => Math.min(5, Math.max(1, Math.round(count)))
 
+/* 학습 승인: skill and memory writes Hermes staged until the employee decides. */
+
+export type LearningSubsystem = 'skills' | 'memory'
+export interface LearningItem {
+  id: string; subsystem: LearningSubsystem; action: string; target: string; origin: string
+  /** Seconds since 1970. */
+  created_at: number
+  summary: string; preview: string; preview_truncated: boolean
+}
+export interface LearningPending { gates: Record<LearningSubsystem, boolean>; items: LearningItem[] }
+
+export const learningSubsystems: Record<LearningSubsystem, string> = { skills: '스킬', memory: '기억' }
+const learningActions: Record<LearningSubsystem, Record<string, string>> = {
+  skills: {
+    create: '생성', edit: '전체 수정', patch: '부분 수정', delete: '삭제', write_file: '파일 추가·수정', remove_file: '파일 삭제', batch: '여러 변경',
+  },
+  memory: { add: '추가', patch: '수정', replace: '교체', remove: '삭제', batch: '여러 변경' },
+}
+const learningOrigins: Record<string, string> = { background_review: '자동 제안', foreground: '대화 중 요청' }
+const memoryTargets: Record<string, string> = { memory: '업무 기억', user: '내 정보' }
+
+/** A value the menu does not know is shown as it is, not as a guess. */
+export const learningActionLabel = (subsystem: LearningSubsystem, action: string) => learningActions[subsystem][action] ?? action
+export const learningOriginLabel = (origin: string) => learningOrigins[origin] ?? origin
+export const learningTargetLabel = ({ subsystem, target }: Pick<LearningItem, 'subsystem' | 'target'>) =>
+  subsystem === 'memory' ? memoryTargets[target] ?? target : target
+
 /* config.yaml values */
 
 export type ConfigPatch = { [key: string]: unknown }
