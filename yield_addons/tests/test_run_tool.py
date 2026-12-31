@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import FakeOracle, load_plugin, plugin_module
-from test_yield_plugin import call, registered
+from conftest import FakeOracle, plugin_module
+from test_yield_plugin import RecordingContext, call, registered
 
 MAP_ARGS = {"lot_ids": ["LOTA"], "oper": "PT1H TEST", "render_maps": True}
 
@@ -43,6 +43,11 @@ def connections(fake_db, monkeypatch):
 def run(runner, capsys, *argv):
     code = runner.main(list(argv))
     return code, capsys.readouterr().out
+
+
+def command_in(text):
+    """The one-line command a model copies out of the note or the hint."""
+    return next(line for line in text.splitlines() if " --args " in line)
 
 
 def test_defaults_come_from_session_env_and_cwd(runner, registered, workdir, monkeypatch, capsys):
@@ -93,7 +98,7 @@ def test_failures_exit_nonzero_with_one_safe_message(runner, registered, workdir
     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({"lot_result_id": history["result_id"]}),
                     "--workdir", str(workdir), "--session-id", "another-session")
     assert code == 1
-    assert out == "status: error\nerror: PermissionError: result belongs to another session\n"
+    assert out == "status: error\nerror: PermissionError: result belongs to another session\nargs: inline\n"
 
     code, out = run(runner, capsys, "load_wafer_maps", "--args", "{not json", "--workdir", str(workdir))
     assert code == 2 and out.startswith("status: error\nerror: invalid tool arguments:") and "Traceback" not in out
@@ -117,41 +122,49 @@ class TimingOut(FakeOracle):
 
 
 def test_foreground_timeout_points_to_the_background_runner(runner, registered, workdir, monkeypatch, capsys):
-    plugin = load_plugin()
     monkeypatch.setattr(plugin_module("oracle"), "get_oracle_connection",
                         lambda: sqlite3.connect(":memory:", factory=TimingOut))
 
     error = call(registered, "load_wafer_maps", **MAP_ARGS)["error"]
     assert error.startswith("DPY-4024")
-    assert "background=true, notify=true" in error and plugin.runner_command("load_wafer_maps") in error
+    assert "background=true, notify=true" in error and json.loads(shlex.split(command_in(error))[-1]) == MAP_ARGS
 
     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS), "--workdir", str(workdir))
     assert code == 1 and "DPY-4024" in out and "background=true" not in out
 
 
-def test_background_section_names_this_python_and_runner(registered):
-    section = registered.sections["yield.background"]
-    runner_path = Path(plugin_module("run_tool").__file__).resolve()
-    command = next(line for line in section.splitlines() if "--args-file" in line)
-    assert shlex.split(command) == [sys.executable, str(runner_path), "load_wafer_maps",
-                                    "--args-file", "yield_args_maps.json"]
-    assert "background=true, notify=true" in section
-    assert len(section) < 1000
+def test_background_command_carries_its_arguments(fake_db, workdir, tmp_path, monkeypatch):
+    """Both texts give one line that Hermes runs without an approval prompt (nobody answers it in the background)
+    and that bash hands to the runner with the exact JSON, whatever characters it holds."""
+    from tools.approval_detection import detect_dangerous_command, detect_hardline_command
 
+    folder = tmp_path / "my python $HOME `x`"
+    folder.mkdir()
+    program = folder / "python3"  # prints its argv
+    program.write_text("#!/bin/sh\nprintf '%s\\0' \"$0\" \"$@\"\n", encoding="utf-8")
+    program.chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(program))
+    ctx = RecordingContext()
+    fake_db.register(ctx)
+    monkeypatch.setattr(plugin_module("oracle"), "get_oracle_connection",
+                        lambda: sqlite3.connect(":memory:", factory=TimingOut))
+    args = {**MAP_ARGS, "map_label": '4SA\'s "A" $HOME `id` 저번주', "start_time": "2026-12-06T07:00:00"}
+    section, hint = ctx.sections["yield.background"], call(ctx, "load_wafer_maps", **args)["error"]
+    args_json = json.dumps(args, ensure_ascii=False)
+    # The model fills in only the JSON, with the apostrophe escape the note gives.
+    escape = "'\"'\"'"
+    assert escape in section
+    from_section = command_in(section).replace("<JSON 인자>", args_json.replace("'", escape))
 
-def test_runner_command_survives_spaces_and_shell_metacharacters(monkeypatch):
-    plugin = load_plugin()
-    python, script = "/opt/my python/$HOME/bin/python3", "/srv/yield `tools`/run_tool.py"
-    monkeypatch.setattr(sys, "executable", python)
-    monkeypatch.setattr(plugin, "RUNNER", Path(script))
-    want = [python, script, "load_wafer_maps", "--args-file", "yield_args_maps.json"]
-
-    command = plugin.runner_command("load_wafer_maps")
-    assert shlex.split(command) == want
-    assert command in plugin.background_note().splitlines()
-    # What bash (the terminal tool's shell) actually hands the program as argv.
-    echoed = subprocess.run(["bash", "-c", "printf '%s\\0' " + command], capture_output=True, check=True).stdout
-    assert echoed.decode().split("\0")[:-1] == want
+    want = [str(program), str(Path(plugin_module("run_tool").__file__).resolve()), "load_wafer_maps", "--args",
+            args_json]
+    for command in (from_section, command_in(hint)):
+        received = subprocess.run(["bash", "-c", command], capture_output=True, check=True).stdout.decode("utf-8")
+        assert received.split("\0")[:-1] == want
+        assert detect_dangerous_command(command) == (False, None, None)
+        assert detect_hardline_command(command) == (False, None)
+    assert "--args-file" not in section + hint
+    assert "background=true, notify=true" in section and len(section) < 1000
 
 
 def test_later_page_timeout_in_the_foreground_adds_the_background_hint(runner, registered, workdir, monkeypatch,
@@ -171,7 +184,7 @@ def test_later_page_timeout_in_the_foreground_adds_the_background_hint(runner, r
     result = call(registered, "load_wafer_maps", **MAP_ARGS)
     assert result["status"] == "partial"
     assert result["scope"]["wafer_maps"]["scan_error"].startswith("DPY-4024")
-    assert load_plugin().runner_command("load_wafer_maps") in result["background_hint"]
+    assert json.loads(shlex.split(command_in(result["background_hint"]))[-1]) == MAP_ARGS
 
     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS), "--workdir", str(workdir))
     assert code == 0 and "status: partial" in out and "background=true" not in out
@@ -185,3 +198,118 @@ def test_script_prints_utf8_whatever_the_console_encoding(tmp_path):
                            "--args-file", str(missing)], capture_output=True, env=env, cwd=tmp_path, check=False)
     assert done.returncode == 2, done.stderr
     assert str(missing) in done.stdout.decode("utf-8")
+
+
+def test_script_reads_utf8_arguments_whatever_the_console_encoding(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env["PYTHONIOENCODING"] = "cp1252"
+    # "없는_인자" is refused by name before any query, so the output shows how stdin was decoded.
+    done = subprocess.run([sys.executable, plugin_module("run_tool").__file__, "load_wafer_maps", "--args-json", "-"],
+                          input='{"없는_인자": 1}'.encode(), capture_output=True, env=env, cwd=tmp_path, check=False)
+    assert done.returncode == 1, done.stderr
+    assert "없는_인자" in done.stdout.decode("utf-8")
+
+
+# --- --args-file: every conversation of one employee shares the workspace and the Hermes scratch directory ---
+
+NAME = "yield_args_maps.json"
+ARGS_A = {"lot_ids": ["LOTA"], "oper": "PT1H TEST", "render_maps": True, "map_label": "JOB-A",
+          "start_time": "2026-11-01T00:00:00", "end_time": "2026-11-02T00:00:00"}
+ARGS_B = {"lot_ids": ["LOTB"], "oper": "PT1H TEST", "render_maps": True, "map_label": "JOB-B",
+          "start_time": "2026-11-02T00:00:00", "end_time": "2026-11-03T00:00:00"}
+
+
+@pytest.fixture
+def folders(runner, registered, workdir, tmp_path, monkeypatch):
+    """The runner's cwd and the scratch directory of its HERMES_HOME."""
+    scratch = tmp_path / "home" / "cache" / "scratch"
+    scratch.mkdir(parents=True)
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(workdir)
+    return {"cwd": workdir.resolve(), "scratch": scratch.resolve()}
+
+
+def write_args(folder, args):
+    path = folder / NAME
+    path.write_text(json.dumps(args), encoding="utf-8")
+    return path
+
+
+def test_bare_name_never_runs_the_leftover_of_another_conversation(runner, folders, connections, capsys):
+    leftover, mine = write_args(folders["cwd"], ARGS_A), write_args(folders["scratch"], ARGS_B)
+    before = leftover.read_bytes(), mine.read_bytes()
+
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+    assert code == 2, out
+    assert str(leftover) in out and str(mine) in out
+    assert not (folders["cwd"] / "yield_results").exists() and connections == []
+    assert (leftover.read_bytes(), mine.read_bytes()) == before
+
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", str(mine))
+    assert code == 0, out
+    assert "JOB-B" in out and "JOB-A" not in out and f"args: file {mine}" in out.splitlines()
+    applied = next(line for line in out.splitlines() if line.startswith("applied: "))
+    assert "[2026-11-02T00:00:00, 2026-11-03T00:00:00)" in applied
+
+
+@pytest.mark.parametrize("place", ["cwd", "scratch"])
+def test_relative_args_file_with_one_match_runs_it(runner, folders, capsys, place):
+    path = write_args(folders[place], ARGS_B)
+    for _ in range(2):  # the file stays, so the same command can run again
+        code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+        assert code == 0, out
+        assert "JOB-B" in out and f"args: file {path}" in out.splitlines() and path.is_file()
+
+
+def test_same_named_files_with_equal_content_run(runner, folders, capsys):
+    write_args(folders["cwd"], ARGS_B)
+    write_args(folders["scratch"], ARGS_B)
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+    assert code == 0, out
+    assert "JOB-B" in out and len(list((folders["cwd"] / "yield_results").iterdir())) == 1
+
+
+def test_missing_relative_args_file_names_every_path_checked(runner, folders, monkeypatch, capsys):
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+    assert code == 2 and str(folders["cwd"] / NAME) in out and str(folders["scratch"] / NAME) in out
+
+    monkeypatch.delenv("HERMES_HOME")
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+    assert code == 2 and str(folders["cwd"] / NAME) in out and "scratch" not in out
+    write_args(folders["cwd"], ARGS_B)
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+    assert code == 0 and "JOB-B" in out
+
+
+def test_absolute_args_file_ignores_same_named_files(runner, folders, tmp_path, capsys):
+    write_args(folders["cwd"], ARGS_A)
+    third = tmp_path / "third"
+    third.mkdir()
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", str(write_args(third, ARGS_B)))
+    assert code == 0 and "JOB-B" in out and "JOB-A" not in out
+
+
+def test_scratch_dir_matches_hermes(runner, folders, capsys):
+    from hermes_constants import get_scratch_dir
+
+    path = write_args(get_scratch_dir(prune=False), ARGS_B)
+    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
+    assert code == 0 and f"args: file {path.resolve()}" in out.splitlines()
+
+
+def test_report_tail_states_applied_conditions(runner, folders, capsys):
+    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({**ARGS_B, "lot_cd": "4SS"}))
+    assert code == 0 and len(out) < 2000, out
+    args, applied, result_dir = out.splitlines()[-3:]
+    assert args == "args: inline" and result_dir.startswith("result_dir: ")
+    assert applied.startswith("applied: 기간: DF_BIN_JSON.END_TM [2026-11-02T00:00:00, 2026-11-03T00:00:00) KST. "
+                              "검사: PT1H TEST. 제품: 4SS. 선택: lot_ids 1 LOT")
+
+    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS))
+    assert code == 0 and out.splitlines()[-2].startswith("applied: 기간: 기간 제한 없음")
+
+
+def test_invalid_time_in_background_run_is_refused_with_the_fix(runner, folders, connections, capsys):
+    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({**ARGS_B, "start_time": "2026/12/06"}))
+    assert code == 1 and "start_time" in out and "YYYY-MM-DDTHH:MM:SS" in out
+    assert not (folders["cwd"] / "yield_results").exists() and connections == []

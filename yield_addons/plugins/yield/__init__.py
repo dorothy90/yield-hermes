@@ -34,21 +34,21 @@ FILES_NOTE = (
 )
 RUNNER = _HERE / "run_tool.py"
 ORACLE_TIMEOUT_MARKERS = ("DPY-4024", "DPI-1067")  # python-oracledb thin / thick call timeout
-ARGS_FILE_EXAMPLE = "yield_args_maps.json"
 INTERRUPT_POLL_SECONDS = 0.2
 STOP_WAIT_SECONDS = 5  # an interrupted tool waits this long for its Oracle threads to close
 CANCELLED_MESSAGE = ("사용자 중단으로 Oracle 조회가 취소됨. 같은 호출을 다시 하지 말고 사용자의 다음 지시를 기다린다.")
 
 
-def runner_command(tool: str, args_file: str = ARGS_FILE_EXAMPLE) -> str:
-    """One bash command line (the terminal tool runs bash, Git Bash on Windows); shlex-quoted for spaces and $."""
-    return shlex.join([sys.executable, str(RUNNER), tool, "--args-file", args_file])
+def runner_command(tool: str, args_json: str = "<JSON 인자>") -> str:
+    """One bash command line (the terminal tool runs bash, Git Bash on Windows) that carries its own arguments: a
+    file name could match a file another conversation left, and Hermes holds an interpreter heredoc for approval."""
+    return shlex.join([sys.executable, str(RUNNER), tool, "--args", args_json])
 
 
-def background_hint(tool: str) -> str:
-    return ("시간 제한으로 중단됐다. 포그라운드로 다시 호출하지 말고 같은 인자를 세션 작업 폴더의 "
-            f"{ARGS_FILE_EXAMPLE}에 write_file 한 뒤 terminal(background=true, notify=true)의 command로 "
-            f"다음 한 줄을 실행하라: {runner_command(tool)}")
+def background_hint(tool: str, args: dict) -> str:
+    return ("시간 제한으로 중단됐다. 포그라운드로 다시 호출하지 말고 terminal(background=true, notify=true)의 "
+            "command로 다음 한 줄을 그대로 실행하라. 이 호출의 인자가 모두 들어 있다:\n"
+            + runner_command(tool, json.dumps(args, ensure_ascii=False)))
 
 
 def background_note() -> str:
@@ -56,12 +56,13 @@ def background_note() -> str:
         "## 오래 걸리는 Yield 도구 호출 (백그라운드)\n"
         "load_wafer_maps 요청이 오래 걸릴 것 같거나(많은 lot·wafer, all_time·긴 기간, 큰 누적·matrix 맵) "
         "앞선 호출이 시간 제한으로 실패했다면 포그라운드로 다시 호출하지 않는다.\n"
-        f"1. 같은 JSON 인자를 세션 작업 폴더의 {ARGS_FILE_EXAMPLE}(다른 이름이면 마지막 인자만 바꾼다)로 write_file 한다.\n"
-        "2. terminal(background=true, notify=true)의 command로 다음 한 줄을 그대로 쓴다:\n"
+        "1. terminal(background=true, notify=true)의 command로 다음 한 줄을 쓴다. "
+        "<JSON 인자>만 도구 호출과 같은 인자의 한 줄 JSON으로 바꾼다. 바깥 작은따옴표는 그대로 두고, "
+        "JSON 안의 작은따옴표(')는 '\"'\"'로 쓴다:\n"
         f"{runner_command('load_wafer_maps')}\n"
-        "3. 사용자에게 백그라운드로 시작했다고 알리고 다른 메시지에 계속 답한다. "
+        "2. 사용자에게 백그라운드로 시작했다고 알리고 다른 메시지에 계속 답한다. "
         "sleep 대기, 반복 확인, 재실행은 하지 않는다.\n"
-        "4. 완료 알림이 오면 보고서의 artifacts markdown 줄(맵 PNG)을 그대로 답변에 넣고 표 핵심 수치를 설명한다. "
+        "3. 완료 알림이 오면 보고서의 artifacts markdown 줄(맵 PNG)을 그대로 답변에 넣고 표 핵심 수치를 설명한다. "
         "알림이 잘렸으면 result_dir의 background_report.txt를 read_file로 읽는다."
     )
 
@@ -148,7 +149,7 @@ class YieldPlugin:
         finally:
             TOOL.reset(tool)
         if name == "load_wafer_maps" and self.workdir is None:
-            self._add_background_hint(name, payload)
+            self._add_background_hint(name, payload, args)
         return json.dumps(payload, ensure_ascii=False, default=str)
 
     async def _run(self, name, args, ctx, interrupt_tid):
@@ -183,15 +184,15 @@ class YieldPlugin:
         return work.result()
 
     @staticmethod
-    def _add_background_hint(name: str, payload: dict) -> None:
+    def _add_background_hint(name: str, payload: dict, args: dict) -> None:
         """A foreground Oracle call timeout fails the first page, or ends a later page as a partial result."""
         if payload["status"] == "error":
             if any(marker in payload["error"] for marker in ORACLE_TIMEOUT_MARKERS):
-                payload["error"] += "\n" + background_hint(name)
+                payload["error"] += "\n" + background_hint(name, args)
             return
         scan_error = payload.get("scope", {}).get("wafer_maps", {}).get("scan_error") or ""
         if any(marker in scan_error for marker in ORACLE_TIMEOUT_MARKERS):
-            payload["background_hint"] = background_hint(name)
+            payload["background_hint"] = background_hint(name, args)
 
 
 async def _stop(calls, work):

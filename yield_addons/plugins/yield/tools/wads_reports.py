@@ -14,7 +14,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from .query_db import _connection, _serialize
 from .registry import ToolResult, ToolSpec
-from .types import Contract, ResultTable, check_period_order, plant_local
+from .types import Contract, IsoTime, ResultTable, check_period_order, plant_local
 from .wads_html import has_content, report_text, sanitize_report_html
 
 MAX_REPORTS = 10
@@ -46,7 +46,7 @@ def _kst_wall_time(value: datetime) -> datetime:
     return plant_local(value)
 
 
-KstTime = Annotated[datetime, AfterValidator(_kst_wall_time)]
+KstTime = Annotated[IsoTime, AfterValidator(_kst_wall_time)]
 
 
 class WadsReportsInput(Contract):

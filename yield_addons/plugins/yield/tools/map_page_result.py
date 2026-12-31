@@ -38,6 +38,12 @@ def map_selection(args):
     return "모집단(lot_cd·검사·기간)"
 
 
+def map_conditions(args):
+    """The filters a map call applied, in one line: every map summary starts with it."""
+    return (f"기간: {map_period(args)}. 검사: {args.oper or '지정 안 함'}. "
+            f"제품: {args.lot_cd or '지정 안 함'}. 선택: {map_selection(args)}.")
+
+
 def partial_reasons(facts):
     reasons = []
     if facts.get("scan_error"):
@@ -54,7 +60,7 @@ def partial_reasons(facts):
 
 
 def map_summary(args, facts, *, complete_scan=False, pages=1):
-    parts = [f"기간: {facts['period']}. 검사: {args.oper or '지정 안 함'}. 선택: {facts['selection']}."]
+    parts = [map_conditions(args)]
     if args.lot_result_id:
         matched = facts["matched_lot_count"]
         parts.append(f"확정 연결 키 lot_summary.lot_id = DF_BIN_JSON.LOT_ID. 전체 대상 {len(args.lot_ids)} LOT 중 "

@@ -92,29 +92,36 @@ python yield_addons/router.py ...        # 3. start (start_dashboard.sh runs the
 ## Long map jobs in the background (`plugins/yield/run_tool.py`)
 
 A slow `load_wafer_maps` call does not have to block the chat. The `yield.background` system-prompt section
-tells the model to write the same JSON arguments to a file in the session working directory and start
+tells the model to start this command, which carries the tool arguments itself (no file another chat could share),
 
 ```sh
-<dashboard python> <plugin dir>/run_tool.py load_wafer_maps --args-file yield_args_maps.json
+<dashboard python> <plugin dir>/run_tool.py load_wafer_maps --args '<one-line JSON arguments>'
 ```
 
 with the original `terminal(background=true, notify=true)`. When the process exits, original Hermes posts
 the completion notice into the same chat session and starts a new turn; the model then pastes the map
 markdown from the report. The section carries the absolute python (`sys.executable`) and script paths,
-`shlex`-quoted for bash (the terminal tool's shell, Git Bash on Windows), so spaces and `$` survive.
+`shlex`-quoted for bash (the terminal tool's shell, Git Bash on Windows), so spaces and `$` survive. A single
+quote inside the JSON is written `'"'"'`. Do not use a heredoc here: Hermes holds `python ... <<EOF` for approval
+("script execution via heredoc"), and the job never starts if nobody approves it. Hermes also blocks, with no
+approval possible, a command over 4,096 characters that has no `;`, `&`, `|` or newline
+(`tools/approval_detection.py`), so a job with several hundred lots does not start this way.
 
 - Flags: `--args-file PATH | --args-json - (stdin) | --args JSON`, `--workdir` (default: cwd, which is the
   session working directory inside the terminal tool), `--session-id` (default: `HERMES_SESSION_ID`, the
   same id the chat tool call gets, so `lot_result_id` from the chat resolves),
   `--oracle-call-timeout-ms` (default 30 min; the chat call keeps 60 s).
+- A relative `--args-file` name is looked up in the runner's cwd and in `<HERMES_HOME>/cache/scratch` (where the
+  Hermes prompt sends temporary files). Two different files with that name are refused (exit 2, nothing runs); pass
+  the absolute path. The runner only reads the file.
 - It runs `YieldPlugin.invoke`, so results land in `<workdir>/yield_results/<result_id>/` like a chat call.
-  It prints a short report (status, summary, map markdown lines, tables, `result_dir` last), also saved as
-  `background_report.txt` there, because the notice carries only the last 2,000 characters of output.
-  Failures print one line and exit non-zero. Run as a script, stdout/stderr are UTF-8 (`errors=replace`)
+  It prints a short report (status, summary, map markdown lines, tables, then `args:` source, `applied:`
+  conditions and `result_dir` last), also saved as `background_report.txt` there, because the notice carries
+  only the last 2,000 characters of output. Failures print the error and `args:`, and exit non-zero. Run as a script, stdout/stderr are UTF-8 (`errors=replace`)
   whatever the console code page, because Hermes decodes the pipe as UTF-8.
-- A chat call that hits the Oracle call timeout (`DPY-4024`/`DPI-1067`) returns an error that names this
-  command; when a later page times out, the `partial` result keeps the pages read so far and carries
-  the same text in `background_hint`. `MAP_CALL_TIMEOUT = 90` is not enforced by Hermes; the real bounds are the Oracle call timeout
+- A chat call that hits the Oracle call timeout (`DPY-4024`/`DPI-1067`) returns an error with this
+  command, filled in with the arguments of that call; when a later page times out, the `partial` result keeps
+  the pages read so far and carries the same text in `background_hint`. `MAP_CALL_TIMEOUT = 90` is not enforced by Hermes; the real bounds are the Oracle call timeout
   per round trip and Hermes' generic tool deadline (`timeouts.tools.sequential_call`, default 420 s).
 - `display.background_process_notifications: off` keeps the status row but starts no turn, so the model
   does not answer by itself. Closing the chat tab: see PORTING.md §7; if the notice never arrives, read

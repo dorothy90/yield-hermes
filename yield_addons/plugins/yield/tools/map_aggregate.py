@@ -174,7 +174,7 @@ def _summarize(rows, spec, patterns, source_result_id, *, lot_ids=(), wf_ids=(),
 def aggregate_wafer_maps(args, source_result_id='oracle:DF_BIN_JSON', *, spool_dir=None):
     from .load_wafer_maps import _connection, _configure_cursor, _filters, _load_symbol_patterns
     from .map_aggregate_plot import cummap_artifact
-    from .map_page_result import map_period, partial_reasons
+    from .map_page_result import map_conditions, map_period, partial_reasons
 
     with _connection() as connection, connection.cursor() as cursor:
         _configure_cursor(cursor)
@@ -193,11 +193,12 @@ def aggregate_wafer_maps(args, source_result_id='oracle:DF_BIN_JSON', *, spool_d
         result = _summarize((dict(zip(columns, values)) for values in cursor), args.aggregate, patterns,
                             source_result_id, lot_ids=args.lot_ids, wf_ids=args.wf_ids, matrix=matrix,
                             spool_dir=spool_dir)
-    period = map_period(args)
-    result.scope['map_aggregate'] = {'period': period, **result.scope['map_aggregate']}
+    conditions = map_conditions(args)
+    result.scope['applied_conditions'] = conditions
+    result.scope['map_aggregate'] = {'period': map_period(args), **result.scope['map_aggregate']}
     result.scope['filters'] = args.model_dump(mode='json', exclude={'max_measurements', 'max_dies', 'measurement_offset'})
     reasons = partial_reasons(result.scope['map_aggregate'])
-    result.summary = (f'기간: {period}. 검사: {args.oper or "지정 안 함"}. ' + result.summary
+    result.summary = (f'{conditions} {result.summary}'
                       + (' 부분 결과 이유: ' + '; '.join(reasons) + '.' if reasons else ''))
     tables = {t.table_id: t.rows for t in result.tables}
     if 'columns' not in matrix and tables['wafer_map_cells']:

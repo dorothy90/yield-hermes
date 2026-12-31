@@ -20,7 +20,8 @@ from .domain_process import run_blocking
 from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
 from .map_aggregate import CummapAggregation
 from .process_names import ProcessName, canonical_process_sql, bind_slots, spelling_binds
-from .map_page_result import finalize_map_pages, map_period, map_selection, map_summary, run_map_query
+from .map_page_result import (finalize_map_pages, map_conditions, map_period, map_selection, map_summary,
+                              run_map_query)
 from .registry import ToolResult, ToolSpec
 
 
@@ -713,7 +714,7 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
         ), *evidence_tables],
         artifacts=artifacts,
         summary=map_summary(args, facts),
-        scope={"wafer_maps": facts, "filters": filters,
+        scope={"applied_conditions": map_conditions(args), "wafer_maps": facts, "filters": filters,
                "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins,
                "bin_fail_colors": fail_colors},
         status=status,
@@ -766,11 +767,12 @@ async def load_wafer_maps(args, ctx):
         if not lots:
             facts = {"period": map_period(args), "selection": map_selection(args),
                      "skipped_reason": "선정 LOT 0개라 DF_BIN_JSON 조회를 생략함"}
+            conditions = map_conditions(args)
             return ToolResult(
                 status="empty", source_result_ids=[args.lot_result_id],
-                summary=(f"기간: {facts['period']}. 검사: {args.oper or '지정 안 함'}. 선택: {facts['selection']}. "
-                         f"{facts['skipped_reason']}."),
-                scope={"wafer_maps": facts, "filters": args.model_dump(mode="json"), "selected_lot_count": 0})
+                summary=f"{conditions} {facts['skipped_reason']}.",
+                scope={"applied_conditions": conditions, "wafer_maps": facts, "filters": args.model_dump(mode="json"),
+                       "selected_lot_count": 0})
         result = await _run_maps(args.model_copy(update={"lot_ids": lots}), source_id)
         result.source_result_ids = [args.lot_result_id]
         result.scope["selected_lot_count"] = len(lots)

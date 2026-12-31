@@ -7,6 +7,9 @@ Same code path as the chat tool (YieldPlugin.invoke): results land where the cha
 the dashboard Files root when HERMES_DASHBOARD_FILES_ROOT is set, else <workdir>/yield_results/<result_id>/)
 and result_id references from the chat resolve with the chat's session id. Prints a short report (the
 completion notice carries only the tail of the output) and saves it as background_report.txt in the result dir.
+
+A relative --args-file is looked up in the current directory and in the Hermes scratch directory. Every
+conversation of one employee shares both, so two different files with that name are refused.
 """
 from __future__ import annotations
 
@@ -53,22 +56,47 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-def tool_arguments(options) -> dict:
+def read_args_file(given: Path) -> tuple[Path, str]:
+    """(absolute path, text) of the one file ``given`` names; ValueError when a relative name is missing or ambiguous."""
+    given = given.expanduser()
+    if given.is_absolute():
+        return given, given.read_text(encoding="utf-8")
+    bases = [Path.cwd()]
+    if home := os.environ.get("HERMES_HOME", "").strip():
+        # hermes_constants.get_scratch_dir(), which this process cannot import: the Hermes prompt sends
+        # temporary files there.
+        bases.append(Path(home).expanduser() / "cache" / "scratch")
+    candidates = [(base / given).resolve() for base in bases]
+    found = {path: path.read_bytes() for path in candidates if path.is_file()}
+    if not found:
+        raise ValueError(f"args file '{given}' not found. Checked: {', '.join(map(str, candidates))}.")
+    if len(set(found.values())) > 1:
+        raise ValueError(
+            f"args file '{given}' is ambiguous, nothing was run. Two different files have this name: "
+            f"{' and '.join(map(str, found))}. Pass the absolute path of the file you wrote (write_file returns "
+            "resolved_path), or send the arguments inline with --args '<JSON>'.")
+    path, content = next(iter(found.items()))
+    return path, content.decode("utf-8")
+
+
+def tool_arguments(options) -> tuple[dict, str]:
+    """The tool arguments and where they came from, for the report's ``args:`` line."""
     if options.args_file is not None:
-        text = options.args_file.read_text(encoding="utf-8")
+        path, text = read_args_file(options.args_file)
+        source = f"file {path}"
     elif options.args_json:
-        text = sys.stdin.read()
+        text, source = sys.stdin.read(), "stdin"
     else:
-        text = options.args_text
+        text, source = options.args_text, "inline"
     value = json.loads(text)
     if not isinstance(value, dict):
         raise ValueError("tool arguments must be a JSON object")
-    return value
+    return value, source
 
 
-def report(payload: dict) -> str:
+def report(payload: dict, source: str) -> str:
     if payload["status"] == "error":
-        return f"status: error\nerror: {payload['error_type']}: {payload['error']}"
+        return f"status: error\nerror: {payload['error_type']}: {payload['error']}\nargs: {source}"
     lines = [f"status: {payload['status']}", f"tool: {payload['tool_name']}", f"result_id: {payload['result_id']}",
              f"summary: {payload['summary'][:400]}"]
     if payload["artifact_refs"]:
@@ -81,7 +109,11 @@ def report(payload: dict) -> str:
                   for t in tables[:MAX_TABLES]]
         if len(tables) > MAX_TABLES:
             lines.append(f"- ... {len(tables) - MAX_TABLES} more tables in meta.json")
-    # Last line on purpose: a truncated notice keeps the tail, and this is where the full report is.
+    # Last lines on purpose: a truncated notice keeps the tail, so it always shows which arguments ran, the
+    # conditions they applied and where the full report is.
+    lines.append(f"args: {source}")
+    if applied := payload["scope"].get("applied_conditions"):
+        lines.append(f"applied: {applied}")
     lines.append(f"result_dir: {payload['result_dir']}")
     return "\n".join(lines)
 
@@ -89,7 +121,7 @@ def report(payload: dict) -> str:
 def main(argv=None) -> int:
     options = parse_args(argv)
     try:
-        arguments = tool_arguments(options)
+        arguments, source = tool_arguments(options)
     except (OSError, ValueError) as exc:
         print(f"status: error\nerror: invalid tool arguments: {exc}")
         return 2
@@ -97,7 +129,7 @@ def main(argv=None) -> int:
     importlib.import_module(f"{PACKAGE}.tools.load_wafer_maps").ORACLE_CALL_TIMEOUT_MS = options.oracle_call_timeout_ms
     runner = plugin.YieldPlugin(workdir=options.workdir.resolve())
     payload = json.loads(asyncio.run(runner.invoke(options.tool, arguments, session_id=options.session_id)))
-    text = report(payload)
+    text = report(payload, source)
     if payload["status"] != "error":
         (Path(payload["result_dir"]) / "background_report.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
@@ -105,7 +137,7 @@ def main(argv=None) -> int:
 
 
 def utf8_streams(*streams) -> None:
-    """Hermes decodes the process pipe as UTF-8; a cp949/cp1252 console default would garble or fail on Korean."""
+    """Hermes and bash use UTF-8 on the process pipes; a cp949/cp1252 console default would garble or fail on Korean."""
     for stream in streams:
         stream.reconfigure(encoding="utf-8", errors="replace")
 
@@ -115,5 +147,5 @@ if __name__ == "__main__":
     # must not shadow installed packages.
     if sys.path and Path(sys.path[0] or ".").resolve() == HERE:
         del sys.path[0]
-    utf8_streams(sys.stdout, sys.stderr)
+    utf8_streams(sys.stdout, sys.stderr, *([sys.stdin] if sys.stdin else []))
     sys.exit(main())

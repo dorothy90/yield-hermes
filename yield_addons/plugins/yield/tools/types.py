@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, WrapValidator
 
 
 EMPTY_RESULT_SUMMARY = "결과 0건"
@@ -13,6 +13,7 @@ WAFER_MAP_CONTRACT_VERSION = 'wafer-map-evidence/v1'
 PLANT_TIMEZONE = "Asia/Seoul"
 PLANT_TIME_RULE = ("A time without an offset is plant local time (KST, Asia/Seoul); "
                    "a time with an offset is converted to KST.")
+TIME_FORMAT_RULE = "Send ISO 8601 'YYYY-MM-DDTHH:MM:SS', e.g. '2026-12-06T07:00:00'. " + PLANT_TIME_RULE
 
 
 def plant_local(value: datetime) -> datetime:
@@ -22,7 +23,29 @@ def plant_local(value: datetime) -> datetime:
     return value.astimezone(ZoneInfo(PLANT_TIMEZONE)).replace(tzinfo=None)
 
 
-PlantTime = Annotated[datetime, AfterValidator(plant_local)]
+def _is_number(value) -> bool:
+    if isinstance(value, str):
+        try:
+            float(value)
+        except ValueError:
+            return False
+        return True
+    return isinstance(value, (int, float))
+
+
+def iso_time(value, handler):
+    """Refuse what is not an ISO time with the accepted format. pydantic reads a number such as 20261206 as a
+    unix timestamp, which silently queries 1970."""
+    if not _is_number(value):
+        try:
+            return handler(value)
+        except ValueError:
+            pass
+    raise ValueError(f"{value!r} is not a valid time. {TIME_FORMAT_RULE}")
+
+
+IsoTime = Annotated[datetime, WrapValidator(iso_time)]
+PlantTime = Annotated[IsoTime, AfterValidator(plant_local)]
 
 
 def check_period_order(start: datetime | None, end: datetime | None) -> None:

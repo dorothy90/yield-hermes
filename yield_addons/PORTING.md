@@ -353,13 +353,18 @@ PY yield_addons/router.py --port 9141 --backend-ports 9142-9149
 
 ### 오래 걸리는 맵 작업 (백그라운드)
 
-`load_wafer_maps`가 오래 걸릴 요청이거나 시간 제한으로 실패하면, 모델은 같은 JSON 인자를 세션 작업 폴더에 파일로
-저장하고 원본 Hermes의 `terminal(background=true, notify=true)`로 다음을 실행합니다. 이 안내는 `yield.background`
+`load_wafer_maps`가 오래 걸릴 요청이거나 시간 제한으로 실패하면, 모델은 원본 Hermes의
+`terminal(background=true, notify=true)`로 다음을 실행합니다. 인자는 파일이 아니라 명령 안에 들어갑니다. 이 안내는 `yield.background`
 시스템 프롬프트 구역에 python 경로와 스크립트 경로가 bash용으로 `shlex` 따옴표 처리되어 들어갑니다(공백, `$` 안전).
 
 ```sh
-<dashboard python> <플러그인 폴더>/run_tool.py load_wafer_maps --args-file yield_args_maps.json
+<dashboard python> <플러그인 폴더>/run_tool.py load_wafer_maps --args '<한 줄 JSON 인자>'
 ```
+
+- JSON 안의 작은따옴표는 `'"'"'`로 씁니다. heredoc은 쓰지 않습니다. Hermes가 `python ... <<EOF`를 승인 대상
+  ("script execution via heredoc")으로 잡아서, 승인이 없으면 작업이 시작되지 않습니다.
+- `;`, `&`, `|`, 줄바꿈이 없는 명령이 4,096자를 넘으면 Hermes가 승인 없이 바로 차단합니다
+  (`tools/approval_detection.py`). lot이 수백 개인 작업은 이 방법으로 시작되지 않습니다.
 
 - 프로세스가 끝나면 원본 Hermes가 같은 채팅 세션에 완료 알림을 넣고 새 턴을 시작합니다. 모델은 보고서의 맵
   markdown 줄을 답변에 붙입니다.
@@ -368,10 +373,14 @@ PY yield_addons/router.py --port 9141 --backend-ports 9142-9149
 - 손으로 돌릴 때: `--args-file 파일 | --args-json -(표준입력) | --args 'JSON'`, `--workdir`(기본: 현재 폴더),
   `--session-id`(기본: `HERMES_SESSION_ID`), `--oracle-call-timeout-ms`(기본 30분, 채팅 호출은 60초 그대로).
   Oracle 설정은 채팅과 같은 경로(환경변수, `YIELD_ORACLE_ENV_FILE`)로 읽습니다.
+- `--args-file`에 상대 이름을 주면 실행기의 현재 폴더와 `<HERMES_HOME>/cache/scratch`에서 찾습니다. 두 곳에 내용이
+  다른 같은 이름의 파일이 있으면 실행하지 않고 종료 코드 2로 끝납니다. 그때는 절대 경로를 줍니다. 실행기는 파일을
+  읽기만 합니다.
+- 보고서의 마지막 줄들은 `args:`(인자 출처), `applied:`(적용한 기간·검사·제품·선택), `result_dir:`입니다.
 - 스크립트로 실행하면 stdout/stderr를 UTF-8(`errors=replace`)로 바꿉니다. Windows 콘솔 기본(cp949 등)이어도
   Hermes가 UTF-8로 읽는 파이프에 한글이 깨지지 않습니다.
 - 채팅 호출이 Oracle 시간 제한(`DPY-4024`/`DPI-1067`)에 걸리면 첫 페이지면 오류 문구에, 뒤 페이지면 `partial`
-  결과의 `background_hint`에 이 명령 안내가 붙습니다.
+  결과의 `background_hint`에 그 호출의 인자를 채운 이 명령이 붙습니다.
 - `display.background_process_notifications: off`이면 상태 줄만 뜨고 새 턴이 시작되지 않습니다.
 - 채팅 탭을 닫으면: 원본 웹 채팅 탭(PTY, keep-alive)은 탭을 닫아도 30분 동안 PTY가 살아 있어 알림 poller도
   돕니다(`hermes_cli/web_server_chat.py:50-51`). 그 뒤 PTY가 닫히거나, `/api/ws` 세션이 끊긴 채 쉬어 정리되면

@@ -1350,7 +1350,7 @@ PY yield_addons/check_multiuser.py http "$R" TEST0002 "/api/plugins/yield/result
 **할 일.**
 
 1. 백그라운드 흐름을 이해합니다.
-   - 시스템 프롬프트 구역 `yield.background`가 모델에게 알려 줍니다. 오래 걸릴 맵 요청이면 인자를 `yield_args_maps.json`에 쓰고 `terminal(background=true, notify=true)`로 `run_tool.py`를 실행하라고 합니다(`__init__.py:53-65`).
+   - 시스템 프롬프트 구역 `yield.background`가 모델에게 알려 줍니다. 오래 걸릴 맵 요청이면 `terminal(background=true, notify=true)`로 `run_tool.py load_wafer_maps --args '<JSON 인자>'` 한 줄을 실행하라고 합니다(`__init__.py`의 `background_note`). heredoc은 Hermes 승인 대상이라 쓰지 않습니다. 4,096자를 넘는 한 줄 명령은 Hermes가 차단합니다. `--args-file`에 상대 이름을 주면 현재 폴더와 `<HERMES_HOME>/cache/scratch`에서 찾고, 내용이 다른 같은 이름의 파일이 둘이면 거절합니다.
    - 명령 줄에는 dashboard Python의 절대 경로(`sys.executable`)가 들어갑니다(`__init__.py:42-44`). 샌드박스 안에서도 그 경로가 보여야 합니다. S10에서 `hermes_python`의 prefix를 읽기 목록에 넣었는지 확인합니다.
    - 채팅 호출이 Oracle 시간 제한(`DPY-4024`, `DPI-1067`)에 걸리면 오류나 `background_hint`에 같은 안내가 붙습니다(`__init__.py:180-189`).
    - 백그라운드 실행기의 Oracle 호출 시간 제한은 30분, 채팅 호출은 60초입니다(`run_tool.py:24`, `tools/load_wafer_maps.py:369`).
