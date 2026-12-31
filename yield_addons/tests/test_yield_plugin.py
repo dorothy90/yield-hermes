@@ -18,7 +18,7 @@ class RecordingContext:
     """Records what register(ctx) asks of Hermes' PluginContext."""
 
     def __init__(self):
-        self.tools, self.hooks, self.sections = {}, {}, {}
+        self.tools, self.hooks, self.sections, self.skills = {}, {}, {}, {}
 
     def register_tool(self, name, toolset, schema, handler, **kwargs):
         self.tools[name] = dict(toolset=toolset, schema=schema, handler=handler, **kwargs)
@@ -31,6 +31,9 @@ class RecordingContext:
 
     def register_system_prompt_section(self, id, content, **_):
         self.sections[id] = content
+
+    def register_skill(self, name, path, description=""):
+        self.skills[name] = dict(path=path, description=description)
 
 
 @pytest.fixture
@@ -59,10 +62,33 @@ def test_register_uses_original_plugin_surface(registered):
     assert "skill_manage로만 제안한다" in registered.sections["yield.behavior"]
 
 
-def test_turn_context_stays_under_hook_spill_limit(registered):
+def test_turn_context_stays_small(registered):
+    """The context is stored with every user message and replayed on later turns, so its size adds up per turn."""
     context = registered.hooks["pre_llm_call"](session_id="s1", turn_id="t1")["context"]
-    assert "수율 업무 지식" in context and "Current turn time" in context
-    assert len(context) < 10_000  # tools/hook_output_spill.py DEFAULT_MAX_CHARS
+    notes, _, _ = context.partition("## Current turn time")
+    assert "수율 업무 지식" in notes and notes != context
+    assert len(notes.strip()) <= 3000
+    assert len(context) <= 3700
+
+
+def test_turn_context_keeps_the_glossary_and_names_every_skill(registered):
+    context = registered.hooks["pre_llm_call"](session_id="s1", turn_id="t1")["context"]
+    for rule in ("팹아웃 자재", "fabout", "[D-1 07:00, D 07:00)", "12/26 07:00~12/27 07:00",
+                 "검사(PROCESS)를 제한하거나 되묻지 않고"):
+        assert rule in context
+    assert registered.skills and all(f"yield:{name}" in context for name in registered.skills)
+
+
+def test_every_skill_folder_is_registered_with_its_full_description(registered):
+    from agent.skill_utils import parse_frontmatter
+
+    from conftest import PLUGIN_DIR
+
+    assert set(registered.skills) == {path.parent.name for path in (PLUGIN_DIR / "skills").glob("*/SKILL.md")}
+    for name, skill in registered.skills.items():
+        frontmatter, body = parse_frontmatter(skill["path"].read_text(encoding="utf-8"))
+        assert frontmatter["name"] == name and body.strip()
+        assert skill["description"] == frontmatter["description"] != ""
 
 
 def test_list_tables(registered, workdir):
@@ -219,3 +245,7 @@ def test_original_loader_enables_plugin_and_sends_tools_to_model(tmp_path):
     assert set(report["yield_toolset_tools"]) == TOOLS | WAFER_ITEM_TOOLS
     assert set(report["yield_tools_sent_to_model"]) == TOOLS | WAFER_ITEM_TOOLS
     assert report["system_prompt_sections"] == ["yield.background", "yield.behavior", "yield.files"]
+    skills = ["yield:lot-history-legend", "yield:prb-yield-data", "yield:wads-reports"]
+    assert report["plugin_skills"] == skills
+    assert [line.split(": ")[0] for line in report["skills_index"]] == [f"- {name}" for name in skills]
+    assert all(line.endswith("전에 읽는다.") for line in report["skills_index"])  # not cut at 60 characters

@@ -36,6 +36,9 @@ class Hooks:
     def register_system_prompt_section(self, *_):
         pass
 
+    def register_skill(self, *_, **__):
+        pass
+
     def start(self, session="s1", turn="t1", call="c1", tool="execute_code"):
         assert self.found["pre_tool_call"](tool_name=tool, args={}, task_id=session, session_id=session,
                                            turn_id=turn, tool_call_id=call) is None

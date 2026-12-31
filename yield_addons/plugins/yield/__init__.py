@@ -1,8 +1,8 @@
 """Yield tools as an original Hermes user plugin.
 
 register(ctx) adds the Oracle yield tools to the ``yield`` toolset, the behaviour, files and
-background-run (run_tool.py) notes as system-prompt sections, and the domain notes + current plant time as per-turn ``pre_llm_call``
-context (the notes exceed the 4,000-character system-prompt section cap).
+background-run (run_tool.py) notes as system-prompt sections, and the core domain notes + current plant time as per-turn
+``pre_llm_call`` context. Table details are plugin skills (skills/*/SKILL.md) that the core notes name.
 """
 from __future__ import annotations
 
@@ -220,6 +220,15 @@ def _handler(plugin, name, args, **kwargs):
     return plugin.invoke(name, args, interrupt_tid=threading.get_ident(), **kwargs)
 
 
+def _register_skills(ctx):
+    """Without ``description=`` Hermes cuts the listed description to 60 characters."""
+    from agent.skill_utils import parse_frontmatter
+
+    for path in sorted((_HERE / "skills").glob("*/SKILL.md")):
+        frontmatter, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
+        ctx.register_skill(path.parent.name, path, description=frontmatter["description"])
+
+
 def register(ctx):
     plugin = YieldPlugin()
     for tool in plugin.registry.model_tools():
@@ -243,4 +252,5 @@ def register(ctx):
     ctx.register_system_prompt_section("yield.behavior", _note("behavior.md"))
     ctx.register_system_prompt_section("yield.files", FILES_NOTE)
     ctx.register_system_prompt_section("yield.background", background_note())
+    _register_skills(ctx)
     return plugin
