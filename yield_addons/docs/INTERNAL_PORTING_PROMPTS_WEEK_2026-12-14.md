@@ -34,10 +34,16 @@
 
 2026-12-31 추가: 웨이퍼 테스트의 모든 날짜에 07시 기준(WK-S25). WK-S24 의 "오늘" 기준을 어제, 특정일, 기간으로 넓힙니다. 날짜 D 는 D-1 일 07:00부터 D 일 07:00 전까지(KST)이고, 12/27 은 12/26 07:00 ~ 12/27 07:00 입니다. WK-S24 에서 빠진 DF_GMS_YIELD_WEEKLY 행 정의도 되살립니다. 지침 파일 domain-notes.md 하나만 바뀌고 코드와 dist 는 그대로입니다. 기간 리포트 등 일부 도구는 아직 자정 기준이며 그 목록을 WK-S25 에 적었습니다. 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S25 안에 넣은 원본 커밋 a007e74b1c 차이로 옮깁니다. WK-S24 다음, 배포(WK-S8) 전에 합니다.
 
+2026-12-31 추가: 학습 승인(WK-S26). 꺼 두었던 자동 학습을 다시 켜되, 스킬은 직원이 새 "설정 > 학습 승인"에서 승인해야 저장됩니다. 개인 선호(memory)는 바로 저장하고 curator 는 계속 끕니다. 기존 사번 홈은 dashboard 를 시작할 때 한 번 새 정책으로 바뀝니다. 자동 학습을 켜지 말라던 백엔드 설명서 문장과 test_auto_learning_off.py 를 대체합니다. 백엔드와 화면이 함께 바뀌며 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S26 안에 넣은 원본 커밋 797d198ea0 차이로 옮기고 dist 는 사내에서 다시 빌드합니다. WK-S25 다음, 배포(WK-S8) 전에 합니다.
+
+2026-12-31 추가: 지침을 핵심과 스킬 3개로 분리(WK-S27). 매 턴 들어가는 domain-notes.md 를 9,391자에서 2,518자로 줄이고, 테이블 상세를 yield 스킬 3개(prb-yield-data, wads-reports, lot-history-legend)로 옮깁니다. 빠진 사실은 없습니다. 스킬 폴더 3개를 함께 옮겨야 합니다. dist 변경은 없습니다. 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S27 안에 넣은 원본 커밋 d871624135 차이로 옮깁니다. WK-S26 다음, 배포(WK-S8) 전에 합니다.
+
+2026-12-31 추가: 맵 도구 인자 혼선 방지(WK-S28). 백그라운드 맵 작업이 다른 대화가 남긴 인자 파일로 실행되던 문제를 막습니다. 인자를 --args 한 줄 JSON 으로 명령에 넣고, 이름이 같은 다른 파일이 둘이면 거절합니다. 잘못된 시각 형식을 거절하고, 맵 결과마다 적용한 조건을 적습니다. dist 변경은 없습니다. 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S28 안에 넣은 원본 커밋 23fb4c51e9 차이로 옮깁니다. WK-S27 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S24 → WK-S25 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S24 → WK-S25 → WK-S26 → WK-S27 → WK-S28 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -96,6 +102,9 @@
 | `3810859a2e` | 웨이퍼별 맵 타일(24장씩 쪽 나눔, 확대, 서랍·답변 안에서 보기), LOT별 나눔 제거, 25장씩 이어 그린 PNG, `/results/{id}/wafers` API 와 `wafer_tiles.py`, 설정 메뉴(`Settings.tsx`), `/harness/settings/models` 와 운영자용 `model_choices.yaml`, 새 사번 홈의 `delegation.max_concurrent_children: 3`, 새 테스트, `dist` | yield 플러그인 + 라우터 화면 브리지 + 화면 | 넣음 | WK-S23 (패치 없이 `<클론 폴더>`의 차이로 옮김, `dist` 는 사내에서 다시 빌드). WK-S4, WK-S19 의 동작을 대체 |
 | `a66c407f8d` | domain-notes.md에 용어집 추가: 팹아웃 자재(웨이퍼 테스트가 찍힌 웨이퍼, 검사를 되묻지 않고 검사별로 조회), 웨이퍼 테스트 기준 오늘(전날 07:00 ~ 오늘 07:00 KST). 10,000자 상한 때문에 겹치는 문장과 편집자용 절을 뺌 | yield 플러그인(지침) | 넣음 | WK-S24 (패치 없이 단계 안에 넣은 차이로 옮김). `dist` 변경 없음 |
 | `a007e74b1c` | domain-notes.md의 07시 기준을 웨이퍼 테스트 질문의 모든 날짜로 넓힘(날짜 D = D-1일 07:00 ~ D일 07:00 KST), 시간대 항목 수정, `DF_GMS_YIELD_WEEKLY` 행 정의 복원. 10,000자 상한 때문에 용어집 문장을 줄임 | yield 플러그인(지침) | 넣음 | WK-S25 (패치 없이 단계 안에 넣은 차이로 옮김). `dist` 변경 없음 |
+| `797d198ea0` | 자동 학습(`background_review`)을 다시 켜고 모든 스킬 쓰기를 승인 대기로 둠, "설정 > 학습 승인" 탭과 배지, `/learning/pending` API(목록·승인·거절), 스킬 폴더 직접 쓰기 차단(`learning_guard.py`), 기존 사번 홈 이전(router.py), behavior.md 한 줄, 새 테스트 세 파일, `test_auto_learning_off.py` 삭제, `dist` | yield 플러그인 + 화면 | 넣음 | WK-S26 (패치 없이 단계 안에 넣은 차이로 옮김, `dist` 는 사내에서 다시 빌드) |
+| `d871624135` | domain-notes.md를 매 턴 핵심(2,518자)으로 줄이고 테이블 상세를 플러그인 스킬 3개(`plugins/yield/skills/`)로 옮김, 스킬 등록(`_register_skills`), check_discovery.py 보고 항목, 사실 보존 테스트 | yield 플러그인(지침) | 넣음 | WK-S27 (같은 방법, 스킬 폴더 3개 복사). `dist` 변경 없음 |
+| `23fb4c51e9` | 백그라운드 맵 명령을 `--args '<JSON>'` 한 줄로, 상대 이름 `--args-file`의 두 폴더 조회와 겹침 거절, 보고서 `args:`·`applied:` 줄, 시각 형식 오류 안내, 맵 요약의 조건 한 줄, 새 테스트 두 파일, README·PORTING·백엔드 설명서 | yield 플러그인 | 넣음 | WK-S28 (같은 방법). `dist` 변경 없음 |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -119,7 +128,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S26, WK-S27, WK-S28, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -137,7 +146,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S25)
+## 단계 프롬프트 (WK-S1~WK-S28)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -1366,11 +1375,2885 @@ index eae311ed85..198a798266 100644
 하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, turn_time_note 나 리포트·맵 도구에 07시 기준 넣기, 글자 수 상한 바꾸기, 사내에서 더한 지식을 묻지 않고 지우기, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ```
 
+### WK-S26. 학습 승인: 스킬은 승인 뒤에만 저장 (원본 797d198ea0, 2026-12-31 추가)
+
+```text
+WK-S26 을 하십시오. 끄고 있던 자동 학습을 다시 켜되, 스킬은 직원이 "설정 > 학습 승인"에서 승인해야만 저장되게 하는 백엔드+화면 변경입니다. 원본 커밋은 797d198ea0(부모 bf3196b282) 하나입니다. WK-S25 까지 끝나 있어야 합니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. dist 를 뺀 차이 전체가 아래에 있으므로 <클론 폴더>에 이 커밋이 없어도 진행할 수 있습니다.
+화면 폴더(harness_console)는 WK-S23 과 같은 예외로, 이 단계에 한해 아래 목록의 src 파일 6개와 dist 만 바꿉니다. WK-S23 의 화면 쪽을 하지 않았으면(웹 화면 폴더 없음, 다른 dist 사용) 화면 쪽을 "해당 없음"으로 적고 배포 전에 주인에게 질문(WKQ)으로 올리십시오. 승인할 화면이 없으면 제안이 쌓이기만 하고 저장할 방법이 없습니다.
+
+백엔드 설명서와 다른 점(이 단계가 우선):
+- INTERNAL_BACKEND_PORTING_GUIDE.md 는 자동 학습(auxiliary.background_review, curator)을 다시 켜지 말라고 하고, test_auto_learning_off.py 를 돌리라고 합니다. 이 단계 뒤에는 background_review 는 켜고 curator 는 계속 끕니다. test_auto_learning_off.py 는 지웁니다. 새 정책의 테스트는 test_learning_approval.py 가 대신합니다. 이 삭제는 WK-1 규칙 9 의 예외입니다.
+
+동작:
+- 답변이 끝난 뒤 Hermes 의 학습 검토(background_review)가 다음에 쓸 만한 분석 절차를 찾아 스킬로 제안합니다. 모델 호출이 더 생기므로 사용량이 늘 수 있습니다.
+- 모든 스킬 쓰기(자동 제안, 대화 중 요청, 생성·수정·삭제)는 바로 저장되지 않고 <사번 홈>/.hermes/pending/skills 에 대기합니다. 직원이 승인하면 저장되고 새 대화부터 쓰입니다. 거절하면 제안을 버리며 되돌릴 수 없습니다.
+- 개인 선호(memory)는 승인 없이 바로 저장합니다. 자동 검토가 memory 를 쓰지 않게 memory.nudge_interval 은 0 입니다.
+- curator 는 승인 단계 밖에서 스킬을 보관함으로 옮기므로 계속 꺼 둡니다.
+- 화면: 왼쪽 메뉴 "설정" 버튼과 설정 창의 "학습 승인"에 대기 건수 배지가 나옵니다. 대기가 있으면 설정 창이 "학습 승인"으로 열립니다. 목록은 30초마다 다시 읽습니다. 항목마다 내용 보기, 승인, 거절이 있습니다. 거절과 스킬 삭제 승인은 한 번 더 묻습니다. "자동 학습 제안" 스위치로 직원이 제안을 끌 수 있습니다.
+- 스킬 승인이 꺼져 있으면(채팅의 /skills approval off 등) 경고와 "다시 켜기"가 나옵니다. 다시 켜지 않아도 다음 사번 dashboard 시작 때 라우터가 다시 켭니다.
+
+기존 사번 홈(router.py _prepare_home):
+- skills.write_approval 이 true 가 아닌 홈은 옛 정책의 홈으로 봅니다. dashboard 를 시작할 때 한 번 background_review.enabled: true, skills.write_approval: true, memory.nudge_interval: 0 을 쓰고, memory.write_approval 은 값이 없을 때만 false 를 씁니다. 나머지 설정은 그대로 둡니다.
+- 그 뒤 직원이 자동 학습 제안을 끄면 그 값은 유지됩니다. curator.enabled 는 시작할 때마다 false 로 맞춥니다.
+
+바뀐 점(요지, 원본 기준):
+- plugins/yield/learning_guard.py(새 파일): 훅 두 개입니다. pre_tool_call 은 write_file 과 patch 가 스킬 폴더에 직접 쓰는 것을 막습니다(여러 파일을 고치는 패치는 파일마다, 링크와 대소문자가 다른 경로도 봅니다). transform_tool_result 는 대기로 들어간 결과의 문구를 "아직 저장되지 않았다. 설정 > 학습 승인에서 승인해야 저장된다"로 바꿉니다.
+- plugins/yield/__init__.py: register_learning_guard 를 register_code_images 보다 먼저 부릅니다. 순서를 바꾸지 마십시오.
+- plugins/yield/dashboard/plugin_api.py: GET /api/plugins/yield/learning/pending, POST /api/plugins/yield/learning/pending/{skills|memory}/{id}/approve 와 /reject 를 더합니다. 대기 기록은 그 사번 dashboard 의 홈에서만 읽습니다. id 는 16진수 8자리만 받고 아니면 404 입니다. 승인 적용이 실패하면 409 를 주고 제안은 남깁니다.
+- plugins/yield/instructions/behavior.md: 5번째 줄 하나를 바꿉니다. 파일은 정확히 4,000자로 상한에 닿아 있습니다. 한 글자라도 늘리면 Hermes 가 이 지침 전체를 건너뜁니다.
+- config.yaml.template, router.py: 위 정책입니다.
+- 화면: Settings.tsx 의 LearningPane, settings-api.ts 와 settings-model.ts 의 대기 목록·결정, Settings.css.
+- 바뀌지 않는 것: 원본 Hermes 엔진, 라우터의 주소와 라우팅, Oracle 조회, 맵.
+
+막지 못하는 것(알려진 한계, 보안 통제로 보고하지 마십시오):
+- 모델이 terminal 이나 execute_code 로 SKILL.md 를 직접 쓰는 것은 막지 않습니다.
+- 직원이 자기 config.yaml 을 직접 바꾸는 것도 막지 않습니다. 다음 dashboard 시작 때 정책이 다시 들어갑니다.
+
+바뀐 파일(git show --name-status --no-renames 797d198ea0 -- yield_addons 로 확인. dist 를 빼고 19개: 수정 14, 신규 4, 삭제 1):
+- 백엔드 수정 5 <HERMES 루트>/yield_addons/: config.yaml.template, router.py, plugins/yield/__init__.py, plugins/yield/dashboard/plugin_api.py, plugins/yield/instructions/behavior.md
+- 백엔드 신규 1: plugins/yield/learning_guard.py
+- 백엔드 테스트 수정 3 tests/: test_memory_delegation_on.py, test_router.py, test_yield_plugin.py
+- 백엔드 테스트 신규 3: test_learning_api.py, test_learning_approval.py, test_learning_guard.py. 삭제 1: test_auto_learning_off.py
+- 화면 수정 6 <HERMES 루트>/yield_addons/yagent_frontend/harness_console/src/web/: Settings.css, Settings.test.tsx, Settings.tsx, settings-api.ts, settings-model.test.ts, settings-model.ts
+- 화면 dist: harness_console/dist (다시 빌드한 결과. assets 의 해시 파일 72개가 새 이름으로 바뀌고 index.html 이 수정됨)
+
+원본 차이(git show --no-renames 797d198ea0 --format= -- yield_addons ':(exclude)yield_addons/yagent_frontend/harness_console/dist' 의 출력 그대로. "차이 시작"과 "차이 끝" 줄은 차이가 아님. dist 는 뺌):
+----- 차이 시작 -----
+diff --git a/yield_addons/config.yaml.template b/yield_addons/config.yaml.template
+index 29903242ff..b255b280bb 100644
+--- a/yield_addons/config.yaml.template
++++ b/yield_addons/config.yaml.template
+@@ -34,11 +34,19 @@ tools:
+ terminal:
+   env_passthrough: [MPLBACKEND]
+ 
+-# No automatic learning: the post-turn review fork wrote a wrong lesson into a user skill once.
+-# Hermes' own switches; /refine and an asked-for skill_manage save still work.
++# Learning with approval. The post-turn review fork wrote a wrong lesson into a user skill once
++# (2026-12-06), so every skill write is staged under $HERMES_HOME/pending/skills until the employee
++# approves it in 설정 > 학습 승인. Memory holds personal preferences only and saves without approval;
++# nudge_interval 0 keeps the unattended fork away from the memory tool. The curator archives skills
++# outside the approval gate, so it stays off.
+ auxiliary:
+   background_review:
+-    enabled: false
++    enabled: true
++skills:
++  write_approval: true
++memory:
++  write_approval: false
++  nudge_interval: 0
+ curator:
+   enabled: false
+ 
+diff --git a/yield_addons/plugins/yield/__init__.py b/yield_addons/plugins/yield/__init__.py
+index 2bfbfcf0a3..37d1a17841 100644
+--- a/yield_addons/plugins/yield/__init__.py
++++ b/yield_addons/plugins/yield/__init__.py
+@@ -236,7 +236,9 @@ def register(ctx):
+             "yield: saved wafer items are off; set plugins.entries.yield.allow_tool_override: true in config.yaml")
+     ctx.register_hook("pre_llm_call", plugin.pre_llm_call)
+     from .code_images import register as register_code_images
++    from .learning_guard import register as register_learning_guard
+ 
++    register_learning_guard(ctx)
+     register_code_images(ctx)
+     ctx.register_system_prompt_section("yield.behavior", _note("behavior.md"))
+     ctx.register_system_prompt_section("yield.files", FILES_NOTE)
+diff --git a/yield_addons/plugins/yield/dashboard/plugin_api.py b/yield_addons/plugins/yield/dashboard/plugin_api.py
+index 2457fc705a..1e87a02ce2 100644
+--- a/yield_addons/plugins/yield/dashboard/plugin_api.py
++++ b/yield_addons/plugins/yield/dashboard/plugin_api.py
+@@ -2,8 +2,9 @@
+ 
+ Read-only views of the results the yield tools published (``results.publish``): product codes, the
+ results of a stored session, table pages, artifact files and packed matrix-panel byte ranges.
+-``/wafer-items`` lists the wafers this employee registered in chat (``wafer_items.py``) with their maps, and
+-is the only part that changes user data: rename, delete, unregister. The router checks Origin on those methods.
++Two parts change user data, and the router checks Origin on those methods. ``/wafer-items`` lists the wafers
++this employee registered in chat (``wafer_items.py``) with their maps: rename, delete, unregister.
++``/learning/pending`` lists the skill and memory writes Hermes staged for approval: approve, reject.
+ ``/results/{id}/wafers`` writes one derived cache, ``wafer_tiles.*``, inside the result's own directory when the
+ result was published without it.
+ 
+@@ -49,6 +50,9 @@ HTML_CSP_BY_KIND = {"wads-report": SCRIPT_FREE_HTML_CSP}
+ PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+ MAP_WORKERS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="yield-item-maps")  # slow maps starve nothing else
+ TILES_LOCK = threading.Lock()  # sidecar builds are rare: one at a time is enough
++PENDING_ID = re.compile(r"[0-9a-f]{8}")
++MAX_PREVIEW_CHARS = 20_000
++LEARNING_LOCK = threading.Lock()  # one decision at a time: a double click must not apply a record twice
+ 
+ 
+ @functools.cache
+@@ -389,3 +393,99 @@ async def wafer_item_maps(item_id: str, limit: int = Query(24, ge=1, le=60), off
+         wafers, source = await asyncio.to_thread(maps.cached_maps, *query), maps.SOURCE_TIMEOUT
+     return JSONResponse({"item_id": item["id"], "total": len(item["wafers"]), "offset": offset, "source": source,
+                          "wafers": wafers}, headers=PRIVATE)
++
++
++def _as_replayed(op: dict) -> dict:
++    """``patch`` with ``content`` replays as a full rewrite; Hermes' diff would call it a failing patch."""
++    return {**op, "action": "edit"} if op.get("action") == "patch" and op.get("content") else op
++
++
++def _memory_preview(op: dict) -> str:
++    """One memory op as diff lines. ``matched_entry`` is the whole entry approval is pinned to."""
++    action, entry = op.get("action"), op.get("matched_entry")
++    old, new = op.get("old_text") or "", op.get("content") or op.get("new_text") or ""
++    if action == "patch":
++        lines = [f"  {entry}"] if entry else []
++        return "\n".join([*lines, f"- {old}", f"+ {new}"])
++    lines = [f"- {entry or old}"] if action in ("remove", "replace") else []
++    return "\n".join(lines if action == "remove" else [*lines, f"+ {new}"])
++
++
++def _pending_item(record: dict) -> dict:
++    from tools import write_approval as wa
++
++    payload = record["payload"]
++    batch = payload.get("action") == "batch"
++    if record["subsystem"] == wa.SKILLS:
++        payload = {**payload, "operations": [_as_replayed(op) for op in payload["operations"]]} if batch \
++            else _as_replayed(payload)
++        names = [op.get("name") or "" for op in payload["operations"]] if batch else [payload["name"]]
++        target = ", ".join(dict.fromkeys(names))
++        preview = wa.skill_pending_diff({"payload": payload})
++    else:
++        target = payload["target"]
++        preview = "\n".join(map(_memory_preview, payload["operations"] if batch else [payload]))
++    return {**{key: record[key] for key in ("id", "subsystem", "origin", "created_at", "summary")},
++            "action": payload["action"], "target": target, "preview": preview[:MAX_PREVIEW_CHARS],
++            "preview_truncated": len(preview) > MAX_PREVIEW_CHARS}
++
++
++def pending_learning() -> dict:
++    from tools import write_approval as wa
++
++    subsystems = (wa.SKILLS, wa.MEMORY)
++    records = [record for subsystem in subsystems for record in wa.list_pending(subsystem)]
++    return {"gates": {subsystem: wa.write_approval_enabled(subsystem) for subsystem in subsystems},
++            "items": [_pending_item(record) for record in sorted(records, key=lambda r: r["created_at"])]}
++
++
++def _check_pending_id(subsystem: str, pending_id: str) -> None:
++    """Both parts name a file under ``pending/``, so nothing but a known store and a Hermes id gets there."""
++    if subsystem not in ("skills", "memory") or not PENDING_ID.fullmatch(pending_id):
++        raise _not_found()
++
++
++def approve_pending(subsystem: str, pending_id: str) -> None:
++    """Replay the staged write, then drop its record. A replay that fails keeps the record (409)."""
++    from tools import write_approval as wa
++
++    _check_pending_id(subsystem, pending_id)
++    with LEARNING_LOCK:
++        record = wa.get_pending(subsystem, pending_id)
++        if record is None:
++            raise _not_found()
++        if subsystem == wa.SKILLS:
++            from tools.skill_manager_tool import apply_skill_pending
++            result = json.loads(apply_skill_pending(record["payload"]))
++        else:
++            from tools.memory_tool import apply_memory_pending, load_on_disk_store
++            result = apply_memory_pending(record["payload"], load_on_disk_store())
++        if not result.get("success"):
++            raise HTTPException(status_code=409, detail=str(result.get("error") or "apply failed"))
++        wa.discard_pending(subsystem, pending_id)
++
++
++def reject_pending(subsystem: str, pending_id: str) -> None:
++    from tools import write_approval as wa
++
++    _check_pending_id(subsystem, pending_id)
++    with LEARNING_LOCK:
++        if not wa.discard_pending(subsystem, pending_id):
++            raise _not_found()
++
++
++@router.get("/learning/pending")
++async def learning_pending():
++    return JSONResponse(await asyncio.to_thread(pending_learning), headers=PRIVATE)
++
++
++@router.post("/learning/pending/{subsystem}/{pending_id}/approve")
++async def approve_learning(subsystem: str, pending_id: str):
++    await asyncio.to_thread(approve_pending, subsystem, pending_id)
++    return JSONResponse({"approved": True}, headers=PRIVATE)
++
++
++@router.post("/learning/pending/{subsystem}/{pending_id}/reject")
++async def reject_learning(subsystem: str, pending_id: str):
++    await asyncio.to_thread(reject_pending, subsystem, pending_id)
++    return JSONResponse({"rejected": True}, headers=PRIVATE)
+diff --git a/yield_addons/plugins/yield/instructions/behavior.md b/yield_addons/plugins/yield/instructions/behavior.md
+index 18c2d78874..ceff3e77b2 100644
+--- a/yield_addons/plugins/yield/instructions/behavior.md
++++ b/yield_addons/plugins/yield/instructions/behavior.md
+@@ -2,7 +2,7 @@
+ 
+ - 사용자의 원래 요청과 최신 정정을 우선한다. 현재 대화에서 사용자가 확인한 제품, 기간, 테스트/공정, operation/step, 그룹 기준은 후속 턴에 그대로 이어받고 다시 묻지 않는다. 답변 첫 줄에 `이번 대화 기준: …`로 이어받은 조건과 출처(현재 사용자 요청 또는 확인한 대화)를 밝힌다. 확인된 조건이 없으면 없다고 밝힌다. 이전 assistant의 추측이나 미확인 검색 결과는 사용자 확인이 아니다.
+ - 요청된 스킬을 먼저 읽고 현재 요청, 현재 대화, 스킬, 도구 계약을 함께 확인한다. 누락된 필수 조건만 한 번의 `clarify` 호출로 하나의 카드에 모아 묻는다. 과거 기록이 없어도 조건을 만들지 않는다. 제품/operation 선택지는 실제 DB의 distinct 값에서 가져온다. 선택지를 위한 메타데이터/옵션 조회는 허용하지만, 조건 확인 전 대상 분석이나 맵을 실행하지 않는다.
+-- 사용자가 저장하라고 하지 않으면 skill_manage나 memory로 스킬·메모리를 만들거나 고치지 않는다.
++- 개인 선호만 memory에 저장한다. 분석 절차는 memory가 아니라 skill_manage로만 제안한다.
+ 
+ ## 맵 선정과 답변 계약 (스킬·메모리보다 우선)
+ 
+diff --git a/yield_addons/plugins/yield/learning_guard.py b/yield_addons/plugins/yield/learning_guard.py
+new file mode 100644
+index 0000000000..3d6e4ae98b
+--- /dev/null
++++ b/yield_addons/plugins/yield/learning_guard.py
+@@ -0,0 +1,72 @@
++"""Keeps skill writes on the approval path.
++
++Hermes stages every ``skill_manage`` write while ``skills.write_approval`` is on, but its file tools may write into
++the skills directory directly. ``pre_tool_call`` refuses those, and ``transform_tool_result`` makes a staged result
++name the screen where Y-Agent users approve it instead of Hermes' ``/skills pending`` command.
++"""
++from __future__ import annotations
++
++import json
++from pathlib import Path
++
++BLOCKED = "스킬 파일은 직접 쓸 수 없다. skill_manage로 제안하면 사용자가 설정 > 학습 승인에서 승인한다."
++STAGED = ("아직 저장되지 않았다. 사용자가 설정 > 학습 승인에서 승인해야 저장된다. "
++          "저장됐다고 답하지 말고 이 위치를 안내한다.")
++
++
++def _targets(args: dict) -> list[str]:
++    """Every path a ``write_file`` or ``patch`` call names: ``path``, and the file headers of a V4A ``patch``
++    (read by the parser that applies them; a patch it cannot parse is refused by the tool itself)."""
++    from tools.patch_parser import parse_v4a_patch
++
++    paths = [args.get("path")]
++    if isinstance(args.get("patch"), str):
++        operations, _ = parse_v4a_patch(args["patch"])
++        paths += [path for op in operations for path in (op.file_path, op.new_path)]
++    return [path for path in paths if isinstance(path, str) and path]
++
++
++def _skill_roots() -> list[Path]:
++    from agent.skill_utils import get_skill_create_dir
++    from hermes_constants import get_hermes_home
++
++    return [root.resolve() for root in (get_hermes_home() / "skills", get_skill_create_dir()) if root]
++
++
++def _inside(path: Path, root: Path) -> bool:
++    if path.is_relative_to(root):
++        return True
++    # Another spelling of the same directory, e.g. ``Skills`` on a case-insensitive disk.
++    return root.exists() and any(parent.exists() and parent.samefile(root) for parent in (path, *path.parents))
++
++
++def pre_tool_call(tool_name="", args=None, task_id="", **_):
++    if tool_name not in ("write_file", "patch"):
++        return None
++    from tools.file_tools_paths import _resolve_entry_for_task, _resolve_path_for_task
++
++    roots = _skill_roots()
++    for target in _targets(args or {}):
++        # As the file tools resolve it. Delete and Move act on a symlink itself, the others on what it points to.
++        for resolve in (_resolve_path_for_task, _resolve_entry_for_task):
++            path = Path(resolve(target, task_id or "default"))
++            if any(_inside(path, root) for root in roots):
++                return {"action": "block", "message": BLOCKED}
++    return None
++
++
++def transform_tool_result(tool_name="", result=None, **_):
++    if tool_name not in ("skill_manage", "memory") or not isinstance(result, str):
++        return None
++    try:
++        payload = json.loads(result)
++    except ValueError:
++        return None
++    if not isinstance(payload, dict) or payload.get("staged") is not True:
++        return None
++    return json.dumps({**payload, "message": STAGED}, ensure_ascii=False)
++
++
++def register(ctx) -> None:
++    ctx.register_hook("pre_tool_call", pre_tool_call)
++    ctx.register_hook("transform_tool_result", transform_tool_result)
+diff --git a/yield_addons/router.py b/yield_addons/router.py
+index c31b899194..841c9d56c9 100644
+--- a/yield_addons/router.py
++++ b/yield_addons/router.py
+@@ -276,8 +276,12 @@ class Router:
+                 parent[key] = {}
+             return parent[key]
+ 
+-        # Homes made before automatic learning was switched off get the same switches.
+-        learning = (section(section(settings, "auxiliary"), "background_review"), section(settings, "curator"))
++        # Learning needs approval: every skill write is staged, and the curator, which archives skills outside
++        # that gate, stays off. A home whose gate is not on predates this policy (its review was forced off) or had
++        # the gate switched off; both get the whole policy. After that an employee's own review switch stays.
++        review = section(section(settings, "auxiliary"), "background_review")
++        curator, skills, memory = (section(settings, key) for key in ("curator", "skills", "memory"))
++        adopting = skills.get("write_approval") is not True
+         onboarding = section(settings, "onboarding")  # and no Hermes intro/profile offer on a first message
+         terminal = section(settings, "terminal")  # and plt.show() in execute_code saves a PNG
+         passthrough = terminal.get("env_passthrough")
+@@ -286,12 +290,16 @@ class Router:
+         toolsets = settings.get("platform_toolsets")
+         outdated = [platform for platform in template["platform_toolsets"]
+                     if isinstance(toolsets, dict) and toolsets.get(platform) == PREVIOUS_TOOLSETS]
+-        if (fresh or outdated or added or any(block.get("enabled") is not False for block in learning)
++        if (fresh or outdated or added or adopting or curator.get("enabled") is not False
+                 or onboarding.get("first_contact") != "off"):
+             for platform in outdated:
+                 toolsets[platform] = template["platform_toolsets"][platform]
+-            for block in learning:
+-                block["enabled"] = False
++            if adopting:
++                review["enabled"] = True
++                skills["write_approval"] = True
++                memory.setdefault("write_approval", False)
++                memory["nudge_interval"] = 0
++            curator["enabled"] = False
+             onboarding["first_contact"] = "off"
+             terminal["env_passthrough"] = passthrough + added
+             temp = home / "config.yaml.tmp"
+diff --git a/yield_addons/tests/test_auto_learning_off.py b/yield_addons/tests/test_auto_learning_off.py
+deleted file mode 100644
+index 51b8f15f58..0000000000
+--- a/yield_addons/tests/test_auto_learning_off.py
++++ /dev/null
+@@ -1,35 +0,0 @@
+-"""Hermes' post-turn review fork and curator stay off in every employee home the router prepares."""
+-import os
+-import subprocess
+-import sys
+-
+-import yaml
+-
+-from conftest import REPO
+-
+-PROBE = ("from agent.background_review import load_background_review_settings\n"
+-         "from agent import curator\n"
+-         "print(load_background_review_settings()[0], curator.is_enabled())")
+-
+-
+-def _hermes_reads(home):
+-    env = {key: value for key, value in os.environ.items() if not key.startswith(("ORACLE_", "HERMES_"))}
+-    env["HERMES_HOME"] = str(home)
+-    done = subprocess.run([sys.executable, "-c", PROBE], cwd=REPO, env=env,
+-                          capture_output=True, text=True, timeout=120, check=True)
+-    return done.stdout.split()[-2:]
+-
+-
+-def test_existing_and_new_homes_get_automatic_learning_switched_off(tmp_path):
+-    from test_router import _router
+-
+-    proxy = _router(tmp_path, "none")
+-    old = proxy.workspace("T9000001") / ".hermes"
+-    old.mkdir(parents=True)
+-    (old / "config.yaml").write_text("model:\n  default: kept/model\nauxiliary:\ncurator:\n", encoding="utf-8")
+-    assert _hermes_reads(old) == ["True", "True"]
+-
+-    for employee in ("T9000001", "T9000002"):
+-        _, home = proxy._prepare_home(employee)
+-        assert _hermes_reads(home) == ["False", "False"]
+-    assert yaml.safe_load((old / "config.yaml").read_text(encoding="utf-8"))["model"]["default"] == "kept/model"
+diff --git a/yield_addons/tests/test_learning_api.py b/yield_addons/tests/test_learning_api.py
+new file mode 100644
+index 0000000000..26b5d1c1fc
+--- /dev/null
++++ b/yield_addons/tests/test_learning_api.py
+@@ -0,0 +1,181 @@
++"""``/learning/pending``: an employee reads, approves and rejects the writes the real Hermes gate staged."""
++import json
++
++import pytest
++import yaml
++
++from test_plugin_api import A, B, client, employees, get
++
++PENDING = "/learning/pending"
++
++
++def skill_text(body="Steps."):
++    return f"---\nname: test-skill\ndescription: A test skill.\n---\n\n# Test\n\n{body}\n"
++
++
++@pytest.fixture
++def gated(employees):
++    """Both employees with both gates on, acting as A."""
++    for employee in (B, A):
++        (employees.home(employee) / "config.yaml").write_text(
++            yaml.safe_dump({"skills": {"write_approval": True}, "memory": {"write_approval": True}}), encoding="utf-8")
++        employees.act_as(employee)
++    return employees
++
++
++def stage(**kwargs):
++    from tools.skill_manager_tool import skill_manage
++
++    out = json.loads(skill_manage(**{"action": "create", "name": "test-skill", **kwargs}))
++    assert out["staged"] is True, out
++    return out["pending_id"]
++
++
++def items(client):
++    response = get(client, PENDING)
++    assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
++    return response.json()["items"]
++
++
++def decide(client, pending_id, decision, subsystem="skills"):
++    return get(client, f"{PENDING}/{subsystem}/{pending_id}/{decision}", "POST")
++
++
++def saved_skill(employees, employee=A):
++    found = list(employees.home(employee).glob("skills/**/SKILL.md"))
++    return found[0].read_text(encoding="utf-8") if found else None
++
++
++def save_skill(client, employees, body):
++    assert decide(client, stage(content=skill_text(body)), "approve").status_code == 200
++    assert saved_skill(employees) == skill_text(body)
++
++
++def test_a_staged_skill_is_listed_and_saved_only_by_approval(client, gated):
++    pending_id = stage(content=skill_text())
++    item, = items(client)
++    assert item.pop("created_at") > 0 and "A test skill." in item.pop("summary")
++    assert item == {"id": pending_id, "subsystem": "skills", "action": "create", "target": "test-skill",
++                    "origin": "foreground", "preview": skill_text(), "preview_truncated": False}
++    assert saved_skill(gated) is None
++
++    assert decide(client, pending_id, "approve").json() == {"approved": True}
++    assert saved_skill(gated) == skill_text()
++    assert items(client) == [] and decide(client, pending_id, "approve").status_code == 404
++
++
++def test_rejecting_drops_the_proposal(client, gated):
++    pending_id = stage(content=skill_text())
++    assert decide(client, pending_id, "reject").json() == {"rejected": True}
++    assert items(client) == [] and saved_skill(gated) is None
++    assert decide(client, pending_id, "reject").status_code == 404
++
++
++def test_a_patch_is_a_diff_and_stays_pending_when_the_skill_moved_on(client, gated):
++    save_skill(client, gated, "Old step.")
++    pending_id = stage(action="patch", old_string="Old step.", new_string="New step.")
++    preview = items(client)[0]["preview"].splitlines()
++    assert "-Old step." in preview and "+New step." in preview
++
++    other = stage(action="patch", content=skill_text("Another step."))
++    assert decide(client, other, "approve").status_code == 200
++    refused = decide(client, pending_id, "approve")
++    assert refused.status_code == 409 and refused.json()["detail"]
++    assert [item["id"] for item in items(client)] == [pending_id]
++    assert saved_skill(gated) == skill_text("Another step.")
++
++
++@pytest.mark.parametrize("batch", [False, True])
++def test_a_full_rewrite_is_previewed_as_what_approval_saves(client, gated, batch):
++    """``patch`` with ``content`` replaces the whole file; Hermes' own diff calls it a patch that would fail."""
++    save_skill(client, gated, "Old step.")
++    op = {"action": "patch", "name": "test-skill", "content": skill_text("New step.")}
++    pending_id = stage(**({"action": "", "operations": [op]} if batch else op))
++    item, = items(client)
++    assert item["action"] == ("batch" if batch else "edit") and item["target"] == "test-skill"
++    assert "-Old step." in item["preview"].splitlines() and "+New step." in item["preview"].splitlines()
++    assert decide(client, pending_id, "approve").status_code == 200
++    assert saved_skill(gated) == skill_text("New step.")
++
++
++def test_a_long_preview_is_cut(client, gated):
++    stage(content=skill_text("x" * 30_000))
++    item, = items(client)
++    assert len(item["preview"]) == 20_000 and item["preview_truncated"] is True
++
++
++def test_an_employee_neither_sees_nor_decides_another_ones_proposals(client, gated):
++    pending_id = stage(content=skill_text())
++    gated.act_as(B)
++    assert items(client) == []
++    assert {decide(client, pending_id, decision).status_code for decision in ("approve", "reject")} == {404}
++    assert saved_skill(gated, B) is None
++    gated.act_as(A)
++    assert [item["id"] for item in items(client)] == [pending_id]
++
++
++@pytest.mark.parametrize("decision", ["approve", "reject"])
++def test_only_a_hermes_id_in_a_known_store_reaches_a_file(client, gated, decision):
++    pending_id = stage(content=skill_text())
++    pending = gated.home(A) / "pending"
++    record = (pending / "skills" / f"{pending_id}.json").read_text(encoding="utf-8")
++    planted = [pending / "skills" / "ABCDEF12.json", pending / "skills" / "abcdef1.json", pending / "other" / "abcdef12.json"]
++    for path in planted:
++        path.parent.mkdir(exist_ok=True)
++        path.write_text(record, encoding="utf-8")
++    outside = gated.home(A) / "abcdef12.json"
++    outside.write_text(record, encoding="utf-8")
++    for subsystem, bad_id in [("skills", "ABCDEF12"), ("skills", "abcdef1"), ("other", "abcdef12"),
++                              ("skills", "..%2F..%2Fabcdef12"), ("..", "abcdef12"), ("%2E%2E", "abcdef12")]:
++        assert decide(client, bad_id, decision, subsystem).status_code == 404
++    assert all(path.exists() for path in [*planted, outside]) and saved_skill(gated) is None
++
++
++def test_memory_proposals_show_the_whole_entry_and_apply(client, gated):
++    from tools.memory_tool import load_on_disk_store, memory_tool
++
++    def propose(**kwargs):
++        out = json.loads(memory_tool(store=load_on_disk_store(), **kwargs))
++        assert out["staged"] is True, out
++        return out["pending_id"]
++
++    added = propose(action="add", target="user", content="Prefers tables first.")
++    item, = items(client)
++    assert (item["subsystem"], item["action"], item["target"]) == ("memory", "add", "user")
++    assert item["preview"] == "+ Prefers tables first."
++    assert decide(client, added, "approve", "memory").status_code == 200
++    user_file = gated.home(A) / "memories" / "USER.md"
++    assert "Prefers tables first." in user_file.read_text(encoding="utf-8")
++
++    changed = propose(action="patch", target="user", old_text="tables", content="charts")
++    assert items(client)[0]["preview"].splitlines() == ["  Prefers tables first.", "- tables", "+ charts"]
++    assert decide(client, changed, "approve", "memory").status_code == 200
++    propose(action="remove", target="user", old_text="charts")
++    assert items(client)[0]["preview"] == "- Prefers charts first."
++
++
++def test_the_gates_follow_the_config(client, employees):
++    for skills, memory in ((True, False), (False, True)):
++        employees.act_as(A)
++        (employees.home(A) / "config.yaml").write_text(
++            yaml.safe_dump({"skills": {"write_approval": skills}, "memory": {"write_approval": memory}}) + "#" * skills,
++            encoding="utf-8")
++        assert get(client, PENDING).json()["gates"] == {"skills": skills, "memory": memory}
++
++
++def test_the_settings_switch_reads_and_saves_through_the_original_config_api(gated):
++    from fastapi import FastAPI
++    from fastapi.testclient import TestClient
++    from hermes_cli.web_routers import config_env
++
++    app = FastAPI()
++    app.include_router(config_env.config_router)
++    app.include_router(config_env.router)
++    api = TestClient(app)
++    review = lambda: api.get("/api/config").json()["auxiliary"]["background_review"]["enabled"]
++    assert review() is True
++    patch = {"auxiliary": {"background_review": {"enabled": False}}}
++    assert api.put("/api/config", json={"config": patch}).status_code == 200
++    assert review() is False
++    from tools import write_approval
++    assert write_approval.write_approval_enabled("skills") is True
+diff --git a/yield_addons/tests/test_learning_approval.py b/yield_addons/tests/test_learning_approval.py
+new file mode 100644
+index 0000000000..95dcc4a631
+--- /dev/null
++++ b/yield_addons/tests/test_learning_approval.py
+@@ -0,0 +1,98 @@
++"""Hermes proposes skills after a turn, but no skill is saved in a prepared employee home before it is approved."""
++import json
++import os
++import subprocess
++import sys
++
++import pytest
++import yaml
++
++from conftest import REPO
++
++SETTINGS = """
++import json
++from agent import curator
++from agent.background_review import load_background_review_settings
++from hermes_cli.config import load_config
++from tools import write_approval as wa
++print(json.dumps([load_background_review_settings()[0], curator.is_enabled(), wa.write_approval_enabled("skills"),
++                  wa.write_approval_enabled("memory"), load_config()["memory"]["nudge_interval"]]))
++"""
++SAVE_SKILL = """
++import sys
++from tools.skill_manager_tool import skill_manage
++from tools.skill_provenance import set_current_write_origin
++set_current_write_origin(sys.argv[1])
++print(skill_manage(action="create", name="test-skill",
++                   content="---\\nname: test-skill\\ndescription: A test skill.\\n---\\n\\n# Test\\n\\nSteps.\\n"))
++"""
++POLICY = [True, False, True, False, 0]  # review on, curator off, skill gate on, memory gate off, no memory review
++
++
++def _hermes(home, probe, *args):
++    env = {key: value for key, value in os.environ.items() if not key.startswith(("ORACLE_", "HERMES_"))}
++    env["HERMES_HOME"] = str(home)
++    done = subprocess.run([sys.executable, "-c", probe, *args], cwd=REPO, env=env,
++                          capture_output=True, text=True, timeout=120, check=True)
++    return json.loads(done.stdout.strip().splitlines()[-1])
++
++
++def _config(home):
++    return yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
++
++
++@pytest.fixture
++def proxy(tmp_path):
++    from test_router import _router
++
++    return _router(tmp_path, "none")
++
++
++def _home(proxy, **settings):
++    home = proxy.workspace("T9000001") / ".hermes"
++    home.mkdir(parents=True)
++    (home / "config.yaml").write_text(yaml.safe_dump(settings), encoding="utf-8")
++    return home
++
++
++def test_new_homes_and_homes_with_learning_forced_off_get_the_policy(proxy):
++    old = _home(proxy, model={"default": "kept/model"}, auxiliary={"background_review": {"enabled": False}},
++                curator={"enabled": False})
++    for employee in ("T9000001", "T9000002"):
++        _, home = proxy._prepare_home(employee)
++        assert _hermes(home, SETTINGS) == POLICY
++    assert _config(old)["model"]["default"] == "kept/model"
++
++
++def test_an_employee_who_turned_proposals_off_keeps_that(proxy):
++    _, home = proxy._prepare_home("T9000001")
++    settings = _config(home)
++    settings["auxiliary"]["background_review"]["enabled"] = False
++    (home / "config.yaml").write_text(yaml.safe_dump(settings), encoding="utf-8")
++    before = (home / "config.yaml").read_bytes()
++
++    proxy._prepare_home("T9000001")
++    assert (home / "config.yaml").read_bytes() == before
++
++
++def test_a_gate_switched_off_comes_back_and_a_memory_gate_stays_on(proxy):
++    _home(proxy, skills={"write_approval": False}, memory={"write_approval": True})
++    _, home = proxy._prepare_home("T9000001")
++    assert _hermes(home, SETTINGS) == [True, False, True, True, 0]
++
++
++@pytest.mark.parametrize("origin", ["foreground", "background_review"])
++def test_a_skill_write_waits_for_approval(proxy, origin):
++    _, home = proxy._prepare_home("T9000001")
++    out = _hermes(home, SAVE_SKILL, origin)
++    assert out["staged"] is True
++    record = json.loads((home / "pending" / "skills" / f"{out['pending_id']}.json").read_text(encoding="utf-8"))
++    assert record["origin"] == origin and record["payload"]["name"] == "test-skill"
++    assert not list(home.glob("skills/**/SKILL.md"))
++
++
++def test_without_the_gate_the_same_write_is_saved(proxy):
++    """The control for the test above: the gate is what stops the write."""
++    home = _home(proxy, skills={"write_approval": False})
++    assert "staged" not in _hermes(home, SAVE_SKILL, "background_review")
++    assert list(home.glob("skills/**/SKILL.md"))
+diff --git a/yield_addons/tests/test_learning_guard.py b/yield_addons/tests/test_learning_guard.py
+new file mode 100644
+index 0000000000..dd3169e16e
+--- /dev/null
++++ b/yield_addons/tests/test_learning_guard.py
+@@ -0,0 +1,107 @@
++"""The file tools cannot write a skill past the approval gate, and a staged write names the approval screen."""
++import json
++import sys
++
++import pytest
++
++from conftest import plugin_module
++
++
++@pytest.fixture
++def home(tmp_path, monkeypatch):
++    """HERMES_HOME inside the workspace the file tools resolve relative paths against, as the router lays it out."""
++    home = tmp_path / "work" / ".hermes"
++    (home / "skills").mkdir(parents=True)
++    monkeypatch.setenv("HERMES_HOME", str(home))
++    monkeypatch.setenv("TERMINAL_CWD", str(home.parent))
++    return home
++
++
++def decision(tool, **args):
++    return plugin_module("learning_guard").pre_tool_call(tool_name=tool, args=args, task_id="t1")
++
++
++def v4a(*headers):
++    return "\n".join(["*** Begin Patch", *headers, "*** End Patch"])
++
++
++def blocked(out):
++    return out is not None and out["action"] == "block" and "학습 승인" in out["message"]
++
++
++def test_direct_writes_into_the_skills_directory_are_blocked(home):
++    (home.parent / "link").symlink_to(home / "skills")
++    for path in (str(home / "skills" / "x" / "SKILL.md"), ".hermes/skills/x/SKILL.md", "link/x/SKILL.md",
++                 str(home / "logs" / ".." / "skills" / "x" / "SKILL.md")):
++        assert blocked(decision("write_file", path=path, content="x")), path
++        assert blocked(decision("patch", path=path, old_string="a", new_string="b")), path
++
++
++@pytest.mark.skipif(sys.platform == "linux", reason="needs a case-insensitive disk")
++def test_another_case_of_the_directory_is_blocked(home):
++    assert blocked(decision("write_file", path=".hermes/Skills/x/SKILL.md", content="x"))
++
++
++@pytest.mark.parametrize("headers", [
++    ["*** Update File: .hermes/skills/x/SKILL.md", "-a", "+b"],
++    ["*** Add File: .hermes/skills/x/SKILL.md", "+b"],
++    ["***Add File: .hermes/skills/x/SKILL.md", "+b"],
++    ["*** Delete File: .hermes/skills/x/SKILL.md"],
++    ["*** Move File: draft.md -> .hermes/skills/x/SKILL.md"],
++    ["*** Move File: .hermes/skills/x/SKILL.md -> draft.md"],
++    ["*** Add File: notes.md", "+b", "*** Add File: .hermes/skills/x/SKILL.md", "+b"],
++], ids=["update", "add", "add-without-space", "delete", "move-in", "move-out", "second-file"])
++def test_every_file_of_a_multi_file_patch_is_checked(home, headers):
++    assert blocked(decision("patch", mode="patch", patch=v4a(*headers)))
++
++
++def test_deleting_a_link_inside_the_skills_directory_is_blocked(home):
++    (home.parent / "notes.md").write_text("x", encoding="utf-8")
++    (home / "skills" / "link.md").symlink_to(home.parent / "notes.md")
++    assert blocked(decision("patch", mode="patch", patch=v4a("*** Delete File: .hermes/skills/link.md")))
++
++
++def test_a_configured_skill_directory_is_blocked_too(home):
++    (home / "config.yaml").write_text(f"skills:\n  create_dir: {home.parent / 'shared-skills'}\n", encoding="utf-8")
++    assert blocked(decision("write_file", path="shared-skills/x/SKILL.md", content="x"))
++
++
++def test_other_paths_and_tools_are_left_alone(home):
++    skill = str(home / "skills" / "x" / "SKILL.md")
++    assert decision("write_file", path="report.md", content=skill) is None
++    assert decision("write_file", path="skills/report.md", content="x") is None
++    assert decision("patch", mode="patch", patch=v4a("*** Add File: notes.md", f"+*** Add File: {skill}")) is None
++    assert decision("read_file", path=skill) is None
++    assert decision("write_file") is None
++
++
++def test_hermes_refuses_the_write_and_reports_the_reason(home, fake_db, monkeypatch):
++    """Through Hermes' own dispatcher, with the plugin's hooks registered on its plugin manager."""
++    import model_tools
++    from hermes_cli import plugins
++
++    guard, hooks = plugin_module("learning_guard"), plugins.get_plugin_manager()._hooks
++    monkeypatch.setitem(hooks, "pre_tool_call", [guard.pre_tool_call])
++    monkeypatch.setitem(hooks, "transform_tool_result", [guard.transform_tool_result])
++    target = home / "skills" / "x" / "SKILL.md"
++    out = model_tools.handle_function_call("write_file", {"path": str(target), "content": "x"}, task_id="t1")
++    assert guard.BLOCKED in json.loads(out)["error"] and not target.exists()
++
++    (home / "config.yaml").write_text("skills:\n  write_approval: true\n", encoding="utf-8")
++    content = "---\nname: x\ndescription: A test skill.\n---\n\nSteps.\n"
++    out = json.loads(model_tools.handle_function_call(
++        "skill_manage", {"action": "create", "name": "x", "content": content}, task_id="t1"))
++    assert out["staged"] is True and out["message"] == guard.STAGED and not target.exists()
++
++
++def test_only_staged_results_are_reworded():
++    def reword(tool, result):
++        return plugin_module("learning_guard").transform_tool_result(tool_name=tool, result=result)
++
++    staged = json.dumps({"success": True, "staged": True, "pending_id": "0a1b2c3d", "message": "/skills pending"})
++    for tool in ("skill_manage", "memory"):
++        out = json.loads(reword(tool, staged))
++        assert out["pending_id"] == "0a1b2c3d" and "학습 승인" in out["message"] and "/skills" not in out["message"]
++    assert reword("terminal", staged) is None
++    for result in (json.dumps({"success": True, "message": "saved"}), "not json", "[]"):
++        assert reword("skill_manage", result) is None
+diff --git a/yield_addons/tests/test_memory_delegation_on.py b/yield_addons/tests/test_memory_delegation_on.py
+index e4da5d27df..bf570a4825 100644
+--- a/yield_addons/tests/test_memory_delegation_on.py
++++ b/yield_addons/tests/test_memory_delegation_on.py
+@@ -35,7 +35,7 @@ def _existing_home(proxy, toolsets):
+     home.mkdir(parents=True)
+     # The other switches are already set, so only the toolset lists can cause a rewrite.
+     settings = {"model": {"default": "kept/model"}, "platform_toolsets": toolsets,
+-                "auxiliary": {"background_review": {"enabled": False}}, "curator": {"enabled": False},
++                "skills": {"write_approval": True}, "curator": {"enabled": False},
+                 "onboarding": {"first_contact": "off"}, "terminal": {"env_passthrough": ["MPLBACKEND"]}}
+     (home / "config.yaml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+     return home
+diff --git a/yield_addons/tests/test_router.py b/yield_addons/tests/test_router.py
+index 9f33bb9315..790b536524 100644
+--- a/yield_addons/tests/test_router.py
++++ b/yield_addons/tests/test_router.py
+@@ -455,7 +455,10 @@ def test_restart_keeps_what_an_employee_chose_in_settings(tmp_path):
+     for _ in range(2):
+         proxy._prepare_home("T9000001")
+         settings = yaml.safe_load(config.read_text(encoding="utf-8"))
+-        assert {key: settings[key] for key in chosen} == chosen
++        kept = {key: settings[key] for key in chosen}
++        # Adopting the learning policy adds its own keys beside the employee's memory switches.
++        kept["memory"] = {key: settings["memory"][key] for key in chosen["memory"]}
++        assert kept == chosen
+         assert all(path.read_text(encoding="utf-8") == text for path, text in texts.items())
+     assert config.read_bytes() != before
+ 
+diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
+index b35db72d39..721fab6f45 100644
+--- a/yield_addons/tests/test_yield_plugin.py
++++ b/yield_addons/tests/test_yield_plugin.py
+@@ -56,6 +56,7 @@ def test_register_uses_original_plugin_surface(registered):
+     # Hermes caps each system-prompt section at 4,000 chars and all sections at 8,000.
+     assert all(len(text) <= 4000 for text in registered.sections.values())
+     assert sum(map(len, registered.sections.values())) <= 8000
++    assert "skill_manage로만 제안한다" in registered.sections["yield.behavior"]
+ 
+ 
+ def test_turn_context_stays_under_hook_spill_limit(registered):
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/Settings.css b/yield_addons/yagent_frontend/harness_console/src/web/Settings.css
+index f6249ab02f..19e5025d52 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/Settings.css
++++ b/yield_addons/yagent_frontend/harness_console/src/web/Settings.css
+@@ -14,7 +14,7 @@
+ .settings-dialog > footer { display:flex; flex:none; justify-content:flex-end; padding:14px 28px; border-top:1px solid #e6e6e6; }
+ .settings-body { display:flex; flex:1; min-height:0; }
+ .settings-body > nav { display:flex; flex:none; flex-direction:column; gap:2px; width:168px; padding:16px 12px; overflow:auto; border-right:1px solid #e6e6e6; }
+-.settings-body > nav button { flex:none; padding:7px 12px; border-radius:8px; text-align:left; color:#52525b; }
++.settings-body > nav button { display:flex; flex:none; align-items:center; gap:8px; padding:7px 12px; border-radius:8px; text-align:left; color:#52525b; }
+ .settings-body > nav button:hover { background:#f4f4f5; }
+ .settings-body > nav button[aria-current] { background:#ececee; color:#18181b; font-weight:620; }
+ .settings-pane { flex:1; min-width:0; padding:8px 28px 24px; overflow:auto; }
+@@ -78,6 +78,17 @@
+ .settings-memory-editor { padding:0 14px 12px; }
+ .settings-memory-editor textarea { margin-top:0; }
+ .settings-memories li > .settings-hint, .settings-memories li > .settings-error { margin:0; padding:0 14px 10px; }
++.settings-count { min-width:18px; margin-left:auto; padding:0 6px; border-radius:999px; background:#18181b; color:#fff; font-size:11px; font-weight:600; line-height:18px; text-align:center; }
++.settings-pending { margin:12px 0 0; padding:0; border:1px solid #e6e6e6; border-radius:10px; list-style:none; }
++.settings-pending li { padding:12px 14px; }
++.settings-pending li + li { border-top:1px solid #ededee; }
++.settings-pending-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
++.settings-pending-head strong { font-weight:620; overflow-wrap:anywhere; }
++.settings-pending-head time { margin-left:auto; color:#71717a; font-size:var(--yagent-font-caption); }
++.settings-chip { padding:1px 8px; border:1px solid #d4d4d8; border-radius:999px; color:#3f3f46; font-size:11px; white-space:nowrap; }
++.settings-pending .settings-hint { overflow-wrap:anywhere; }
++.settings-pending-toggle { margin-top:4px; color:#3f3f46; font-size:var(--yagent-font-caption); text-decoration:underline; }
++.settings-pending-preview { max-height:220px; margin:8px 0 0; padding:10px 12px; overflow:auto; border:1px solid #e6e6e6; border-radius:8px; background:#fafafa; font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+ @media (max-width:620px) {
+  .settings-body { flex-direction:column; }
+  .settings-body > nav { flex-direction:row; width:auto; padding:8px 12px; border-right:0; border-bottom:1px solid #e6e6e6; }
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx b/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx
+index ab4103a4a8..dd902e8b1d 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx
+@@ -11,20 +11,30 @@ import { $galleryMode, setGalleryMode } from './gallery-state'
+ import { mapResult, png, renderGallery, stubGalleryDom } from './gallery-test-utils'
+ import { SettingsMenu } from './Settings'
+ import { useReasoningVisibility } from './settings-api'
+-import { mergeConfig, readPersonal, stripBlock, writePersonal } from './settings-model'
++import { mergeConfig, readPersonal, stripBlock, writePersonal, type LearningItem } from './settings-model'
+ 
+ const GLM = { provider: 'openrouter', model: 'glm' }, KIMI = { provider: 'openrouter', model: 'kimi', label: 'Kimi' }
+ const QWEN = { provider: 'openrouter', model: 'qwen' }, OUTSIDE = { provider: 'custom', model: 'local' }
+ 
++const PENDING = '/api/plugins/yield/learning/pending'
++const staged = (change: Partial<LearningItem> = {}): LearningItem => ({
++  id: 'aaaaaaaa', subsystem: 'skills', action: 'create', target: 'test-skill', origin: 'background_review',
++  created_at: 1_800_000_000, summary: 'test summary', preview: 'test preview', preview_truncated: false, ...change,
++})
++
+ function fakeServer() {
+   return {
+     config: {
+       display: { show_reasoning: true, personality: '' }, memory: { memory_enabled: true, user_profile_enabled: true },
+       compression: { enabled: true }, approvals: { mode: 'smart' as unknown }, delegation: { max_concurrent_children: 3 },
++      skills: { write_approval: true }, auxiliary: { background_review: { enabled: true } },
+     } as Record<string, Record<string, unknown>>,
+     models: { current: GLM, fallbacks: [] as { provider: string; model: string }[], choices: [GLM] as { provider: string; model: string }[] },
+     soul: { content: 'You are Hermes.\n', exists: true },
+     memories: [['memory', 'LOT은 4SA로 시작'], ['profile', '수율 담당']] as [string, string][],
++    pending: [] as LearningItem[],
++    /** Status of the next learning list or decision, when it is not to succeed. */
++    learningFailure: null as number | null,
+     /** Holds every write until it settles, then refuses it. */
+     refusal: null as Promise<void> | null,
+   }
+@@ -58,6 +68,12 @@ function setup(change: (server: ReturnType<typeof fakeServer>) => void = () => {
+       if (method === 'PUT') server.soul.content = body.content
+       return Response.json(server.soul)
+     }
++    if (path.startsWith(PENDING)) {
++      if (server.learningFailure) return Response.json({ detail: 'refused' }, { status: server.learningFailure })
++      const id = path.slice(PENDING.length).split('/')[2]
++      if (id) server.pending = server.pending.filter(item => item.id !== id)
++      return Response.json(id ? {} : { gates: { skills: server.config.skills.write_approval, memory: false }, items: server.pending })
++    }
+     if (path === '/api/learning/graph') return Response.json({ nodes: [{ id: 'yield-maps', label: 'yield-maps', kind: 'skill' }, ...nodes()] })
+     if (path === '/api/learning/node') {
+       const index = nodes().findIndex(node => node.id === (body?.id ?? url.searchParams.get('id')))
+@@ -82,7 +98,7 @@ function setup(change: (server: ReturnType<typeof fakeServer>) => void = () => {
+   render(wrap(<App/>))
+   return { server, writes, request, fetcher }
+ }
+-const trigger = () => screen.getByRole('button', { name: '설정', hidden: true })
++const trigger = () => screen.getByRole('button', { name: /^설정(\s*승인 대기 \d+건)?$/, hidden: true })
+ async function open(category?: string) {
+   fireEvent.click(trigger())
+   const dialog = await screen.findByRole('dialog', { name: '설정' })
+@@ -261,3 +277,106 @@ it('says how to add a memory when there is none', async () => {
+   await open('기억')
+   expect(await screen.findByText(/저장된 기억이 없어요/)).toBeTruthy()
+ })
++
++it('counts what waits for approval on the sidebar button and opens there', async () => {
++  setup(server => { server.pending = [staged(), staged({ id: 'bbbbbbbb', target: 'other-skill' })] })
++  expect(await within(trigger()).findByLabelText('승인 대기 2건')).toBeTruthy()
++  await open()
++  expect(screen.getByRole('region', { name: '학습 승인' })).toBeTruthy()
++  expect(await screen.findAllByRole('listitem')).toHaveLength(2)
++  expect(within(screen.getByRole('navigation')).getByLabelText('승인 대기 2건').textContent).toBe('2')
++})
++it('shows no count and opens on 화면 when nothing waits', async () => {
++  const { fetcher } = setup()
++  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url === PENDING)).toBe(true))
++  await open()
++  expect(screen.getByRole('region', { name: '화면' })).toBeTruthy()
++  expect(screen.queryByLabelText(/승인 대기 \d+건/)).toBeNull()
++  fireEvent.click(button('학습 승인'))
++  expect(await screen.findByText('승인을 기다리는 학습 내용이 없어요.')).toBeTruthy()
++})
++const openPending = async (...items: LearningItem[]) => {
++  const page = setup(server => { server.pending = items })
++  await within(trigger()).findByLabelText(/승인 대기/)
++  await open()
++  await screen.findByRole('listitem')
++  return page
++}
++it('shows what a proposal is, and its content on request', async () => {
++  await openPending(staged({ subsystem: 'memory', action: 'add', target: 'user', origin: 'foreground', preview: '+ line', preview_truncated: true }))
++  const item = screen.getByRole('listitem')
++  for (const text of ['기억', '추가', '내 정보', '대화 중 요청', 'test summary']) expect(within(item).getByText(text)).toBeTruthy()
++  expect(item.querySelector('time')!.dateTime).toBe(new Date(1_800_000_000_000).toISOString())
++  expect(within(item).queryByText('+ line')).toBeNull()
++  fireEvent.click(button('내용 보기'))
++  expect(within(item).getByText('+ line')).toBeTruthy()
++  expect(within(item).getByText(/앞부분만 보여 줘요/)).toBeTruthy()
++  fireEvent.click(button('내용 접기'))
++  expect(within(item).queryByText('+ line')).toBeNull()
++})
++it('approves a proposal once and drops it from the list', async () => {
++  const { writes, fetcher } = await openPending(staged())
++  const answer = fetcher.getMockImplementation()!
++  let release = () => {}
++  const held = new Promise<void>(resolve => { release = resolve })
++  fetcher.mockImplementation(async (input, init) => { if (init?.method === 'POST') await held; return answer(input, init) })
++  fireEvent.click(button('승인'))
++  expect((await screen.findByRole<HTMLButtonElement>('button', { name: '승인 중…' })).disabled).toBe(true)
++  expect(button('거절').disabled).toBe(true)
++  release()
++  expect(await screen.findByText('승인을 기다리는 학습 내용이 없어요.')).toBeTruthy()
++  expect(writes).toEqual([{ method: 'POST', path: `${PENDING}/skills/aaaaaaaa/approve`, body: undefined }])
++  expect(screen.queryByLabelText(/승인 대기 \d+건/)).toBeNull()
++})
++it('asks before it rejects a proposal or approves a deletion', async () => {
++  const { writes } = await openPending(staged({ action: 'delete' }))
++  for (const [name, group] of [['거절', '거절 확인'], ['승인', '승인 확인']]) {
++    fireEvent.click(button(name))
++    expect(screen.getByRole('group', { name: group })).toBeTruthy()
++    fireEvent.click(button('취소'))
++  }
++  expect(writes).toEqual([])
++  fireEvent.click(button('거절'))
++  fireEvent.click(button('거절'))
++  await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: `${PENDING}/skills/aaaaaaaa/reject`, body: undefined }]))
++})
++it('approves a deletion after the question', async () => {
++  const { writes } = await openPending(staged({ action: 'delete' }))
++  fireEvent.click(button('승인'))
++  fireEvent.click(button('승인'))
++  await waitFor(() => expect(writes.map(write => write.path)).toEqual([`${PENDING}/skills/aaaaaaaa/approve`]))
++})
++it('keeps a proposal whose approval failed and says so', async () => {
++  const { server } = await openPending(staged())
++  server.learningFailure = 409
++  fireEvent.click(button('승인'))
++  expect((await screen.findByRole('alert')).textContent).toContain('그 사이 스킬이 바뀌었을 수 있어요')
++  expect(screen.getByRole('listitem')).toBeTruthy()
++  await waitFor(() => expect(button('승인').disabled).toBe(false))
++})
++it('offers a retry when the learning list does not load', async () => {
++  const { server } = setup(server => { server.learningFailure = 500 })
++  await open('학습 승인')
++  const retry = await screen.findByRole('button', { name: '다시 시도' })
++  server.learningFailure = null
++  fireEvent.click(retry)
++  expect(await screen.findByText('승인을 기다리는 학습 내용이 없어요.')).toBeTruthy()
++})
++it('warns while skill approval is off and turns it on again', async () => {
++  const { writes } = setup(({ config }) => { config.skills.write_approval = false })
++  await open('학습 승인')
++  expect(await screen.findByText(/스킬 승인이 꺼져 있어요/)).toBeTruthy()
++  fireEvent.click(button('다시 켜기'))
++  await waitFor(() => expect(screen.queryByText(/스킬 승인이 꺼져 있어요/)).toBeNull())
++  expect(writes).toEqual([{ method: 'PUT', path: '/api/config', body: { config: { skills: { write_approval: true } } } }])
++})
++it('turns the automatic proposals off', async () => {
++  const { writes } = setup()
++  await open('학습 승인')
++  const proposals = await toggle('자동 학습 제안')
++  expect(isOn(proposals)).toBe(true)
++  fireEvent.click(proposals)
++  await waitFor(() => expect(writes).toEqual([
++    { method: 'PUT', path: '/api/config', body: { config: { auxiliary: { background_review: { enabled: false } } } } }]))
++  expect(isOn(proposals)).toBe(false)
++})
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx b/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx
+index 3ad3decfd7..ff6697788b 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx
+@@ -6,13 +6,14 @@ import type { HermesGateway } from '@/api/client'
+ import { localShowReasoning } from '@/store/reasoning-disclosure'
+ import { $galleryMode, setGalleryMode } from './gallery-state'
+ import {
+-  canEditSoul, reasoningChange, useMemories, useMemoryChange, useMemoryText, useModels, useModelSave, usePersonalSave,
+-  useSettingSave, useSettingsConfig, useSoul, type SettingsConfig,
++  canEditSoul, reasoningChange, useLearningDecision, useLearningPending, useMemories, useMemoryChange, useMemoryText,
++  useModels, useModelSave, usePersonalSave, useSettingSave, useSettingsConfig, useSoul, type SettingsConfig,
+ } from './settings-api'
+ import { Choices, DrawerPreview, InlinePreview, LoadState, SettingsItem, ToggleItem } from './settings-controls'
+ import {
+-  approvalMode, clampDelegation, DELEGATION_CHOICES, isOn, modelKey, PERSONAL_LIMIT, personalityChoices, readPersonal,
+-  type ApprovalChoice, type ConfigPatch, type MemoryCard, type ModelRef, type ModelSettings,
++  approvalMode, clampDelegation, DELEGATION_CHOICES, isOn, learningActionLabel, learningOriginLabel, learningSubsystems,
++  learningTargetLabel, modelKey, PERSONAL_LIMIT, personalityChoices, readPersonal,
++  type ApprovalChoice, type ConfigPatch, type LearningItem, type MemoryCard, type ModelRef, type ModelSettings,
+ } from './settings-model'
+ import './Settings.css'
+ 
+@@ -193,6 +194,79 @@ function MemoryEditor({ fetcher, id, busy, onSubmit }: { fetcher: typeof fetch;
+   </div>
+ }
+ 
++function LearningPane({ fetcher }: PaneProps) {
++  const pending = useLearningPending(fetcher)
++  return <>
++    <WithConfig fetcher={fetcher}>{({ auxiliary }) =>
++      <ConfigToggle fetcher={fetcher} title="자동 학습 제안" value={auxiliary?.background_review?.enabled}
++        patch={on => ({ auxiliary: { background_review: { enabled: on } } })}
++        description="대화가 끝난 뒤 다음에 쓸 만한 분석 절차를 찾아 스킬로 제안해요. 승인하기 전에는 저장되지 않아요."/>}</WithConfig>
++    {pending.data?.gates.skills === false && <GateOffWarning fetcher={fetcher} onSaved={() => void pending.refetch()}/>}
++    <SettingsItem title="승인 대기" timing="next-chat" description="승인한 내용만 저장되고, 새 대화부터 쓰여요.">
++      {!pending.data ? <LoadState query={pending}/>
++        : !pending.data.items.length ? <p className="settings-hint">승인을 기다리는 학습 내용이 없어요.</p>
++        : <ul className="settings-pending">{pending.data.items.map(item => <PendingItem key={item.id} fetcher={fetcher} item={item}/>)}</ul>}
++    </SettingsItem>
++  </>
++}
++
++function GateOffWarning({ fetcher, onSaved }: { fetcher: typeof fetch; onSaved: () => void }) {
++  const save = useSettingSave(fetcher)
++  return <SettingsItem title="스킬 승인" timing="next-chat" error={save.error}>
++    <p className="settings-warning">스킬 승인이 꺼져 있어요. 지금은 스킬이 승인 없이 바로 저장돼요.</p>
++    <div className="settings-actions">
++      <button type="button" className="settings-primary" disabled={save.isPending}
++        onClick={() => save.mutate({ patch: { skills: { write_approval: true } } }, { onSuccess: onSaved })}>다시 켜기</button>
++    </div>
++  </SettingsItem>
++}
++
++const pendingTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'short', timeStyle: 'short' })
++type Decision = 'approve' | 'reject'
++const confirmTexts: Record<Decision, string> = {
++  approve: '승인하면 이 스킬이 삭제돼요. 되돌릴 수 없어요', reject: '이 제안을 버릴까요? 되돌릴 수 없어요',
++}
++const decisionErrors: Record<Decision, string> = {
++  approve: '저장하지 못했어요. 그 사이 스킬이 바뀌었을 수 있어요. 거절한 뒤 다시 요청해 주세요.',
++  reject: '거절하지 못했어요. 잠시 후 다시 시도해 주세요.',
++}
++
++function PendingItem({ fetcher, item }: { fetcher: typeof fetch; item: LearningItem }) {
++  const { mutate, isPending, isError, variables } = useLearningDecision(fetcher)
++  const [showing, setShowing] = useState(false)
++  const [confirming, setConfirming] = useState<Decision | null>(null)
++  const created = new Date(item.created_at * 1000)
++  const decide = (decision: Decision) => { setConfirming(null); mutate({ item, decision }) }
++  const busy = isPending ? variables.decision : null
++  const buttons: Record<Decision, ReactNode> = {
++    approve: <button type="button" className="settings-primary" disabled={isPending}
++      onClick={() => confirming || item.action !== 'delete' ? decide('approve') : setConfirming('approve')}>{busy === 'approve' ? '승인 중…' : '승인'}</button>,
++    reject: <button type="button" className="settings-secondary" disabled={isPending}
++      onClick={() => confirming ? decide('reject') : setConfirming('reject')}>{busy === 'reject' ? '거절 중…' : '거절'}</button>,
++  }
++  return <li>
++    <div className="settings-pending-head">
++      <span className="settings-chip">{learningSubsystems[item.subsystem]}</span>
++      <span>{learningActionLabel(item.subsystem, item.action)}</span>
++      <strong>{learningTargetLabel(item)}</strong>
++      <span className="settings-chip">{learningOriginLabel(item.origin)}</span>
++      <time dateTime={created.toISOString()}>{pendingTime.format(created)}</time>
++    </div>
++    <p className="settings-hint">{item.summary}</p>
++    <button type="button" className="settings-pending-toggle" aria-expanded={showing} onClick={() => setShowing(!showing)}>{showing ? '내용 접기' : '내용 보기'}</button>
++    {showing && <>
++      <pre className="settings-pending-preview" tabIndex={0} aria-label="제안 내용">{item.preview}</pre>
++      {item.preview_truncated && <p className="settings-hint">내용이 길어 앞부분만 보여 줘요.</p>}
++    </>}
++    {isError && <p role="alert" className="settings-error">{decisionErrors[variables.decision]}</p>}
++    {confirming ? <div className="settings-actions" role="group" aria-label={confirming === 'approve' ? '승인 확인' : '거절 확인'}>
++      <span>{confirmTexts[confirming]}</span>
++      <button type="button" className="settings-secondary" onClick={() => setConfirming(null)}>취소</button>
++      {buttons[confirming]}
++    </div> : <div className="settings-actions">{buttons.reject}{buttons.approve}</div>}
++  </li>
++}
++
+ function ChatPane({ fetcher }: PaneProps) {
+   return <WithConfig fetcher={fetcher}>{({ compression, delegation }) => <>
+     <ConfigToggle fetcher={fetcher} title="긴 대화 요약" value={compression?.enabled} patch={on => ({ compression: { enabled: on } })}
+@@ -237,25 +311,30 @@ const categories = [
+   { id: 'model', title: '모델', Pane: ModelPane },
+   { id: 'tone', title: '말투와 지침', Pane: TonePane },
+   { id: 'memory', title: '기억', Pane: MemoryPane },
++  { id: 'learning', title: '학습 승인', Pane: LearningPane },
+   { id: 'chat', title: '대화', Pane: ChatPane },
+   { id: 'safety', title: '안전', Pane: SafetyPane },
+ ] as const
+ type Category = typeof categories[number]['id']
+ 
++const PendingCount = ({ count }: { count: number }) =>
++  count > 0 && <span className="settings-count" role="img" aria-label={`승인 대기 ${count}건`}>{count}</span>
++
+ /** The sidebar's 설정 button and its dialog. The chat stays mounted behind it. */
+ export function SettingsMenu({ container, ...source }: Pick<PaneProps, 'fetcher' | 'gateway' | 'sessionId'> & { container: RefObject<HTMLElement | null> }) {
+   const [category, setCategory] = useState<Category>('view')
+   const [draft, setDraft] = useState<string | null>(null)
++  const pendingCount = useLearningPending(source.fetcher).data?.items.length ?? 0
+   const { title, Pane } = categories.find(({ id }) => id === category)!
+-  return <Dialog.Root onOpenChange={open => { if (open) setCategory('view') }}>
+-    <Dialog.Trigger className="web-sidebar-action"><Settings className="web-sidebar-action-icon" size={18} aria-hidden="true"/><span>설정</span></Dialog.Trigger>
++  return <Dialog.Root onOpenChange={open => { if (open) setCategory(pendingCount ? 'learning' : 'view') }}>
++    <Dialog.Trigger className="web-sidebar-action"><Settings className="web-sidebar-action-icon" size={18} aria-hidden="true"/><span>설정</span><PendingCount count={pendingCount}/></Dialog.Trigger>
+     <Dialog.Portal container={container.current}>
+       <Dialog.Overlay className="settings-overlay"/>
+       <Dialog.Content className="settings-dialog" aria-describedby={undefined}>
+         <header><Dialog.Title>설정</Dialog.Title><Dialog.Close className="settings-close" aria-label="설정 닫기"><X size={18} strokeWidth={1.8}/></Dialog.Close></header>
+         <div className="settings-body">
+           <nav aria-label="설정 분류">{categories.map(({ id, title }) =>
+-            <button type="button" key={id} aria-current={id === category || undefined} onClick={() => setCategory(id)}>{title}</button>)}</nav>
++            <button type="button" key={id} aria-current={id === category || undefined} onClick={() => setCategory(id)}>{title}{id === 'learning' && <PendingCount count={pendingCount}/>}</button>)}</nav>
+           <div className="settings-pane" key={category} role="region" aria-label={title}><Pane {...source} draft={draft} setDraft={setDraft}/></div>
+         </div>
+         <footer><Dialog.Close className="settings-secondary">닫기</Dialog.Close></footer>
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/settings-api.ts b/yield_addons/yagent_frontend/harness_console/src/web/settings-api.ts
+index 55f4363f9c..bb61d71431 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/settings-api.ts
++++ b/yield_addons/yagent_frontend/harness_console/src/web/settings-api.ts
+@@ -5,9 +5,10 @@ import { localShowReasoning, setShowReasoningFromConfig } from '@/store/reasonin
+ import { $gatewayState } from '@/store/session'
+ import type { HermesConfig } from '@/types/hermes'
+ import {
+-  mergeConfig, writePersonal, type ConfigPatch, type MemoryCard, type ModelRef, type ModelSettings,
++  mergeConfig, writePersonal, type ConfigPatch, type LearningItem, type LearningPending, type MemoryCard, type ModelRef,
++  type ModelSettings,
+ } from './settings-model'
+-import { requestJson } from './yield-api'
++import { requestJson, YIELD_API } from './yield-api'
+ 
+ export interface SettingsConfig {
+   display?: HermesConfig['display']
+@@ -15,6 +16,7 @@ export interface SettingsConfig {
+   compression?: { enabled?: unknown }
+   approvals?: { mode?: unknown }
+   delegation?: { max_concurrent_children?: unknown }
++  auxiliary?: { background_review?: { enabled?: unknown } }
+ }
+ const settingsKey = (name: string) => ['y-agent', 'settings', name] as const
+ const configKey = settingsKey('config')
+@@ -135,3 +137,24 @@ export function useMemoryChange(fetcher: typeof fetch) {
+     onSettled: () => client.invalidateQueries({ queryKey: settingsKey('memories') }),
+   })
+ }
++
++const PENDING = `${YIELD_API}/learning/pending`
++/** Polled: the review that proposes a skill finishes after its answer was delivered. */
++export function useLearningPending(fetcher: typeof fetch) {
++  return useQuery({ queryKey: settingsKey('learning'), refetchInterval: 30_000,
++    queryFn: async ({ signal }) => {
++      const pending = await requestJson<Partial<LearningPending>>(fetcher, PENDING, 'GET', undefined, signal)
++      // The sidebar reads this on every screen, so an unexpected answer must be a failed load, not a crash.
++      if (!pending.gates || !Array.isArray(pending.items)) throw new Error('Unexpected learning list')
++      return pending as LearningPending
++    } })
++}
++/** Pending until the list is read again, so a decided item cannot be decided twice. */
++export function useLearningDecision(fetcher: typeof fetch) {
++  const client = useQueryClient()
++  return useMutation({
++    mutationFn: ({ item, decision }: { item: LearningItem; decision: 'approve' | 'reject' }) =>
++      requestJson(fetcher, `${PENDING}/${item.subsystem}/${item.id}/${decision}`, 'POST'),
++    onSettled: () => client.invalidateQueries({ queryKey: settingsKey('learning') }),
++  })
++}
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/settings-model.test.ts b/yield_addons/yagent_frontend/harness_console/src/web/settings-model.test.ts
+index fbf4e881b6..5a96a1e152 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/settings-model.test.ts
++++ b/yield_addons/yagent_frontend/harness_console/src/web/settings-model.test.ts
+@@ -1,6 +1,7 @@
+ import { expect, it } from 'vitest'
+ import {
+-  approvalMode, clampDelegation, mergeConfig, PERSONAL_LIMIT, personalityChoices, readPersonal, stripBlock, writePersonal,
++  approvalMode, clampDelegation, learningActionLabel, learningOriginLabel, learningTargetLabel, mergeConfig, PERSONAL_LIMIT, personalityChoices, readPersonal, stripBlock,
++  writePersonal,
+ } from './settings-model'
+ 
+ const START = '<!-- yagent:personal:start -->', END = '<!-- yagent:personal:end -->'
+@@ -58,3 +59,14 @@ it('merges a patch without touching its siblings, and replaces lists', () => {
+     .toEqual({ display: { personality: 'concise', show_reasoning: false }, list: [3] })
+   expect(config.display.show_reasoning).toBe(true)
+ })
++it('names every staged action, and shows an unknown one as it is', () => {
++  expect(['create', 'edit', 'patch', 'delete', 'write_file', 'remove_file', 'batch', 'rename'].map(action => learningActionLabel('skills', action)))
++    .toEqual(['생성', '전체 수정', '부분 수정', '삭제', '파일 추가·수정', '파일 삭제', '여러 변경', 'rename'])
++  expect(['add', 'patch', 'replace', 'remove', 'batch', 'merge'].map(action => learningActionLabel('memory', action)))
++    .toEqual(['추가', '수정', '교체', '삭제', '여러 변경', 'merge'])
++  expect(['background_review', 'foreground', 'cron'].map(learningOriginLabel)).toEqual(['자동 제안', '대화 중 요청', 'cron'])
++})
++it('names the memory stores but not a skill that is called like one', () => {
++  expect(['memory', 'user', 'other'].map(target => learningTargetLabel({ subsystem: 'memory', target }))).toEqual(['업무 기억', '내 정보', 'other'])
++  expect(learningTargetLabel({ subsystem: 'skills', target: 'memory' })).toBe('memory')
++})
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/settings-model.ts b/yield_addons/yagent_frontend/harness_console/src/web/settings-model.ts
+index 9b254182b8..e03ec9e111 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/settings-model.ts
++++ b/yield_addons/yagent_frontend/harness_console/src/web/settings-model.ts
+@@ -90,6 +90,33 @@ export function approvalMode(stored: unknown): ApprovalChoice | 'off' {
+ export const DELEGATION_CHOICES = [1, 2, 3, 4, 5]
+ export const clampDelegation = (count: number) => Math.min(5, Math.max(1, Math.round(count)))
+ 
++/* 학습 승인: skill and memory writes Hermes staged until the employee decides. */
++
++export type LearningSubsystem = 'skills' | 'memory'
++export interface LearningItem {
++  id: string; subsystem: LearningSubsystem; action: string; target: string; origin: string
++  /** Seconds since 1970. */
++  created_at: number
++  summary: string; preview: string; preview_truncated: boolean
++}
++export interface LearningPending { gates: Record<LearningSubsystem, boolean>; items: LearningItem[] }
++
++export const learningSubsystems: Record<LearningSubsystem, string> = { skills: '스킬', memory: '기억' }
++const learningActions: Record<LearningSubsystem, Record<string, string>> = {
++  skills: {
++    create: '생성', edit: '전체 수정', patch: '부분 수정', delete: '삭제', write_file: '파일 추가·수정', remove_file: '파일 삭제', batch: '여러 변경',
++  },
++  memory: { add: '추가', patch: '수정', replace: '교체', remove: '삭제', batch: '여러 변경' },
++}
++const learningOrigins: Record<string, string> = { background_review: '자동 제안', foreground: '대화 중 요청' }
++const memoryTargets: Record<string, string> = { memory: '업무 기억', user: '내 정보' }
++
++/** A value the menu does not know is shown as it is, not as a guess. */
++export const learningActionLabel = (subsystem: LearningSubsystem, action: string) => learningActions[subsystem][action] ?? action
++export const learningOriginLabel = (origin: string) => learningOrigins[origin] ?? origin
++export const learningTargetLabel = ({ subsystem, target }: Pick<LearningItem, 'subsystem' | 'target'>) =>
++  subsystem === 'memory' ? memoryTargets[target] ?? target : target
++
+ /* config.yaml values */
+ 
+ export type ConfigPatch = { [key: string]: unknown }
+----- 차이 끝 -----
+
+할 일:
+1. 읽기만: 수정 14개와 삭제 1개가 원본 부모(bf3196b282, WK-S25 를 마친 내용)와 같은지 비교해 파일별로 "같음/다름(어디)"을 적으십시오. <클론 폴더>에 커밋이 없으면 위 차이의 '-' 줄과 앞뒤 줄이 사내 파일에 그대로 있는지로 비교합니다. 신규 4개와 같은 이름의 파일이 사내에 이미 있으면 덮어쓰지 말고 질문(WKQ)으로 올리고 멈추십시오.
+   이어서 다음을 파일:줄과 함께 적으십시오.
+   - 사내 엔진에 승인 기능이 있는지: tools/write_approval.py(list_pending, get_pending, discard_pending, write_approval_enabled, skill_pending_diff), tools/skill_manager_tool.py 의 apply_skill_pending, tools/memory_tool.py 의 apply_memory_pending 과 load_on_disk_store, tools/patch_parser.py 의 parse_v4a_patch, tools/file_tools_paths.py 의 _resolve_path_for_task 와 _resolve_entry_for_task, agent/skill_utils.py 의 get_skill_create_dir. 하나라도 없으면 엔진을 고치거나 자동 학습을 켜지 말고 질문(WKQ)으로 올리고 멈추십시오.
+   - 사번 config.yaml 을 누가 만들고 고치는지(router.py 또는 게이트웨이. WK-S12 3번 기록 참고). 게이트웨이가 하면 위 "기존 사번 홈" 규칙이 게이트웨이에도 있어야 합니다. 특히 게이트웨이가 시작할 때마다 background_review 를 false 로 되돌리면 이 단계와 충돌합니다. 게이트웨이는 고치지 말고 파일:줄을 질문(WKQ)으로 올리십시오.
+   - 브라우저의 /api/plugins/yield/learning/ 요청(GET, POST)이 그 사번의 dashboard 까지 가는지, POST 의 Origin 을 검사하는지. 원본에서는 router.py 가 합니다. 아니면 질문(WKQ)으로 올리십시오.
+   질문의 답이 반영되기 전에는 배포하지 않습니다.
+2. 적용: 부모와 같은 파일은 <클론 폴더>의 797d198ea0 버전 내용으로 바꾸고, 신규 4개는 그대로 복사하십시오. <클론 폴더>에 커밋이 없으면 위 차이를 옮깁니다. 부모와 다른 파일은 차이만 손으로 옮기고 사내 수정은 살리십시오. test_auto_learning_off.py 는 부모와 같을 때만 지우고, 다르면 질문(WKQ)으로 올리십시오. behavior.md 에 사내에서 더한 문장이 있어 4,000자를 넘으면 마음대로 줄이지 말고 줄일 후보를 질문(WKQ)으로 올리고 멈추십시오. UTF-8(BOM 없음)로 저장하고, 위 목록 밖 파일과 <사내 저장소>/src/(회사 게이트웨이)는 고치지 않습니다.
+3. 남은 참조 확인(Select-String -SimpleMatch):
+   - plugins/yield/__init__.py 에서 register_learning_guard(ctx) 가 register_code_images(ctx) 보다 앞에 있어야 합니다.
+   - config.yaml.template 의 background_review 가 enabled: true, skills 가 write_approval: true, curator 가 enabled: false 여야 합니다.
+   - router.py 에 "adopting", plugin_api.py 에 "/learning/pending" 이 있어야 합니다.
+   - behavior.md 의 글자 수: & $PY -c "import pathlib,sys; print(len(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')))" "<HERMES 루트>/yield_addons/plugins/yield/instructions/behavior.md"   (원본 4000)
+   - <사내 저장소>에서 git check-ignore 로 신규 4개가 무시되지 않는지 보십시오.
+4. 백엔드 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_learning_api.py yield_addons/tests/test_learning_approval.py yield_addons/tests/test_learning_guard.py yield_addons/tests/test_memory_delegation_on.py yield_addons/tests/test_router.py yield_addons/tests/test_yield_plugin.py -q -p no:cacheprovider -rs   (원본 macOS 기준 98 passed, 2 skipped. 이 가운데 test_learning_ 세 파일이 32)
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 376 passed, 2 skipped. 사내에서는 WK-S25 뒤 대비 새 실패 0. 지운 파일의 테스트는 빼고 비교)
+   test_learning_guard.py 에는 심볼릭 링크를 만드는 테스트가 있습니다. Windows 에서 링크 권한이 없어 실패하면 테스트를 고치지 말고 오류 분류를 적은 뒤 질문(WKQ)으로 올리십시오.
+5. 화면 테스트와 빌드(harness_console 에서). WK-S23 6번과 같은 방법입니다.
+   - npm 미러가 있으면: npm.cmd run test:protocol (원본 기준 6121 passed, 98 skipped. 사내에서는 WK-S25 뒤 대비 새 실패 0), 통과하면 npm.cmd run build (이 단계에 한해 허락).
+   - 미러가 없으면: 반입본은 원본 커밋 797d198ea0 시점의 harness_console/dist 이고, 백업 폴더는 docs/porting/week/dist-backup-s26 입니다. 화면 소스에 사내 수정이 있으면 바꾸지 말고 질문(WKQ)으로 올리고 멈추십시오. vitest 는 "미실시(npm 미러 없음)"로 적습니다.
+   - dist 확인: 새 dist/index.html 이 가리키는 /assets/ 파일이 모두 있고, assets 안 JS 에 "/learning/pending", CSS 에 "settings-pending" 이 있어야 합니다. dist 는 폴더 전체를 한 번에 바꿉니다.
+6. 동작 확인(가능하면 로컬 라우터로. 라우터와 시험 사번 dashboard 를 새로 띄우고 브라우저를 새로 고친 뒤 합니다). 시험 사번(TEST0001, TEST0002)만 씁니다.
+   - 기존 홈: 이미 홈이 있는 시험 사번의 config.yaml 에 위 정책 값이 들어갔는지 항목별 참/거짓으로만 적으십시오. 설정 전체는 출력하지 않습니다.
+   - 대기: 새 대화에서 "테스트용 스킬 wk-s26-approve 를 만들어 저장해줘" 라고 합니다. 답변이 저장됐다고 하지 않고 "설정 > 학습 승인"을 안내하는지, 배지가 30초 안에 나오는지, 사번 홈의 skills 폴더에 아직 파일이 없는지.
+   - 승인: 내용을 보고 승인하면 목록에서 사라지고 skills 폴더에 파일이 생기는지.
+   - 거절: 다른 이름의 스킬 하나를 더 제안하게 하고 거절합니다. 목록에서 사라지고 파일이 생기지 않는지.
+   - 격리: TEST0002 에 TEST0001 의 대기가 보이지 않는지.
+   - 스위치: "자동 학습 제안"을 끄고 라우터를 다시 시작해도 꺼진 채인지. 확인 뒤 다시 켭니다.
+   원본 확인 결과(2026-12-31): 대화에서 요청한 스킬 하나는 승인, 하나는 거절했고 두 번 모두 대기 목록이 비었습니다. 사번 격리와 다른 Origin 의 403 도 확인했습니다. 긴 분석 뒤 자동 제안이 실제로 나오는지는 원본에서 확인하지 못했습니다. 사내에서 보이면 적고, 안 보이면 "미검증"으로 적으십시오.
+   로컬에서 못 하면 "미실시"로 적고, 배포(WK-S8) 뒤 WK-S9 를 할 때 함께 확인합니다.
+7. WEEK_PROGRESS.md 에 결과(1번 같음/다름과 엔진·홈·요청 경로 확인, 고친 파일, 3번 참조와 글자 수, 테스트 passed/failed/skipped 수, dist 를 만든 방법, 6번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+재시작:
+- 라우터와 사번 dashboard 를 모두 다시 시작해야 반영됩니다. 사번 홈의 설정은 그 사번 dashboard 가 시작될 때 바뀝니다. 재시작 없이 dist 만 바꾸면 "학습 승인"이 목록을 불러오지 못합니다. 끄는 방법과 옛 프로세스 확인은 WK-S24 의 "재시작"과 같습니다. 운영 재시작은 배포(WK-S8)에서 합니다.
+- 백엔드와 dist 를 함께 배포합니다.
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 엔진 파일 수정, 스킬 승인을 끈 채 자동 학습만 켜기, curator 켜기, 사번 홈 config.yaml 직접 수정, 실제 직원의 대기 항목을 승인·거절하기, 목록에 없는 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
+### WK-S27. 지침을 핵심과 스킬 3개로 분리 (원본 d871624135, 2026-12-31 추가)
+
+```text
+WK-S27 을 하십시오. 매 턴 들어가는 도메인 지식 문서 domain-notes.md 를 핵심만 남기고, 테이블 상세를 yield 스킬 3개로 옮기는 지침 변경입니다. 원본 커밋은 d871624135(부모 797d198ea0) 하나이고, 화면·dist 변경은 없습니다. WK-S26 까지 끝나 있어야 합니다. WK-S24, WK-S25 를 안 했으면 먼저 하십시오.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. 차이 전체가 아래에 있으므로 <클론 폴더>에 이 커밋이 없어도 진행할 수 있습니다.
+
+이유:
+- domain-notes.md 는 질문마다 붙고 지난 턴의 것도 대화 이력에 남습니다. 그래서 턴마다 약 1만 자가 쌓였습니다.
+- 원본에서 domain-notes.md 는 9,391자에서 2,518자로, Current turn time 노트까지 합친 글은 9,993자에서 3,120자로 줄었습니다(앞뒤 공백을 뺀 글자 수).
+- 스킬 본문은 모델이 필요할 때 skill_view 로 한 번 엽니다.
+
+무엇이 어디로 갔나:
+- 핵심(domain-notes.md, 매 턴): 출처와 적용 범위, 용어집(팹아웃 자재, 날짜 07시 기준), 데이터 단위, "수율"은 PT1H, 자재 선정은 검사별 독립, 동일시점 팹아웃, 아직 확인되지 않은 사항, 스킬 안내.
+- yield:prb-yield-data: DF_WF_ALL_PRB_V2, DF_ALL_PARA_PRB, DF_GMS_YIELD_WEEKLY 의 뜻과 조회 규칙, 수율·bin·cummap 수치, 재검사 선택, 최근 N주/월/일, 기간·그룹 리포트.
+- yield:wads-reports: DF_WADS_REPORT, DF_GOOD_BAD_WF.
+- yield:lot-history-legend: LOT 이벤트 이력, DF_WF_LEGEND.
+- 사실은 하나도 빼지 않았습니다. 옮기면서 가리키는 곳이 없어진 문구 두 곳("아래 cummap 구현", "위 미확인 사항")만 고쳤습니다.
+
+바뀐 점(요지, 원본 기준):
+- plugins/yield/__init__.py: _register_skills(ctx) 가 plugins/yield/skills/*/SKILL.md 를 모두 ctx.register_skill 로 등록합니다. description 은 frontmatter 에서 읽어 인자로 넘깁니다. 넘기지 않으면 Hermes 가 목록의 설명을 60자로 자릅니다.
+- check_discovery.py: 보고에 plugin_skills 와 skills_index 를 더합니다.
+- 테스트: test_turn_context_stays_under_hook_spill_limit(10,000자 상한)이 test_turn_context_stays_small(핵심 3,000자, 합친 글 3,700자)로 바뀝니다. WK-S24, WK-S25 의 10,000자 기준은 이 단계 뒤에는 쓰지 않습니다. 이 교체는 원본 커밋의 변경이므로 그대로 적용합니다.
+- test_domain_notes_split.py 는 옮기기 전 문서(tests/fixtures/domain-notes.before.md)의 모든 문장이 정확히 한 곳에 있는지 봅니다. 나중에 업무 지식을 일부러 고치면 실패하므로, 그때 이 테스트와 fixture 를 함께 지웁니다. 이번 단계에서는 지우지 않습니다.
+- 바뀌지 않는 것: behavior.md, 도구, router.py, 설정 템플릿, 원본 Hermes 엔진, dist.
+
+바뀐 파일(git show --name-status --no-renames d871624135 로 확인. 10개: 수정 5, 신규 5):
+- 수정 <HERMES 루트>/yield_addons/: check_discovery.py, plugins/yield/__init__.py, plugins/yield/instructions/domain-notes.md, tests/test_code_images.py, tests/test_yield_plugin.py
+- 신규 스킬 폴더 3개 <HERMES 루트>/yield_addons/plugins/yield/skills/: prb-yield-data/SKILL.md, wads-reports/SKILL.md, lot-history-legend/SKILL.md
+- 신규 테스트 2 tests/: test_domain_notes_split.py, fixtures/domain-notes.before.md
+
+원본 차이(git show --no-renames d871624135 --format= -- yield_addons 의 출력 그대로. "차이 시작"과 "차이 끝" 줄은 차이가 아님):
+----- 차이 시작 -----
+diff --git a/yield_addons/check_discovery.py b/yield_addons/check_discovery.py
+index 779aeaa3ca..fb42c889c2 100644
+--- a/yield_addons/check_discovery.py
++++ b/yield_addons/check_discovery.py
+@@ -8,6 +8,7 @@ import sys
+ 
+ sys.path.insert(0, os.getcwd())
+ 
++from agent.prompt_builder import build_skills_system_prompt
+ from hermes_cli.config import load_config
+ from hermes_cli.plugins import discover_plugins, get_plugin_manager, render_system_prompt_sections
+ from hermes_cli.tools_config import _get_platform_tools
+@@ -19,6 +20,7 @@ discover_plugins()
+ plugin = next((p for p in get_plugin_manager().list_plugins() if p["name"] == "yield"), None)
+ toolsets = sorted(_get_platform_tools(load_config(), "cli"))
+ model_tools = sorted(d["function"]["name"] for d in get_tool_definitions(enabled_toolsets=toolsets, quiet_mode=True))
++skills_prompt = build_skills_system_prompt(available_tools=set(model_tools), available_toolsets=set(toolsets))
+ report = {
+     "hermes_home": str(get_hermes_home()),
+     "plugin": plugin,
+@@ -26,5 +28,8 @@ report = {
+     "cli_toolsets_include_yield": "yield" in toolsets,
+     "yield_tools_sent_to_model": [name for name in model_tools if registry.get_toolset_for_tool(name) == "yield"],
+     "system_prompt_sections": [s.id for s in render_system_prompt_sections({})],
++    "plugin_skills": [skill["name"] for skill in get_plugin_manager().list_plugin_skill_metadata()
++                      if skill["name"].startswith("yield:")],
++    "skills_index": [line.strip() for line in skills_prompt.splitlines() if line.strip().startswith("- yield:")],
+ }
+ print(json.dumps(report, ensure_ascii=False, indent=2))
+diff --git a/yield_addons/plugins/yield/__init__.py b/yield_addons/plugins/yield/__init__.py
+index 37d1a17841..77dad2cb38 100644
+--- a/yield_addons/plugins/yield/__init__.py
++++ b/yield_addons/plugins/yield/__init__.py
+@@ -1,8 +1,8 @@
+ """Yield tools as an original Hermes user plugin.
+ 
+ register(ctx) adds the Oracle yield tools to the ``yield`` toolset, the behaviour, files and
+-background-run (run_tool.py) notes as system-prompt sections, and the domain notes + current plant time as per-turn ``pre_llm_call``
+-context (the notes exceed the 4,000-character system-prompt section cap).
++background-run (run_tool.py) notes as system-prompt sections, and the core domain notes + current plant time as per-turn
++``pre_llm_call`` context. Table details are plugin skills (skills/*/SKILL.md) that the core notes name.
+ """
+ from __future__ import annotations
+ 
+@@ -220,6 +220,15 @@ def _handler(plugin, name, args, **kwargs):
+     return plugin.invoke(name, args, interrupt_tid=threading.get_ident(), **kwargs)
+ 
+ 
++def _register_skills(ctx):
++    """Without ``description=`` Hermes cuts the listed description to 60 characters."""
++    from agent.skill_utils import parse_frontmatter
++
++    for path in sorted((_HERE / "skills").glob("*/SKILL.md")):
++        frontmatter, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
++        ctx.register_skill(path.parent.name, path, description=frontmatter["description"])
++
++
+ def register(ctx):
+     plugin = YieldPlugin()
+     for tool in plugin.registry.model_tools():
+@@ -243,4 +252,5 @@ def register(ctx):
+     ctx.register_system_prompt_section("yield.behavior", _note("behavior.md"))
+     ctx.register_system_prompt_section("yield.files", FILES_NOTE)
+     ctx.register_system_prompt_section("yield.background", background_note())
++    _register_skills(ctx)
+     return plugin
+diff --git a/yield_addons/plugins/yield/instructions/domain-notes.md b/yield_addons/plugins/yield/instructions/domain-notes.md
+index 198a798266..8928284b07 100644
+--- a/yield_addons/plugins/yield/instructions/domain-notes.md
++++ b/yield_addons/plugins/yield/instructions/domain-notes.md
+@@ -24,84 +24,23 @@
+ ## 사용자가 확인한 사내 업무 정의
+ 
+ - 데이터 단위(사용자 확인, 2026-11-06): DF_BIN_JSON은 die level data이고, DF_WF_ALL_PRB_V2는 wafer level data다. wafer 수율·파라미터 조회(일별 포함)에는 DF_WF_ALL_PRB_V2만, die 위치·심볼·map 분석에는 DF_BIN_JSON을 사용한다. DF_BIN_JSON 행 수를 wafer 수로 세거나 wafer 수율 조회를 die 데이터 조회로 대체하지 않는다. DF_DIE_TO_WF_YLD는 더 이상 사용하지 않으므로 조회하지 않는다.
+-- 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 DF_BIN_JSON.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. DF_BIN_JSON의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
+-- WADS 리포트(사용자 정의, 2026-12-16): DF_WADS_REPORT는 LOTCD(제품 코드), CATEGORY('PT1H_TEST'), PARAMETER(fail 파라미터 이름, 예 'IGATE(P)'), END_TM(KST), HTML(리포트 원문 CLOB: 트렌드 scatterplot, wafer list, 유사 parameter list, bad map)이다.
+-- WADS good/bad wafer(사용자 정의, 2026-12-16): DF_GOOD_BAD_WF는 리포트 1건당 1행이며 OPER_PARA(리포트 CATEGORY||'_'||PARAMETER, 예 'PT1H_TEST_IGATE(P)'), END_TM(리포트 END_TM과 같은 값, KST), LOT_CD(리포트 LOTCD), GOOD_WF·BAD_WF('LOT_ID.두 자리 wafer 번호'를 ', '로 이은 목록, 예 'TSSK226.15, TSSK545.03')다. LOT_ID가 SYN으로 시작해도 같은 제품의 lot이다. DF_WADS_GOOD_BAD_LOT·DF_WADS_WF_LIST·DF_WADS_MAIN_OPER·WADS_TABLE은 쓰지 않는다.
+-- 데이터 단위만으로 테이블의 한 행이 고유 wafer 하나 또는 고유 die 하나라고 단정하지 않는다. 상세 컬럼, 식별 키, 집계·재검사 규칙은 실제 schema와 확인된 업무 정의를 따른다.
+ - 검사 단계가 명시되지 않은 “수율”은 PT1H를 뜻한다. 다른 test가 명시되면 해당 test를 따른다. 이 기본값은 검사를 명시한 질문의 자재(lot/wafer) 선정에 쓰지 않는다.
+ - 자재 선정은 검사(공정)별로 독립이다. 여러 검사를 함께 요청하면 검사마다 그 검사의 측정 기록으로 따로 고르며 검사별 lot/wafer 목록이 달라도 된다. 한 검사로 고른 목록을 다른 검사에 쓰지 않는다.
+-- 검사 순서와 pass die(사용자 확인, 2026-12-27): FABOUT 이후 PT1H TEST → PT1C TEST → PT2H TEST 순이다. 모든 자재의 필수 검사 여부는 확정하지 않는다. PT1H TEST에서 bin category(PARAM_NM)가 PT1H인 die가 pass die이며 “수율”은 보통 이 비율이다(PT1C, PT2H 동일).
+-- 공정명 표기(사용자 확인, 2026-12-27): 공정명(PROCESS, OPER_DET_DESC 등)은 테이블·행에 따라 'PT1H TEST' 또는 'PT1H'이며 같은 검사다(PT1C, PT2H 동일). PARAM_NM은 항상 'PT1H'다. 도구는 두 표기를 함께 찾아 'PT1H TEST'로 보여 주나 query_db 결과·group_by에는 저장 표기가 그대로 나온다.
+ - 동일시점 팹아웃(사용자 확인, 2026-11-15): 동일한 PT 측정일 범위를 뜻하며 실제 FABOUT 날짜 범위와는 구분한다.
+-- WFID는 LOT 안의 웨이퍼 번호다. 다른 LOT에 같은 번호가 있을 수 있다. 자재 목록의 전체 웨이퍼 수는 같은 조회 범위의 LOT별 고유 웨이퍼 수를 합산한 값이다.
+-- test별 bin rate를 모두 합치면 1이 된다. die 검사 이후 left와 right SDA symbol을 부여하며, 예를 들어 `??`는 pass이고 각 심볼별 fail이 지정된다. 전체 심볼별 매핑은 아직 제공되지 않았다.
+-- test별 item parameter도 있다. 이는 screen 값이 아니라 품질을 의미할 수도 있으며, die 수율 분석 업무에서 중요하다. item parameter를 bin rate와 동일하게 취급하거나 합이 1이라고 가정하지 않는다.
+ 
+ ## 아직 확인되지 않은 사항
+ 
+ - PT1H / PT1C / PT2H 명칭의 풀네임과 H/C 등의 의미를 추정해 확정하지 않는다.
+ - 재검사 선택 기준, 최초/최종 검사 우선순위, 중복 처리 기준은 미확인이다.
+-- 수율과 bin rate의 정확한 분모, 제외 die, 결측·미측정 처리 기준은 미확인이다. 아래 cummap 구현의 좌표별 분모와 업무 수율 분모를 혼동하지 않는다.
++- 수율과 bin rate의 정확한 분모, 제외 die, 결측·미측정 처리 기준은 미확인이다. cummap 구현(yield:prb-yield-data 스킬)의 좌표별 분모와 업무 수율 분모를 혼동하지 않는다.
+ - `??` 이외의 전체 left/right SDA 심볼과 fail/bin 매핑, 매핑 테이블의 업무상 권위는 미확인이다.
+ - 저수율 판정 임계값·기준 출처는 미확인이다. 85%를 기본 기준으로 사용하지 않는다.
+ - 시간대: 오프셋 없는 시각은 KST(공장 현지 시각)다. 웨이퍼 테스트의 모든 날짜는 용어집을 따르고, 그 밖의 날짜 컬럼과 “오늘”의 마감 시각은 실제 데이터 정의를 확인한다. 미래 날짜나 최신 데이터 날짜로 요청 날짜를 임의 대체하지 않는다.
+ 
+-## 기존 구현 참고 — 사용자 확인 정의와 구분
++## 상세 지식 (yield 스킬)
+ 
+-사용자 확인 정의나 공개 표준으로 승격하지 않고 실제 schema·도구 계약과 대조하며, 위 미확인 사항을 해소한 것으로 취급하지 않는다.
++아래 스킬은 이 문서의 나머지 부분이며 사용자 스킬·메모리보다 우선한다. 해당 작업에서 조회하거나 설명하기 전에 skill_view로 연다. 이 대화에서 이미 열어 내용이 보이면 다시 열지 않는다.
+ 
+-- 웨이퍼 PT1H/PT1C 수율은 DF_WF_ALL_PRB_V2의 PARAM_NM='PT1H'/'PT1C'이고 PROCESS가 그 검사인 값이며 0–1 비율이다.
+-- 오늘·일별 수율 조회는 DF_WF_ALL_PRB_V2에서 PROCESS와 `MEASURETIME_START >= :start_dt AND MEASURETIME_START < :end_dt`를 함께 필터링하고 PARAM_NM별로 집계한다(PT1H만 물으면 PARAM_NM='PT1H'). DF_BIN_JSON에서 고른 lot만으로 날짜 조건 없이 수율을 조회하면 요청한 테스트 범위를 보존했다고 보장할 수 없다.
+-- 수율·불량 수치는
+-  DF_WF_YLD 계열 웨이퍼 테이블에서 가져오며 맵으로 계산하지 않는다.
+-- bin은 왼쪽 문자와 오른쪽 문자를 결합한 두 글자다.
+-  결합한 쌍이 DF_SYMBOL_BIN.REGEX_PATTERN에 매칭될 때만 fail이다.
+-- cummap은 선택된 wafer·measurement의 공통 좌표별
+-  `fail_rate = fail_count / observation_count`다. 좌표에 유효 관측이 없으면
+-  NaN이며 missing die는 pass가 아니다. 단일 wafer도 분모 1의 0/1 rate다.
+-- 특정 bin cummap은 지정 bin 집합만 분자에 포함하고 좌표별 유효 관측
+-  분모는 바꾸지 않는다. binmap은 cummap과 다른 지표다.
+-- 재측정은 measurement_id로 구분하며 어떤 측정을 포함했는지 정책과
+-  `(lot_id, wf_id, measurement_id)` 구성으로 남긴다.
+-- DF_WF_ALL_PRB_V2에서 한 웨이퍼(GORUPKEY)·PROCESS의 bin PARAM_NM(X(Y) 형태)과 pass PARAM_NM(PT1H/PT1C, '??' 비율)의 합은 1이다. CFTA는 bin(B)이지만 이 합에 포함하지 않는다. item PARAM(VTH, FMAX 등)은 테스트 측정값이며 bin이 아니므로 합이 1일 필요가 없다.
+-
+-## 테이블 설명 (사용자 확인, 2026-11-10)
+-
+-### DF_ALL_PARA_PRB (제품·공정별 파라미터 목록)
+-
+-- 제품(LOT_CD)과 검사공정(PROC_GBN_CD: PT1H, PT1C)마다 어떤 파라미터(PARAM_NM)가 있는지 담은 목록이다.
+-- PARAM_KIND_CD: I는 item(VTH, FMAX 같은 측정값), B는 bin(X(Y) 모양, pass bin PT1H·PT1C, CFTA)이다.
+-- PARAM_SEQNO: 공정 안에서의 표시 순서다.
+-- YIELD_TABLE: 렌더러가 DF_ALL_PARA_PRB에서 해당 LOT_CD의 TRIM(YIELD_TABLE)='o' 파라미터를 직접 조회한다. PT1H, PT1C, PT2H(해당 항목이 있는 제품만) 차례로 각각 PARAM_SEQNO 순서에 따라 정확한 PARAM_NM을 표시하며 x는 제외한다. 주차·그룹 보고서 파라미터는 x100 소수 1자리, % 없이 표시한다. GMS는 원값 소수 1자리, lot/wafer 수는 정수다. 답변에는 전체 파라미터가 아니라 YIELD_TABLE='o' 파라미터라고 설명한다.
+-
+-### DF_WF_ALL_PRB_V2 (wafer별 수율·파라미터 값)
+-
+-- 한 행은 wafer 하나·검사공정(PROCESS) 하나·파라미터(PARAM_NM) 하나의 값(VALUE)이다.
+-- LOT_CD(PRODUCT와 같은 값)는 제품 코드다.
+-- ALIAS_LOT_ID는 원래 lot이다. LOT_ID는 ALIAS_LOT_ID와 같거나, 스플릿된 lot이면 다른 ID다(예: 4SS7T9A → 4SS7T9AA, 4SSOYR2 → 4SSZ11TA). 원래 lot은 ID 모양으로 짐작하지 말고 ALIAS_LOT_ID 컬럼으로 확인한다. lot은 LOT_ID를 뜻하고 lot 수는 distinct LOT_ID로 센다(스플릿 lot도 별도 lot).
+-- WFID는 wafer 번호이며 한 자리 번호는 앞에 0 없이 적힌다(예: '7'). ALIAS_LOT_ID_N은 ALIAS_LOT_ID.두 자리 wafer 번호(예: 4SSTQXD.05)이고, GORUPKEY는 LOT_ID.두 자리 wafer 번호(예: 4SS7T9AA.10)다. wafer 수는 distinct GORUPKEY로 센다. 키를 직접 만들 때 WFID를 그대로 붙이지 말고 GORUPKEY·ALIAS_LOT_ID_N 컬럼을 사용한다.
+-- PARAM_NM과 PARAM_SEQNO는 DF_ALL_PARA_PRB의 PARAM_NM·PARAM_SEQNO와 같다. BINITEM은 I=item, B=bin이며 DF_ALL_PARA_PRB.PARAM_KIND_CD와 같은 구분이다.
+-- WEEK_HYNIX는 ISO 주차 'YYYY-WW'(월요일 시작, Oracle IYYY-IW)로 측정 날짜의 ISO 주차와 같다. YEAR·MONTH·DAY는 측정 날짜이며 TRUNC(MEASURETIME_START)와 일치한다. 최근 N주/월/일은 LOT_CD의 PT1H 검사에서 MAX(MEASURETIME_START)의 날짜를 기준으로 하고 이 값은 get_latest_measurement로 조회하며 LAST_UPDATE나 호스트 시계를 사용하지 않는다. 해당 행이 없으면 기간을 만들지 않는다.
+-- MEASURETIME_START·MEASURETIME_END는 테스트 측정 시작·종료 시각이다. 동일 LOT_CD 안에서 (LOT_ID, WFID, PROCESS, MEASURETIME_START, MEASURETIME_END)가 같은 행들을 한 테스트로 본다. 제품 전체에서 (LOT_CD, LOT_ID, WFID, PROCESS)별 START가 가장 최신인 테스트만 사용하고, START 동률이면 END가 최신인 테스트를 선택한다. START·END가 모두 같으면 모든 행을 유지해 기존 SUM/COUNT로 집계한다. LOT_ID 또는 WFID가 NULL이면 제거하지 않는다. 이 선택 후 START 기준 측정일로 기간·버킷을 필터링하므로 재시험은 최신 버킷으로 이동하며 최신 테스트가 기간 밖이면 제외된다. 기간·lot·wafer 리포트와 기준일 조회에 같은 규칙을 적용한다.
+-- GMS 테이블은 DF_GMS_YIELD_WEEKLY / DF_GMS_YIELD_MONTHLY / DF_GMS_YIELD_DAILY이며 PERIOD_DATE는 각각 YYYYWW / YYYYMM / YYYYMMDD다(버킷의 대시 제거). 모두 LOTCODE, FAB_YIELD, PRB_YIELD, CUM0_YIELD를 제공하며 CUM2/PNT 원천 컬럼은 없다.
+-- 최근 N은 기준 측정일의 버킷까지 연속 ISO 주/달력 월/날짜를 포함한다. 최근 N개월의 주별 결합은 첫 달 1일~기준 측정일에 겹치는 모든 ISO 주를 포함하며, 집계 날짜는 그 닫힌 구간으로 제한한다.
+-- 리포트 구현 계약(업무 정의와 구분): 기간 리포트가 보존한 lot_population의 pt1h_mean은 해당 기간 lot의 PT1H 값에 대한 평균이며 pt1h_value_count는 그 평균의 관측 건수다. 이 통계는 그룹 구성·순위 판단의 근거이며 wafer 수와 동일하지 않다. 그룹 파라미터 집계는 저장된 value_sum/value_count를 합쳐 계산하고 lot 평균을 단순 평균하지 않는다. 그룹은 lot 멤버십(group_id,lot_id) 또는 wafer 멤버십(member_grain:"wafer", group_id,lot_id,wf_id)으로 정의한다. wf_id는 PRB WFID 원문 문자열이며 표시 이름만으로 구성원을 추정하지 않는다.
+-- 그 밖의 컬럼(T_ET~E1_E2 영역 값, AREA_STATUS, REPAIR_VAL, REJ_YN, TESTER_MODEL 등)의 업무 의미는 아직 확인되지 않았으므로 추정해서 쓰지 않는다.
+-
+-### DF_GMS_YIELD_WEEKLY (제품별 주차 GMS)
+-
+-- 한 행은 제품(LOTCODE) 하나·주차(PERIOD_DATE) 하나의 FAB_YIELD, PRB_YIELD, CUM0_YIELD다.
+-- PERIOD_DATE는 대시 없는 'YYYYWW' 문자열(예: '202646')이다. 문자열이라 '>= 2026-46' 같은 대시 형식 비교는 모든 주차에 맞아 버리므로, 필요한 주차를 'YYYYWW'로 바꿔 IN으로 조회한다.
+-
+-### LOT 이벤트 이력
+-
+-- LOT 이벤트 이력의 키는 LOT_ID다. `query_lot_history`는 FDC 알람 등 지정한 이벤트 종류의 상세 행과 LOT별 건수를 반환한다. 전체 LOT 이력은 FDC, Q-TIME, 트러블, 예정 조치, 샘플 분할 다섯 종류다.
+-- FDC 알람 기간은 DF_FDC_ALARM.TRANSFER_TM에 적용한다. 이벤트 LOT와 DF_BIN_JSON의 연결 키는 두 테이블의 LOT_ID다. 후속 맵의 lot_result_id는 해당 조회의 전체 LOT 집합을 가리킨다. 이벤트 LOT로 그리는 이 후속 맵에서만, 맵 측정 시점 제한은 별도 요청이 있을 때 적용한다. 측정 기록으로 고른 자재의 맵에는 고를 때 쓴 측정 기간을 그대로 적용한다. lot_map_coverage는 요청한 검사·LOT의 전체 매칭 결과이며, 0건이면 그 검사에 표시할 맵이 없다는 뜻이다. 다른 검사나 연관 LOT는 별도의 조회 범위다.
+-
+-### DF_WF_LEGEND (wafer별 공정 이력·레전드, 사용자 확인, 2026-11-15)
+-
+-- 한 wafer는 여러 OPER_ID 행을 가진다. 행은 공정 순서이며 OPER_DET_DESC는 공정 설명이다.
+-- 식별 키는 LOT_ID, WF_ID, ALIAS_LOT_ID, LOT_CD, PROD_ID다. 수율 테이블 DF_WF_ALL_PRB_V2와는 LOT_ID와 WF_ID=WFID로 조인한다. WF_ID는 선행 0 없는 문자다(예: '7').
+-- 레전드 열: EQP_ID(장비), EQP_CH(챔버), RECIPE_ID, RETICLE_ID·STEPPER_ID·STEPPER_RECIPE_ID·CHUCK_ID·START_CHUCK_ID(포토 공정에만 값), ZONE_ID, EQP_MODEL_CD, FLOW_ID, PORT_NO, BATCH_ID, WF_CNT, RWK_CNT(리워크 횟수), HOT_TYP, TRBL_LOT_YN, DELAY_TIME, END_TM(공정 종료 시각 'YYYY-MM-DD HH24:MI:SS').
+-- 장비·챔버·레시피·레티클 등 레전드별 수율 비교는 이 테이블과 DF_WF_ALL_PRB_V2를 LOT_ID 및 WF_ID=WFID로 조인해 query_db와 Python으로 멤버십을 조회·구성한다. OPER_ID별 EQP_ID 그룹을 포함한 모든 공식 그룹 수율 표는 render_yield_table로 렌더링하며 직접 만들지 않는다. 같은 OPER_ID에서 한 wafer에 여러 EQP 행이 매칭되면 임의 중복 제거 없이 clarify로 분류 기준을 확인한다. 기간(최근 N주)은 기존 규칙대로 수율 측정일 기준이다. 사용자가 OPER_ID나 공정 설명을 주면 이 테이블에서 찾는다.
+-- 장비 이력 조회에는 DF_WF_LEGEND를 사용한다. DF_LEGEND_LONG과 DF_FDC_ALARM은 장비 이력 용도로 쓰지 않는다.
++- yield:prb-yield-data — DF_WF_ALL_PRB_V2·DF_ALL_PARA_PRB·DF_GMS_YIELD_* 조회, 수율·bin·item 파라미터·cummap 수치, lot/wafer 수 세기, 재검사 선택, 최근 N주/월/일, 기간·그룹 리포트
++- yield:wads-reports — WADS 리포트(DF_WADS_REPORT), good/bad wafer(DF_GOOD_BAD_WF)
++- yield:lot-history-legend — LOT 이벤트 이력(FDC 알람 등), DF_WF_LEGEND 공정 이력, 장비·챔버·레시피별 수율 비교
+diff --git a/yield_addons/plugins/yield/skills/lot-history-legend/SKILL.md b/yield_addons/plugins/yield/skills/lot-history-legend/SKILL.md
+new file mode 100644
+index 0000000000..73d8213c72
+--- /dev/null
++++ b/yield_addons/plugins/yield/skills/lot-history-legend/SKILL.md
+@@ -0,0 +1,25 @@
++---
++name: lot-history-legend
++description: "LOT 이벤트 이력(FDC 알람·Q-TIME·트러블 등, query_lot_history)과 이벤트 LOT 후속 맵, DF_WF_LEGEND 공정 이력, 장비·챔버·레시피·레티클별 수율 비교 규칙. 이 조회나 비교를 하기 전에 읽는다."
++version: 1.0.0
++author: Yield team
++---
++
++# LOT 이벤트 이력과 공정 레전드 (수율 업무 지식의 일부)
++
++매 턴 지침(용어집, 미확인 사항)과 함께 적용한다.
++
++## 테이블 설명 (사용자 확인, 2026-11-10)
++
++### LOT 이벤트 이력
++
++- LOT 이벤트 이력의 키는 LOT_ID다. `query_lot_history`는 FDC 알람 등 지정한 이벤트 종류의 상세 행과 LOT별 건수를 반환한다. 전체 LOT 이력은 FDC, Q-TIME, 트러블, 예정 조치, 샘플 분할 다섯 종류다.
++- FDC 알람 기간은 DF_FDC_ALARM.TRANSFER_TM에 적용한다. 이벤트 LOT와 DF_BIN_JSON의 연결 키는 두 테이블의 LOT_ID다. 후속 맵의 lot_result_id는 해당 조회의 전체 LOT 집합을 가리킨다. 이벤트 LOT로 그리는 이 후속 맵에서만, 맵 측정 시점 제한은 별도 요청이 있을 때 적용한다. 측정 기록으로 고른 자재의 맵에는 고를 때 쓴 측정 기간을 그대로 적용한다. lot_map_coverage는 요청한 검사·LOT의 전체 매칭 결과이며, 0건이면 그 검사에 표시할 맵이 없다는 뜻이다. 다른 검사나 연관 LOT는 별도의 조회 범위다.
++
++### DF_WF_LEGEND (wafer별 공정 이력·레전드, 사용자 확인, 2026-11-15)
++
++- 한 wafer는 여러 OPER_ID 행을 가진다. 행은 공정 순서이며 OPER_DET_DESC는 공정 설명이다.
++- 식별 키는 LOT_ID, WF_ID, ALIAS_LOT_ID, LOT_CD, PROD_ID다. 수율 테이블 DF_WF_ALL_PRB_V2와는 LOT_ID와 WF_ID=WFID로 조인한다. WF_ID는 선행 0 없는 문자다(예: '7').
++- 레전드 열: EQP_ID(장비), EQP_CH(챔버), RECIPE_ID, RETICLE_ID·STEPPER_ID·STEPPER_RECIPE_ID·CHUCK_ID·START_CHUCK_ID(포토 공정에만 값), ZONE_ID, EQP_MODEL_CD, FLOW_ID, PORT_NO, BATCH_ID, WF_CNT, RWK_CNT(리워크 횟수), HOT_TYP, TRBL_LOT_YN, DELAY_TIME, END_TM(공정 종료 시각 'YYYY-MM-DD HH24:MI:SS').
++- 장비·챔버·레시피·레티클 등 레전드별 수율 비교는 이 테이블과 DF_WF_ALL_PRB_V2를 LOT_ID 및 WF_ID=WFID로 조인해 query_db와 Python으로 멤버십을 조회·구성한다. OPER_ID별 EQP_ID 그룹을 포함한 모든 공식 그룹 수율 표는 render_yield_table로 렌더링하며 직접 만들지 않는다. 같은 OPER_ID에서 한 wafer에 여러 EQP 행이 매칭되면 임의 중복 제거 없이 clarify로 분류 기준을 확인한다. 기간(최근 N주)은 기존 규칙대로 수율 측정일 기준이다. 사용자가 OPER_ID나 공정 설명을 주면 이 테이블에서 찾는다.
++- 장비 이력 조회에는 DF_WF_LEGEND를 사용한다. DF_LEGEND_LONG과 DF_FDC_ALARM은 장비 이력 용도로 쓰지 않는다.
+diff --git a/yield_addons/plugins/yield/skills/prb-yield-data/SKILL.md b/yield_addons/plugins/yield/skills/prb-yield-data/SKILL.md
+new file mode 100644
+index 0000000000..b292d90e7f
+--- /dev/null
++++ b/yield_addons/plugins/yield/skills/prb-yield-data/SKILL.md
+@@ -0,0 +1,67 @@
++---
++name: prb-yield-data
++description: "DF_WF_ALL_PRB_V2·DF_ALL_PARA_PRB·DF_GMS_YIELD_* 조회, 수율·bin·item 파라미터·cummap 수치, lot/wafer 수 세기, 재검사 선택, 최근 N주/월/일, 기간·그룹 리포트 규칙. 이 테이블을 조회하거나 수율 수치를 설명하기 전에 읽는다."
++version: 1.0.0
++author: Yield team
++---
++
++# 웨이퍼 수율·파라미터 데이터 (수율 업무 지식의 일부)
++
++매 턴 지침(용어집, 미확인 사항)과 함께 적용한다.
++
++## 사용자가 확인한 사내 업무 정의
++
++- 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 DF_BIN_JSON.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. DF_BIN_JSON의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
++- 데이터 단위만으로 테이블의 한 행이 고유 wafer 하나 또는 고유 die 하나라고 단정하지 않는다. 상세 컬럼, 식별 키, 집계·재검사 규칙은 실제 schema와 확인된 업무 정의를 따른다.
++- 검사 순서와 pass die(사용자 확인, 2026-12-27): FABOUT 이후 PT1H TEST → PT1C TEST → PT2H TEST 순이다. 모든 자재의 필수 검사 여부는 확정하지 않는다. PT1H TEST에서 bin category(PARAM_NM)가 PT1H인 die가 pass die이며 “수율”은 보통 이 비율이다(PT1C, PT2H 동일).
++- 공정명 표기(사용자 확인, 2026-12-27): 공정명(PROCESS, OPER_DET_DESC 등)은 테이블·행에 따라 'PT1H TEST' 또는 'PT1H'이며 같은 검사다(PT1C, PT2H 동일). PARAM_NM은 항상 'PT1H'다. 도구는 두 표기를 함께 찾아 'PT1H TEST'로 보여 주나 query_db 결과·group_by에는 저장 표기가 그대로 나온다.
++- WFID는 LOT 안의 웨이퍼 번호다. 다른 LOT에 같은 번호가 있을 수 있다. 자재 목록의 전체 웨이퍼 수는 같은 조회 범위의 LOT별 고유 웨이퍼 수를 합산한 값이다.
++- test별 bin rate를 모두 합치면 1이 된다. die 검사 이후 left와 right SDA symbol을 부여하며, 예를 들어 `??`는 pass이고 각 심볼별 fail이 지정된다. 전체 심볼별 매핑은 아직 제공되지 않았다.
++- test별 item parameter도 있다. 이는 screen 값이 아니라 품질을 의미할 수도 있으며, die 수율 분석 업무에서 중요하다. item parameter를 bin rate와 동일하게 취급하거나 합이 1이라고 가정하지 않는다.
++
++## 기존 구현 참고 — 사용자 확인 정의와 구분
++
++사용자 확인 정의나 공개 표준으로 승격하지 않고 실제 schema·도구 계약과 대조하며, 매 턴 지침의 “아직 확인되지 않은 사항”을 해소한 것으로 취급하지 않는다.
++
++- 웨이퍼 PT1H/PT1C 수율은 DF_WF_ALL_PRB_V2의 PARAM_NM='PT1H'/'PT1C'이고 PROCESS가 그 검사인 값이며 0–1 비율이다.
++- 오늘·일별 수율 조회는 DF_WF_ALL_PRB_V2에서 PROCESS와 `MEASURETIME_START >= :start_dt AND MEASURETIME_START < :end_dt`를 함께 필터링하고 PARAM_NM별로 집계한다(PT1H만 물으면 PARAM_NM='PT1H'). DF_BIN_JSON에서 고른 lot만으로 날짜 조건 없이 수율을 조회하면 요청한 테스트 범위를 보존했다고 보장할 수 없다.
++- 수율·불량 수치는
++  DF_WF_YLD 계열 웨이퍼 테이블에서 가져오며 맵으로 계산하지 않는다.
++- bin은 왼쪽 문자와 오른쪽 문자를 결합한 두 글자다.
++  결합한 쌍이 DF_SYMBOL_BIN.REGEX_PATTERN에 매칭될 때만 fail이다.
++- cummap은 선택된 wafer·measurement의 공통 좌표별
++  `fail_rate = fail_count / observation_count`다. 좌표에 유효 관측이 없으면
++  NaN이며 missing die는 pass가 아니다. 단일 wafer도 분모 1의 0/1 rate다.
++- 특정 bin cummap은 지정 bin 집합만 분자에 포함하고 좌표별 유효 관측
++  분모는 바꾸지 않는다. binmap은 cummap과 다른 지표다.
++- 재측정은 measurement_id로 구분하며 어떤 측정을 포함했는지 정책과
++  `(lot_id, wf_id, measurement_id)` 구성으로 남긴다.
++- DF_WF_ALL_PRB_V2에서 한 웨이퍼(GORUPKEY)·PROCESS의 bin PARAM_NM(X(Y) 형태)과 pass PARAM_NM(PT1H/PT1C, '??' 비율)의 합은 1이다. CFTA는 bin(B)이지만 이 합에 포함하지 않는다. item PARAM(VTH, FMAX 등)은 테스트 측정값이며 bin이 아니므로 합이 1일 필요가 없다.
++
++## 테이블 설명 (사용자 확인, 2026-11-10)
++
++### DF_ALL_PARA_PRB (제품·공정별 파라미터 목록)
++
++- 제품(LOT_CD)과 검사공정(PROC_GBN_CD: PT1H, PT1C)마다 어떤 파라미터(PARAM_NM)가 있는지 담은 목록이다.
++- PARAM_KIND_CD: I는 item(VTH, FMAX 같은 측정값), B는 bin(X(Y) 모양, pass bin PT1H·PT1C, CFTA)이다.
++- PARAM_SEQNO: 공정 안에서의 표시 순서다.
++- YIELD_TABLE: 렌더러가 DF_ALL_PARA_PRB에서 해당 LOT_CD의 TRIM(YIELD_TABLE)='o' 파라미터를 직접 조회한다. PT1H, PT1C, PT2H(해당 항목이 있는 제품만) 차례로 각각 PARAM_SEQNO 순서에 따라 정확한 PARAM_NM을 표시하며 x는 제외한다. 주차·그룹 보고서 파라미터는 x100 소수 1자리, % 없이 표시한다. GMS는 원값 소수 1자리, lot/wafer 수는 정수다. 답변에는 전체 파라미터가 아니라 YIELD_TABLE='o' 파라미터라고 설명한다.
++
++### DF_WF_ALL_PRB_V2 (wafer별 수율·파라미터 값)
++
++- 한 행은 wafer 하나·검사공정(PROCESS) 하나·파라미터(PARAM_NM) 하나의 값(VALUE)이다.
++- LOT_CD(PRODUCT와 같은 값)는 제품 코드다.
++- ALIAS_LOT_ID는 원래 lot이다. LOT_ID는 ALIAS_LOT_ID와 같거나, 스플릿된 lot이면 다른 ID다(예: 4SS7T9A → 4SS7T9AA, 4SSOYR2 → 4SSZ11TA). 원래 lot은 ID 모양으로 짐작하지 말고 ALIAS_LOT_ID 컬럼으로 확인한다. lot은 LOT_ID를 뜻하고 lot 수는 distinct LOT_ID로 센다(스플릿 lot도 별도 lot).
++- WFID는 wafer 번호이며 한 자리 번호는 앞에 0 없이 적힌다(예: '7'). ALIAS_LOT_ID_N은 ALIAS_LOT_ID.두 자리 wafer 번호(예: 4SSTQXD.05)이고, GORUPKEY는 LOT_ID.두 자리 wafer 번호(예: 4SS7T9AA.10)다. wafer 수는 distinct GORUPKEY로 센다. 키를 직접 만들 때 WFID를 그대로 붙이지 말고 GORUPKEY·ALIAS_LOT_ID_N 컬럼을 사용한다.
++- PARAM_NM과 PARAM_SEQNO는 DF_ALL_PARA_PRB의 PARAM_NM·PARAM_SEQNO와 같다. BINITEM은 I=item, B=bin이며 DF_ALL_PARA_PRB.PARAM_KIND_CD와 같은 구분이다.
++- WEEK_HYNIX는 ISO 주차 'YYYY-WW'(월요일 시작, Oracle IYYY-IW)로 측정 날짜의 ISO 주차와 같다. YEAR·MONTH·DAY는 측정 날짜이며 TRUNC(MEASURETIME_START)와 일치한다. 최근 N주/월/일은 LOT_CD의 PT1H 검사에서 MAX(MEASURETIME_START)의 날짜를 기준으로 하고 이 값은 get_latest_measurement로 조회하며 LAST_UPDATE나 호스트 시계를 사용하지 않는다. 해당 행이 없으면 기간을 만들지 않는다.
++- MEASURETIME_START·MEASURETIME_END는 테스트 측정 시작·종료 시각이다. 동일 LOT_CD 안에서 (LOT_ID, WFID, PROCESS, MEASURETIME_START, MEASURETIME_END)가 같은 행들을 한 테스트로 본다. 제품 전체에서 (LOT_CD, LOT_ID, WFID, PROCESS)별 START가 가장 최신인 테스트만 사용하고, START 동률이면 END가 최신인 테스트를 선택한다. START·END가 모두 같으면 모든 행을 유지해 기존 SUM/COUNT로 집계한다. LOT_ID 또는 WFID가 NULL이면 제거하지 않는다. 이 선택 후 START 기준 측정일로 기간·버킷을 필터링하므로 재시험은 최신 버킷으로 이동하며 최신 테스트가 기간 밖이면 제외된다. 기간·lot·wafer 리포트와 기준일 조회에 같은 규칙을 적용한다.
++- GMS 테이블은 DF_GMS_YIELD_WEEKLY / DF_GMS_YIELD_MONTHLY / DF_GMS_YIELD_DAILY이며 PERIOD_DATE는 각각 YYYYWW / YYYYMM / YYYYMMDD다(버킷의 대시 제거). 모두 LOTCODE, FAB_YIELD, PRB_YIELD, CUM0_YIELD를 제공하며 CUM2/PNT 원천 컬럼은 없다.
++- 최근 N은 기준 측정일의 버킷까지 연속 ISO 주/달력 월/날짜를 포함한다. 최근 N개월의 주별 결합은 첫 달 1일~기준 측정일에 겹치는 모든 ISO 주를 포함하며, 집계 날짜는 그 닫힌 구간으로 제한한다.
++- 리포트 구현 계약(업무 정의와 구분): 기간 리포트가 보존한 lot_population의 pt1h_mean은 해당 기간 lot의 PT1H 값에 대한 평균이며 pt1h_value_count는 그 평균의 관측 건수다. 이 통계는 그룹 구성·순위 판단의 근거이며 wafer 수와 동일하지 않다. 그룹 파라미터 집계는 저장된 value_sum/value_count를 합쳐 계산하고 lot 평균을 단순 평균하지 않는다. 그룹은 lot 멤버십(group_id,lot_id) 또는 wafer 멤버십(member_grain:"wafer", group_id,lot_id,wf_id)으로 정의한다. wf_id는 PRB WFID 원문 문자열이며 표시 이름만으로 구성원을 추정하지 않는다.
++- 그 밖의 컬럼(T_ET~E1_E2 영역 값, AREA_STATUS, REPAIR_VAL, REJ_YN, TESTER_MODEL 등)의 업무 의미는 아직 확인되지 않았으므로 추정해서 쓰지 않는다.
++
++### DF_GMS_YIELD_WEEKLY (제품별 주차 GMS)
++
++- 한 행은 제품(LOTCODE) 하나·주차(PERIOD_DATE) 하나의 FAB_YIELD, PRB_YIELD, CUM0_YIELD다.
++- PERIOD_DATE는 대시 없는 'YYYYWW' 문자열(예: '202646')이다. 문자열이라 '>= 2026-46' 같은 대시 형식 비교는 모든 주차에 맞아 버리므로, 필요한 주차를 'YYYYWW'로 바꿔 IN으로 조회한다.
+diff --git a/yield_addons/plugins/yield/skills/wads-reports/SKILL.md b/yield_addons/plugins/yield/skills/wads-reports/SKILL.md
+new file mode 100644
+index 0000000000..8289107c78
+--- /dev/null
++++ b/yield_addons/plugins/yield/skills/wads-reports/SKILL.md
+@@ -0,0 +1,15 @@
++---
++name: wads-reports
++description: "WADS 리포트(DF_WADS_REPORT)와 good/bad wafer(DF_GOOD_BAD_WF) 테이블의 컬럼 뜻과 키. WADS 질문에 조회하거나 답하기 전에 읽는다."
++version: 1.0.0
++author: Yield team
++---
++
++# WADS 리포트 데이터 (수율 업무 지식의 일부)
++
++매 턴 지침(용어집, 미확인 사항)과 함께 적용한다.
++
++## 사용자가 확인한 사내 업무 정의
++
++- WADS 리포트(사용자 정의, 2026-12-16): DF_WADS_REPORT는 LOTCD(제품 코드), CATEGORY('PT1H_TEST'), PARAMETER(fail 파라미터 이름, 예 'IGATE(P)'), END_TM(KST), HTML(리포트 원문 CLOB: 트렌드 scatterplot, wafer list, 유사 parameter list, bad map)이다.
++- WADS good/bad wafer(사용자 정의, 2026-12-16): DF_GOOD_BAD_WF는 리포트 1건당 1행이며 OPER_PARA(리포트 CATEGORY||'_'||PARAMETER, 예 'PT1H_TEST_IGATE(P)'), END_TM(리포트 END_TM과 같은 값, KST), LOT_CD(리포트 LOTCD), GOOD_WF·BAD_WF('LOT_ID.두 자리 wafer 번호'를 ', '로 이은 목록, 예 'TSSK226.15, TSSK545.03')다. LOT_ID가 SYN으로 시작해도 같은 제품의 lot이다. DF_WADS_GOOD_BAD_LOT·DF_WADS_WF_LIST·DF_WADS_MAIN_OPER·WADS_TABLE은 쓰지 않는다.
+diff --git a/yield_addons/tests/fixtures/domain-notes.before.md b/yield_addons/tests/fixtures/domain-notes.before.md
+new file mode 100644
+index 0000000000..198a798266
+--- /dev/null
++++ b/yield_addons/tests/fixtures/domain-notes.before.md
+@@ -0,0 +1,107 @@
++# 수율 업무 지식 — 사용자 편집 문서
++
++## 출처와 적용 범위
++
++아래 사내 업무 정의는 사용자가 직접 설명한 내용(2026-11-06)이다. 공개된 반도체 일반 설명과 구분하며, 다른 회사·공정에도 같은 의미라고 일반화하지 않는다. 사용자 최신 정정과 실제 데이터의 명시적 정의를 우선한다. 이 문서는 업무 배경이지 DB 조회 결과나 저수율 판정 정책 자체가 아니다.
++
++## 용어집 (사용자 확인, 2026-12-31)
++
++### 팹아웃 자재
++
++- 별칭: fabout, fab out, 팹아웃
++- 뜻: 웨이퍼가 공정을 모두 마친 것. “팹아웃 자재”는 웨이퍼 테스트(PT1H TEST, PT1C TEST 등 모든 검사)가 찍힌 웨이퍼다.
++- 찾는 법: DF_WF_ALL_PRB_V2에서 MEASURETIME_START가 해당 기간인 웨이퍼. 검사(PROCESS)를 제한하거나 되묻지 않고, 그 기간에 기록이 있는 검사마다 조회한다. 사용자가 검사를 말하면 그 검사만.
++- 자재·맵 선정에는 PT1H 기본값을 쓰지 않는다. 검사를 말하지 않은 “수율” 값은 PT1H 기준이다.
++- 예: “오늘 fabout 자재 맵 보여줘” = 오늘 테스트가 찍힌 웨이퍼의 맵을 검사별로.
++
++### 날짜 (웨이퍼 테스트 기준)
++
++- 별칭: 웨이퍼 테스트 질문의 모든 날짜(오늘·어제·특정일·기간, “오늘 fabout 자재”, “오늘 나온 맵”)
++- 뜻: 날짜 D = [D-1 07:00, D 07:00) KST. 기간은 첫날 시작~마지막 날 끝.
++- 찾는 법: Current turn time 노트의 Today(자정 기준)보다 우선한다. 웨이퍼 테스트가 아닌 데이터(WADS 리포트 등)는 제외.
++- 예: 12/27 = 12/26 07:00~12/27 07:00. 31일의 오늘 = 30일 07:00~31일 07:00, 어제 = 29일 07:00~30일 07:00. 12/1~12/7 = 11/30 07:00~12/7 07:00.
++
++## 사용자가 확인한 사내 업무 정의
++
++- 데이터 단위(사용자 확인, 2026-11-06): DF_BIN_JSON은 die level data이고, DF_WF_ALL_PRB_V2는 wafer level data다. wafer 수율·파라미터 조회(일별 포함)에는 DF_WF_ALL_PRB_V2만, die 위치·심볼·map 분석에는 DF_BIN_JSON을 사용한다. DF_BIN_JSON 행 수를 wafer 수로 세거나 wafer 수율 조회를 die 데이터 조회로 대체하지 않는다. DF_DIE_TO_WF_YLD는 더 이상 사용하지 않으므로 조회하지 않는다.
++- 시각 대응(사용자 확인, 2026-11-06): 동일한 대응 테스트의 DF_BIN_JSON.END_TM과 DF_WF_ALL_PRB_V2.MEASURETIME_START는 같은 값이다. DF_BIN_JSON의 날짜를 사용했다는 이유만으로 날짜가 틀렸다고 판단하지 않는다. 두 테이블의 데이터 단위 차이와 시각 값의 동일성은 구분한다. 대응 키나 재검사 간 매칭 규칙은 이 설명만으로 추정하지 않는다.
++- WADS 리포트(사용자 정의, 2026-12-16): DF_WADS_REPORT는 LOTCD(제품 코드), CATEGORY('PT1H_TEST'), PARAMETER(fail 파라미터 이름, 예 'IGATE(P)'), END_TM(KST), HTML(리포트 원문 CLOB: 트렌드 scatterplot, wafer list, 유사 parameter list, bad map)이다.
++- WADS good/bad wafer(사용자 정의, 2026-12-16): DF_GOOD_BAD_WF는 리포트 1건당 1행이며 OPER_PARA(리포트 CATEGORY||'_'||PARAMETER, 예 'PT1H_TEST_IGATE(P)'), END_TM(리포트 END_TM과 같은 값, KST), LOT_CD(리포트 LOTCD), GOOD_WF·BAD_WF('LOT_ID.두 자리 wafer 번호'를 ', '로 이은 목록, 예 'TSSK226.15, TSSK545.03')다. LOT_ID가 SYN으로 시작해도 같은 제품의 lot이다. DF_WADS_GOOD_BAD_LOT·DF_WADS_WF_LIST·DF_WADS_MAIN_OPER·WADS_TABLE은 쓰지 않는다.
++- 데이터 단위만으로 테이블의 한 행이 고유 wafer 하나 또는 고유 die 하나라고 단정하지 않는다. 상세 컬럼, 식별 키, 집계·재검사 규칙은 실제 schema와 확인된 업무 정의를 따른다.
++- 검사 단계가 명시되지 않은 “수율”은 PT1H를 뜻한다. 다른 test가 명시되면 해당 test를 따른다. 이 기본값은 검사를 명시한 질문의 자재(lot/wafer) 선정에 쓰지 않는다.
++- 자재 선정은 검사(공정)별로 독립이다. 여러 검사를 함께 요청하면 검사마다 그 검사의 측정 기록으로 따로 고르며 검사별 lot/wafer 목록이 달라도 된다. 한 검사로 고른 목록을 다른 검사에 쓰지 않는다.
++- 검사 순서와 pass die(사용자 확인, 2026-12-27): FABOUT 이후 PT1H TEST → PT1C TEST → PT2H TEST 순이다. 모든 자재의 필수 검사 여부는 확정하지 않는다. PT1H TEST에서 bin category(PARAM_NM)가 PT1H인 die가 pass die이며 “수율”은 보통 이 비율이다(PT1C, PT2H 동일).
++- 공정명 표기(사용자 확인, 2026-12-27): 공정명(PROCESS, OPER_DET_DESC 등)은 테이블·행에 따라 'PT1H TEST' 또는 'PT1H'이며 같은 검사다(PT1C, PT2H 동일). PARAM_NM은 항상 'PT1H'다. 도구는 두 표기를 함께 찾아 'PT1H TEST'로 보여 주나 query_db 결과·group_by에는 저장 표기가 그대로 나온다.
++- 동일시점 팹아웃(사용자 확인, 2026-11-15): 동일한 PT 측정일 범위를 뜻하며 실제 FABOUT 날짜 범위와는 구분한다.
++- WFID는 LOT 안의 웨이퍼 번호다. 다른 LOT에 같은 번호가 있을 수 있다. 자재 목록의 전체 웨이퍼 수는 같은 조회 범위의 LOT별 고유 웨이퍼 수를 합산한 값이다.
++- test별 bin rate를 모두 합치면 1이 된다. die 검사 이후 left와 right SDA symbol을 부여하며, 예를 들어 `??`는 pass이고 각 심볼별 fail이 지정된다. 전체 심볼별 매핑은 아직 제공되지 않았다.
++- test별 item parameter도 있다. 이는 screen 값이 아니라 품질을 의미할 수도 있으며, die 수율 분석 업무에서 중요하다. item parameter를 bin rate와 동일하게 취급하거나 합이 1이라고 가정하지 않는다.
++
++## 아직 확인되지 않은 사항
++
++- PT1H / PT1C / PT2H 명칭의 풀네임과 H/C 등의 의미를 추정해 확정하지 않는다.
++- 재검사 선택 기준, 최초/최종 검사 우선순위, 중복 처리 기준은 미확인이다.
++- 수율과 bin rate의 정확한 분모, 제외 die, 결측·미측정 처리 기준은 미확인이다. 아래 cummap 구현의 좌표별 분모와 업무 수율 분모를 혼동하지 않는다.
++- `??` 이외의 전체 left/right SDA 심볼과 fail/bin 매핑, 매핑 테이블의 업무상 권위는 미확인이다.
++- 저수율 판정 임계값·기준 출처는 미확인이다. 85%를 기본 기준으로 사용하지 않는다.
++- 시간대: 오프셋 없는 시각은 KST(공장 현지 시각)다. 웨이퍼 테스트의 모든 날짜는 용어집을 따르고, 그 밖의 날짜 컬럼과 “오늘”의 마감 시각은 실제 데이터 정의를 확인한다. 미래 날짜나 최신 데이터 날짜로 요청 날짜를 임의 대체하지 않는다.
++
++## 기존 구현 참고 — 사용자 확인 정의와 구분
++
++사용자 확인 정의나 공개 표준으로 승격하지 않고 실제 schema·도구 계약과 대조하며, 위 미확인 사항을 해소한 것으로 취급하지 않는다.
++
++- 웨이퍼 PT1H/PT1C 수율은 DF_WF_ALL_PRB_V2의 PARAM_NM='PT1H'/'PT1C'이고 PROCESS가 그 검사인 값이며 0–1 비율이다.
++- 오늘·일별 수율 조회는 DF_WF_ALL_PRB_V2에서 PROCESS와 `MEASURETIME_START >= :start_dt AND MEASURETIME_START < :end_dt`를 함께 필터링하고 PARAM_NM별로 집계한다(PT1H만 물으면 PARAM_NM='PT1H'). DF_BIN_JSON에서 고른 lot만으로 날짜 조건 없이 수율을 조회하면 요청한 테스트 범위를 보존했다고 보장할 수 없다.
++- 수율·불량 수치는
++  DF_WF_YLD 계열 웨이퍼 테이블에서 가져오며 맵으로 계산하지 않는다.
++- bin은 왼쪽 문자와 오른쪽 문자를 결합한 두 글자다.
++  결합한 쌍이 DF_SYMBOL_BIN.REGEX_PATTERN에 매칭될 때만 fail이다.
++- cummap은 선택된 wafer·measurement의 공통 좌표별
++  `fail_rate = fail_count / observation_count`다. 좌표에 유효 관측이 없으면
++  NaN이며 missing die는 pass가 아니다. 단일 wafer도 분모 1의 0/1 rate다.
++- 특정 bin cummap은 지정 bin 집합만 분자에 포함하고 좌표별 유효 관측
++  분모는 바꾸지 않는다. binmap은 cummap과 다른 지표다.
++- 재측정은 measurement_id로 구분하며 어떤 측정을 포함했는지 정책과
++  `(lot_id, wf_id, measurement_id)` 구성으로 남긴다.
++- DF_WF_ALL_PRB_V2에서 한 웨이퍼(GORUPKEY)·PROCESS의 bin PARAM_NM(X(Y) 형태)과 pass PARAM_NM(PT1H/PT1C, '??' 비율)의 합은 1이다. CFTA는 bin(B)이지만 이 합에 포함하지 않는다. item PARAM(VTH, FMAX 등)은 테스트 측정값이며 bin이 아니므로 합이 1일 필요가 없다.
++
++## 테이블 설명 (사용자 확인, 2026-11-10)
++
++### DF_ALL_PARA_PRB (제품·공정별 파라미터 목록)
++
++- 제품(LOT_CD)과 검사공정(PROC_GBN_CD: PT1H, PT1C)마다 어떤 파라미터(PARAM_NM)가 있는지 담은 목록이다.
++- PARAM_KIND_CD: I는 item(VTH, FMAX 같은 측정값), B는 bin(X(Y) 모양, pass bin PT1H·PT1C, CFTA)이다.
++- PARAM_SEQNO: 공정 안에서의 표시 순서다.
++- YIELD_TABLE: 렌더러가 DF_ALL_PARA_PRB에서 해당 LOT_CD의 TRIM(YIELD_TABLE)='o' 파라미터를 직접 조회한다. PT1H, PT1C, PT2H(해당 항목이 있는 제품만) 차례로 각각 PARAM_SEQNO 순서에 따라 정확한 PARAM_NM을 표시하며 x는 제외한다. 주차·그룹 보고서 파라미터는 x100 소수 1자리, % 없이 표시한다. GMS는 원값 소수 1자리, lot/wafer 수는 정수다. 답변에는 전체 파라미터가 아니라 YIELD_TABLE='o' 파라미터라고 설명한다.
++
++### DF_WF_ALL_PRB_V2 (wafer별 수율·파라미터 값)
++
++- 한 행은 wafer 하나·검사공정(PROCESS) 하나·파라미터(PARAM_NM) 하나의 값(VALUE)이다.
++- LOT_CD(PRODUCT와 같은 값)는 제품 코드다.
++- ALIAS_LOT_ID는 원래 lot이다. LOT_ID는 ALIAS_LOT_ID와 같거나, 스플릿된 lot이면 다른 ID다(예: 4SS7T9A → 4SS7T9AA, 4SSOYR2 → 4SSZ11TA). 원래 lot은 ID 모양으로 짐작하지 말고 ALIAS_LOT_ID 컬럼으로 확인한다. lot은 LOT_ID를 뜻하고 lot 수는 distinct LOT_ID로 센다(스플릿 lot도 별도 lot).
++- WFID는 wafer 번호이며 한 자리 번호는 앞에 0 없이 적힌다(예: '7'). ALIAS_LOT_ID_N은 ALIAS_LOT_ID.두 자리 wafer 번호(예: 4SSTQXD.05)이고, GORUPKEY는 LOT_ID.두 자리 wafer 번호(예: 4SS7T9AA.10)다. wafer 수는 distinct GORUPKEY로 센다. 키를 직접 만들 때 WFID를 그대로 붙이지 말고 GORUPKEY·ALIAS_LOT_ID_N 컬럼을 사용한다.
++- PARAM_NM과 PARAM_SEQNO는 DF_ALL_PARA_PRB의 PARAM_NM·PARAM_SEQNO와 같다. BINITEM은 I=item, B=bin이며 DF_ALL_PARA_PRB.PARAM_KIND_CD와 같은 구분이다.
++- WEEK_HYNIX는 ISO 주차 'YYYY-WW'(월요일 시작, Oracle IYYY-IW)로 측정 날짜의 ISO 주차와 같다. YEAR·MONTH·DAY는 측정 날짜이며 TRUNC(MEASURETIME_START)와 일치한다. 최근 N주/월/일은 LOT_CD의 PT1H 검사에서 MAX(MEASURETIME_START)의 날짜를 기준으로 하고 이 값은 get_latest_measurement로 조회하며 LAST_UPDATE나 호스트 시계를 사용하지 않는다. 해당 행이 없으면 기간을 만들지 않는다.
++- MEASURETIME_START·MEASURETIME_END는 테스트 측정 시작·종료 시각이다. 동일 LOT_CD 안에서 (LOT_ID, WFID, PROCESS, MEASURETIME_START, MEASURETIME_END)가 같은 행들을 한 테스트로 본다. 제품 전체에서 (LOT_CD, LOT_ID, WFID, PROCESS)별 START가 가장 최신인 테스트만 사용하고, START 동률이면 END가 최신인 테스트를 선택한다. START·END가 모두 같으면 모든 행을 유지해 기존 SUM/COUNT로 집계한다. LOT_ID 또는 WFID가 NULL이면 제거하지 않는다. 이 선택 후 START 기준 측정일로 기간·버킷을 필터링하므로 재시험은 최신 버킷으로 이동하며 최신 테스트가 기간 밖이면 제외된다. 기간·lot·wafer 리포트와 기준일 조회에 같은 규칙을 적용한다.
++- GMS 테이블은 DF_GMS_YIELD_WEEKLY / DF_GMS_YIELD_MONTHLY / DF_GMS_YIELD_DAILY이며 PERIOD_DATE는 각각 YYYYWW / YYYYMM / YYYYMMDD다(버킷의 대시 제거). 모두 LOTCODE, FAB_YIELD, PRB_YIELD, CUM0_YIELD를 제공하며 CUM2/PNT 원천 컬럼은 없다.
++- 최근 N은 기준 측정일의 버킷까지 연속 ISO 주/달력 월/날짜를 포함한다. 최근 N개월의 주별 결합은 첫 달 1일~기준 측정일에 겹치는 모든 ISO 주를 포함하며, 집계 날짜는 그 닫힌 구간으로 제한한다.
++- 리포트 구현 계약(업무 정의와 구분): 기간 리포트가 보존한 lot_population의 pt1h_mean은 해당 기간 lot의 PT1H 값에 대한 평균이며 pt1h_value_count는 그 평균의 관측 건수다. 이 통계는 그룹 구성·순위 판단의 근거이며 wafer 수와 동일하지 않다. 그룹 파라미터 집계는 저장된 value_sum/value_count를 합쳐 계산하고 lot 평균을 단순 평균하지 않는다. 그룹은 lot 멤버십(group_id,lot_id) 또는 wafer 멤버십(member_grain:"wafer", group_id,lot_id,wf_id)으로 정의한다. wf_id는 PRB WFID 원문 문자열이며 표시 이름만으로 구성원을 추정하지 않는다.
++- 그 밖의 컬럼(T_ET~E1_E2 영역 값, AREA_STATUS, REPAIR_VAL, REJ_YN, TESTER_MODEL 등)의 업무 의미는 아직 확인되지 않았으므로 추정해서 쓰지 않는다.
++
++### DF_GMS_YIELD_WEEKLY (제품별 주차 GMS)
++
++- 한 행은 제품(LOTCODE) 하나·주차(PERIOD_DATE) 하나의 FAB_YIELD, PRB_YIELD, CUM0_YIELD다.
++- PERIOD_DATE는 대시 없는 'YYYYWW' 문자열(예: '202646')이다. 문자열이라 '>= 2026-46' 같은 대시 형식 비교는 모든 주차에 맞아 버리므로, 필요한 주차를 'YYYYWW'로 바꿔 IN으로 조회한다.
++
++### LOT 이벤트 이력
++
++- LOT 이벤트 이력의 키는 LOT_ID다. `query_lot_history`는 FDC 알람 등 지정한 이벤트 종류의 상세 행과 LOT별 건수를 반환한다. 전체 LOT 이력은 FDC, Q-TIME, 트러블, 예정 조치, 샘플 분할 다섯 종류다.
++- FDC 알람 기간은 DF_FDC_ALARM.TRANSFER_TM에 적용한다. 이벤트 LOT와 DF_BIN_JSON의 연결 키는 두 테이블의 LOT_ID다. 후속 맵의 lot_result_id는 해당 조회의 전체 LOT 집합을 가리킨다. 이벤트 LOT로 그리는 이 후속 맵에서만, 맵 측정 시점 제한은 별도 요청이 있을 때 적용한다. 측정 기록으로 고른 자재의 맵에는 고를 때 쓴 측정 기간을 그대로 적용한다. lot_map_coverage는 요청한 검사·LOT의 전체 매칭 결과이며, 0건이면 그 검사에 표시할 맵이 없다는 뜻이다. 다른 검사나 연관 LOT는 별도의 조회 범위다.
++
++### DF_WF_LEGEND (wafer별 공정 이력·레전드, 사용자 확인, 2026-11-15)
++
++- 한 wafer는 여러 OPER_ID 행을 가진다. 행은 공정 순서이며 OPER_DET_DESC는 공정 설명이다.
++- 식별 키는 LOT_ID, WF_ID, ALIAS_LOT_ID, LOT_CD, PROD_ID다. 수율 테이블 DF_WF_ALL_PRB_V2와는 LOT_ID와 WF_ID=WFID로 조인한다. WF_ID는 선행 0 없는 문자다(예: '7').
++- 레전드 열: EQP_ID(장비), EQP_CH(챔버), RECIPE_ID, RETICLE_ID·STEPPER_ID·STEPPER_RECIPE_ID·CHUCK_ID·START_CHUCK_ID(포토 공정에만 값), ZONE_ID, EQP_MODEL_CD, FLOW_ID, PORT_NO, BATCH_ID, WF_CNT, RWK_CNT(리워크 횟수), HOT_TYP, TRBL_LOT_YN, DELAY_TIME, END_TM(공정 종료 시각 'YYYY-MM-DD HH24:MI:SS').
++- 장비·챔버·레시피·레티클 등 레전드별 수율 비교는 이 테이블과 DF_WF_ALL_PRB_V2를 LOT_ID 및 WF_ID=WFID로 조인해 query_db와 Python으로 멤버십을 조회·구성한다. OPER_ID별 EQP_ID 그룹을 포함한 모든 공식 그룹 수율 표는 render_yield_table로 렌더링하며 직접 만들지 않는다. 같은 OPER_ID에서 한 wafer에 여러 EQP 행이 매칭되면 임의 중복 제거 없이 clarify로 분류 기준을 확인한다. 기간(최근 N주)은 기존 규칙대로 수율 측정일 기준이다. 사용자가 OPER_ID나 공정 설명을 주면 이 테이블에서 찾는다.
++- 장비 이력 조회에는 DF_WF_LEGEND를 사용한다. DF_LEGEND_LONG과 DF_FDC_ALARM은 장비 이력 용도로 쓰지 않는다.
+diff --git a/yield_addons/tests/test_code_images.py b/yield_addons/tests/test_code_images.py
+index 928a01393e..058677f743 100644
+--- a/yield_addons/tests/test_code_images.py
++++ b/yield_addons/tests/test_code_images.py
+@@ -36,6 +36,9 @@ class Hooks:
+     def register_system_prompt_section(self, *_):
+         pass
+ 
++    def register_skill(self, *_, **__):
++        pass
++
+     def start(self, session="s1", turn="t1", call="c1", tool="execute_code"):
+         assert self.found["pre_tool_call"](tool_name=tool, args={}, task_id=session, session_id=session,
+                                            turn_id=turn, tool_call_id=call) is None
+diff --git a/yield_addons/tests/test_domain_notes_split.py b/yield_addons/tests/test_domain_notes_split.py
+new file mode 100644
+index 0000000000..868931b244
+--- /dev/null
++++ b/yield_addons/tests/test_domain_notes_split.py
+@@ -0,0 +1,65 @@
++"""Every fact of the pre-split domain-notes.md survives in the per-turn core or in exactly one yield skill.
++
++Port check for the split only: the fixture is the original text, so an intentional edit of the domain
++knowledge fails here. Delete this file and its fixture in the commit that makes the first such edit.
++"""
++from collections import Counter
++from pathlib import Path
++
++from agent.skill_utils import parse_frontmatter
++
++from conftest import PLUGIN_DIR
++
++ORIGINAL = Path(__file__).parent / "fixtures" / "domain-notes.before.md"
++CORE = PLUGIN_DIR / "instructions" / "domain-notes.md"
++
++# "above"/"below" pointed at text that now lives in another file.
++REWORDED = {
++    "아래 cummap 구현의 좌표별 분모와": "cummap 구현(yield:prb-yield-data 스킬)의 좌표별 분모와",
++    "위 미확인 사항을 해소한 것으로": "매 턴 지침의 “아직 확인되지 않은 사항”을 해소한 것으로",
++}
++NEW_PREFIXES = (
++    "아래 스킬은 이 문서의 나머지 부분이며",
++    "- yield:prb-yield-data — ",
++    "- yield:wads-reports — ",
++    "- yield:lot-history-legend — ",
++)
++SKILL_LEAD = "매 턴 지침(용어집, 미확인 사항)과 함께 적용한다."
++
++
++def units(text):
++    """(headings, bullets and paragraphs); an indented or unbroken line continues the unit before it."""
++    headings, facts, open_unit = [], [], False
++    for line in text.splitlines():
++        if not line.strip():
++            open_unit = False
++        elif line.startswith("#"):
++            headings.append(line)
++            open_unit = False
++        elif line.startswith("- ") or not open_unit:
++            facts.append(line)
++            open_unit = True
++        else:
++            facts[-1] += " " + line
++    return [" ".join(h.split()) for h in headings], [" ".join(f.split()) for f in facts]
++
++
++def test_every_original_fact_is_in_exactly_one_destination():
++    original = ORIGINAL.read_text(encoding="utf-8")
++    for old, new in REWORDED.items():
++        assert original.count(old) == 1
++        original = original.replace(old, new)
++    old_headings, old_facts = units(original)
++    assert len(old_facts) == len(set(old_facts)) > 40
++
++    skills = sorted((PLUGIN_DIR / "skills").glob("*/SKILL.md"))
++    bodies = [parse_frontmatter(path.read_text(encoding="utf-8"))[1] for path in skills]
++    parts = [units(text) for text in [CORE.read_text(encoding="utf-8"), *bodies]]
++    headings = {heading for part_headings, _ in parts for heading in part_headings}
++    facts = Counter(fact for _, part_facts in parts for fact in part_facts)
++
++    assert {fact: facts[fact] for fact in old_facts if facts[fact] != 1} == {}
++    assert set(old_headings) - headings == set()
++    added = facts - Counter(old_facts)
++    assert added.pop(SKILL_LEAD) == len(skills)
++    assert len(added) == len(NEW_PREFIXES) and all(fact.startswith(NEW_PREFIXES) for fact in added)
+diff --git a/yield_addons/tests/test_yield_plugin.py b/yield_addons/tests/test_yield_plugin.py
+index 721fab6f45..66ebce611d 100644
+--- a/yield_addons/tests/test_yield_plugin.py
++++ b/yield_addons/tests/test_yield_plugin.py
+@@ -18,7 +18,7 @@ class RecordingContext:
+     """Records what register(ctx) asks of Hermes' PluginContext."""
+ 
+     def __init__(self):
+-        self.tools, self.hooks, self.sections = {}, {}, {}
++        self.tools, self.hooks, self.sections, self.skills = {}, {}, {}, {}
+ 
+     def register_tool(self, name, toolset, schema, handler, **kwargs):
+         self.tools[name] = dict(toolset=toolset, schema=schema, handler=handler, **kwargs)
+@@ -32,6 +32,9 @@ class RecordingContext:
+     def register_system_prompt_section(self, id, content, **_):
+         self.sections[id] = content
+ 
++    def register_skill(self, name, path, description=""):
++        self.skills[name] = dict(path=path, description=description)
++
+ 
+ @pytest.fixture
+ def registered(fake_db):
+@@ -59,10 +62,33 @@ def test_register_uses_original_plugin_surface(registered):
+     assert "skill_manage로만 제안한다" in registered.sections["yield.behavior"]
+ 
+ 
+-def test_turn_context_stays_under_hook_spill_limit(registered):
++def test_turn_context_stays_small(registered):
++    """The context is stored with every user message and replayed on later turns, so its size adds up per turn."""
++    context = registered.hooks["pre_llm_call"](session_id="s1", turn_id="t1")["context"]
++    notes, _, _ = context.partition("## Current turn time")
++    assert "수율 업무 지식" in notes and notes != context
++    assert len(notes.strip()) <= 3000
++    assert len(context) <= 3700
++
++
++def test_turn_context_keeps_the_glossary_and_names_every_skill(registered):
+     context = registered.hooks["pre_llm_call"](session_id="s1", turn_id="t1")["context"]
+-    assert "수율 업무 지식" in context and "Current turn time" in context
+-    assert len(context) < 10_000  # tools/hook_output_spill.py DEFAULT_MAX_CHARS
++    for rule in ("팹아웃 자재", "fabout", "[D-1 07:00, D 07:00)", "12/26 07:00~12/27 07:00",
++                 "검사(PROCESS)를 제한하거나 되묻지 않고"):
++        assert rule in context
++    assert registered.skills and all(f"yield:{name}" in context for name in registered.skills)
++
++
++def test_every_skill_folder_is_registered_with_its_full_description(registered):
++    from agent.skill_utils import parse_frontmatter
++
++    from conftest import PLUGIN_DIR
++
++    assert set(registered.skills) == {path.parent.name for path in (PLUGIN_DIR / "skills").glob("*/SKILL.md")}
++    for name, skill in registered.skills.items():
++        frontmatter, body = parse_frontmatter(skill["path"].read_text(encoding="utf-8"))
++        assert frontmatter["name"] == name and body.strip()
++        assert skill["description"] == frontmatter["description"] != ""
+ 
+ 
+ def test_list_tables(registered, workdir):
+@@ -219,3 +245,7 @@ def test_original_loader_enables_plugin_and_sends_tools_to_model(tmp_path):
+     assert set(report["yield_toolset_tools"]) == TOOLS | WAFER_ITEM_TOOLS
+     assert set(report["yield_tools_sent_to_model"]) == TOOLS | WAFER_ITEM_TOOLS
+     assert report["system_prompt_sections"] == ["yield.background", "yield.behavior", "yield.files"]
++    skills = ["yield:lot-history-legend", "yield:prb-yield-data", "yield:wads-reports"]
++    assert report["plugin_skills"] == skills
++    assert [line.split(": ")[0] for line in report["skills_index"]] == [f"- {name}" for name in skills]
++    assert all(line.endswith("전에 읽는다.") for line in report["skills_index"])  # not cut at 60 characters
+----- 차이 끝 -----
+
+할 일:
+1. 읽기만: 수정 5개가 원본 부모(797d198ea0, WK-S26 을 마친 내용)와 같은지 비교해 "같음/다름(어디)"을 적으십시오. domain-notes.md 는 사내에서 더하거나 고친 줄을 모두 적습니다. <클론 폴더>에 커밋이 없으면 위 차이의 '-' 줄과 앞뒤 줄이 사내 파일에 그대로 있는지로 비교합니다. plugins/yield/skills 폴더가 이미 있으면 덮어쓰지 말고 질문(WKQ)으로 올리고 멈추십시오.
+   이어서 다음을 적으십시오.
+   - 사내 엔진의 ctx.register_skill 이 description 인자를 받는지(hermes_cli/plugins_content.py), hermes_cli/plugins.py 에 list_plugin_skill_metadata 가 있는지, agent/prompt_builder.py 에 build_skills_system_prompt 가 있는지. 없으면 엔진을 고치지 말고 질문(WKQ)으로 올리고 멈추십시오.
+   - 시험 사번 홈 하나의 config.yaml 의 platform_toolsets.cli 와 api_server 에 skills 가 있는지 참/거짓. 없으면 skill_view 가 없어 상세를 읽지 못합니다. 홈을 고치지 말고 질문(WKQ)으로 올리십시오.
+2. 스킬 폴더 옮기기: <클론 폴더>의 다음 세 폴더를 <HERMES 루트>의 같은 경로로 폴더째 복사하십시오.
+   yield_addons/plugins/yield/skills/prb-yield-data/
+   yield_addons/plugins/yield/skills/wads-reports/
+   yield_addons/plugins/yield/skills/lot-history-legend/
+   폴더마다 SKILL.md 하나가 들어 있습니다. 폴더 이름이 스킬 이름이므로 바꾸지 마십시오. <클론 폴더>에 커밋이 없으면 위 차이의 '+' 줄로 만듭니다(맨 앞 '+' 한 글자를 뺌).
+   사번 홈의 .hermes/skills 나 엔진의 skills/ 폴더로는 복사하지 마십시오. 사번 홈의 plugins/yield 가 공용 플러그인 폴더를 가리키는 링크라 홈마다 할 일은 없습니다. 사내에서 링크가 아니라 복사본을 쓰면 그 위치를 질문(WKQ)으로 올리십시오.
+3. 나머지 적용: 부모와 같은 파일은 <클론 폴더>의 d871624135 버전 내용으로 바꾸고, 테스트 신규 2개를 복사하십시오. 부모와 다른 파일은 차이만 손으로 옮기고 사내 수정은 살리십시오. UTF-8(BOM 없음)로 저장하고 위 목록 밖 파일은 고치지 않습니다.
+   domain-notes.md 에 사내에서 더하거나 고친 문장이 있으면 다음과 같이 합니다.
+   - 그 문장을 빼지 않습니다. 표에 관한 상세면 해당 스킬에, 매 질문에 걸리는 규칙이나 용어 뜻이면 핵심에 그대로 넣습니다. 어디인지 판단되지 않거나 핵심이 3,000자를 넘으면 문장과 후보 위치를 질문(WKQ)으로 올리고 멈추십시오.
+   - tests/fixtures/domain-notes.before.md 는 원본 것 대신, 적용 전의 사내 domain-notes.md 를 그대로 복사해 만듭니다. 그래야 테스트가 사내 문장까지 빠지지 않았는지 확인합니다. 테스트 코드와 상한은 바꾸지 않습니다.
+4. 확인:
+   - 글자 수: & $PY -c "import pathlib,sys; print(len(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')))" "<HERMES 루트>/yield_addons/plugins/yield/instructions/domain-notes.md"   (원본 2519, 파일 끝 줄바꿈 포함)
+   - <사내 저장소>에서 git check-ignore 로 신규 5개가 무시되지 않는지, 백엔드 이미지의 .dockerignore 가 *.md 나 skills 폴더를 빼지 않는지 보십시오. 빼면 질문(WKQ)으로 올리십시오. SKILL.md 가 이미지에 없으면 상세 지식이 조용히 사라집니다.
+5. 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_domain_notes_split.py yield_addons/tests/test_yield_plugin.py yield_addons/tests/test_code_images.py -q -p no:cacheprovider -rs   (원본 기준 30 passed)
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 379 passed, 2 skipped. 사내에서는 WK-S26 뒤 대비 새 실패 0)
+6. 등록 확인: 라우터로 한 번 띄운 시험 사번 홈에 대해 <HERMES 루트>에서 HERMES_HOME 을 그 사번의 .hermes 폴더로 두고 & $PY yield_addons/check_discovery.py 를 실행하십시오. plugin_skills 에 yield:lot-history-legend, yield:prb-yield-data, yield:wads-reports 세 개가 있고, skills_index 의 세 줄이 "전에 읽는다." 로 끝나면(잘리지 않음) 통과입니다. 출력의 홈 경로에 실제 사번이 있으면 가립니다. HERMES_HOME 은 확인 뒤 되돌립니다.
+7. 동작 확인(라우터와 시험 사번 dashboard 를 새로 띄운 뒤 새 대화에서):
+   - "12월 27일 fabout 자재 맵 보여줘": 조회 전에 skill_view 로 yield:prb-yield-data 를 여는지. 기간이 12/26 07:00 ~ 12/27 07:00 이고 검사를 되묻지 않는지. 데이터가 없으면 WK-S25 5번처럼 날짜를 바꿉니다.
+   - "<제품> 최근 4주 GMS 주차 수율 알려줘": yield:prb-yield-data 를 연 뒤 PERIOD_DATE 를 대시 없는 'YYYYWW' 로 조회하는지.
+   - "이번 달 WADS 리포트 몇 건이야": yield:wads-reports 를 여는지.
+   답이 맞아도 스킬을 열지 않았으면 "스킬 안 엶"으로 적고 질문(WKQ)으로 올리십시오. 지침 문구를 고쳐 통과시키지 마십시오.
+   원본 확인 결과(2026-12-31): 첫 질문과 "저번주 4SA PT1H 맵 보여줘" 에서 yield:prb-yield-data 를 먼저 열었습니다. GMS 질문은 202649~202652 네 주차를 답했습니다. WADS 질문은 원본에서 확인하지 않았습니다. 사내 모델은 원본과 다르므로 세 질문을 모두 확인하십시오.
+   로컬에서 못 하면 "미실시"로 적고, 배포(WK-S8) 뒤 WK-S9 를 할 때 함께 확인합니다.
+8. WEEK_PROGRESS.md 에 결과(1번 같음/다름과 엔진·toolset 확인, 옮긴 스킬 폴더, 사내 문장을 넣은 위치, 4번 글자 수, 테스트 passed/failed/skipped 수, 6번 등록 확인, 7번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+재시작:
+- 지침과 스킬 등록은 Yield 플러그인이 초기화될 때 한 번 읽습니다. 라우터와 사번 dashboard 를 모두 다시 시작해야 반영됩니다. 끄는 방법과 옛 프로세스 확인은 WK-S24 의 "재시작"과 같습니다. 운영 재시작은 배포(WK-S8)에서 합니다.
+
+알아 둘 것:
+- 화면의 "스킬" 메뉴에는 이 세 스킬이 나오지 않습니다. 그 메뉴는 사번 홈의 스킬만 보여 줍니다. 고장이 아닙니다.
+- 재시작 전에 시작한 대화는 스킬 목록에 세 스킬이 없지만, 핵심에 이름이 적혀 있어 skill_view 로 열 수 있습니다.
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 스킬을 사번 홈에 복사하기, 스킬 이름 바꾸기, 글자 수 상한 바꾸기, 사내에서 더한 지식을 묻지 않고 지우기, 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
+### WK-S28. 맵 도구 인자 혼선 방지와 시각 형식 오류 안내 (원본 23fb4c51e9, 2026-12-31 추가)
+
+````text
+WK-S28 을 하십시오. 백그라운드 맵 작업이 다른 대화의 인자 파일로 실행되던 문제를 막고, 잘못된 시각 값을 거절하고, 맵 결과마다 적용한 조건을 적게 하는 백엔드 변경입니다. 원본 커밋은 23fb4c51e9(부모 d871624135) 하나이고, 화면·dist 변경은 없습니다. WK-S27 까지 끝나 있어야 합니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. 차이 전체가 아래에 있으므로 <클론 폴더>에 이 커밋이 없어도 진행할 수 있습니다.
+
+원인(WK-S25 5번에 적은 "옛 인자 파일 문제"):
+- 지침이 늘 같은 파일 이름 yield_args_maps.json 을 쓰게 했습니다. 모델은 새 파일을 Hermes scratch 폴더에 썼고, 실행기는 현재 폴더에 남아 있던 다른 대화의 같은 이름 파일을 읽었습니다. 그래서 관계없는 기간의 맵이 나왔습니다.
+
+바뀐 동작 1, 백그라운드 명령:
+- 인자를 파일에 쓰지 않고 명령 한 줄에 넣습니다.
+  <dashboard python> <플러그인 폴더>/run_tool.py load_wafer_maps --args '<JSON>'
+- JSON 은 한 줄이고 바깥은 작은따옴표입니다. JSON 안의 작은따옴표는 '"'"' 로 씁니다.
+- heredoc(<<EOF)은 쓰지 않습니다. Hermes 가 인터프리터에 heredoc 을 넘기는 명령을 승인 대상("script execution via heredoc")으로 잡습니다. 원본에서 heredoc 으로 해 보았을 때 승인하는 사람이 없어 작업이 시작되지 않았습니다.
+- 채팅 호출이 Oracle 시간 제한에 걸리면, 그 호출의 인자를 모두 채운 명령을 안내합니다. 모델은 그대로 실행합니다.
+
+바뀐 동작 2, 상대 이름의 --args-file:
+- --args-file 은 그대로 쓸 수 있습니다. 절대 경로는 전과 같이 그 파일을 읽습니다.
+- 상대 이름은 실행기의 현재 폴더와 <HERMES_HOME>/cache/scratch 두 곳에서 찾습니다.
+- 한 곳에만 있거나 두 파일의 내용이 같으면 실행합니다. 내용이 다르면 실행하지 않고 두 절대 경로를 적은 뒤 종료 코드 2 로 끝납니다. 어디에도 없으면 찾은 경로를 모두 적고 종료 코드 2 로 끝납니다.
+- 실행기는 인자 파일을 읽기만 합니다. 사번 폴더에 남은 옛 yield_args_maps.json 을 지울 필요는 없습니다.
+
+바뀐 동작 3, 보고서의 마지막 줄:
+- args: 인자 출처입니다. inline, stdin, file <절대 경로> 가운데 하나입니다.
+- applied: 적용한 기간, 검사, 제품, 선택입니다.
+- result_dir: 결과 폴더입니다. 전과 같이 맨 끝입니다.
+- Hermes 의 완료 알림은 출력의 마지막 2,000자만 전합니다. 그래서 이 줄들을 끝에 둡니다. 오류 보고에도 args: 줄이 있습니다.
+
+바뀐 동작 4, 시각 형식 오류:
+- 모든 도구의 시각 인자는 ISO 8601 'YYYY-MM-DDTHH:MM:SS' 를 받습니다. 2026-12-06, 2026-12-06 07:00:00, 오프셋이 붙은 형식은 전처럼 받습니다.
+- '2026/12/06', '12월 6일', 20261206 같은 값은 거절합니다. 전에는 숫자 20261206 이 1970년 날짜로 바뀌어 조용히 틀린 기간을 조회했습니다.
+- 오류 문구에 인자 이름, 받은 값, 올바른 형식과 예, "틀린 인자만 고치고 나머지는 그대로 다시 보내라. 오류를 피하려고 인자를 빼지 마라"가 들어갑니다. error_type 은 전과 같이 ValidationError 입니다.
+
+바뀐 동작 5, 조건 한 줄:
+- 맵 결과(원시 맵, 누적 맵, 매트릭스, 선정 LOT 0개)의 요약은 모두 "기간: … 검사: … 제품: … 선택: …" 한 줄로 시작합니다. 같은 문장이 scope.applied_conditions 에도 있습니다. 기간을 주지 않으면 "기간 제한 없음"이라고 적습니다.
+
+알려진 한계(이번에 고치지 않음):
+- 명령 길이: Hermes 는 ; & | 줄바꿈이 하나도 없는 명령이 4,096자를 넘으면 승인으로도 풀 수 없게 차단합니다(tools/approval_detection.py). 원본 시험에서 LOT 330개는 통과하고 340개는 막혔습니다. 그런 작업은 이 방법으로 시작되지 않습니다. 구분 문자를 일부러 넣어 이 검사를 피하지 마십시오. 사내에서 자주 걸리면 LOT 수와 명령 글자 수를 질문(WKQ)으로 올리십시오.
+- 모델이 지침과 다르게 인자를 파일에 쓰고 --args "$(cat <파일>)" 로 넘길 수 있습니다. 원본 대화에서도 한 번 나왔습니다. 그때는 scratch 의 절대 경로와 이번 대화의 새 파일 이름을 써서 맞는 맵이 나왔습니다. 이 방식은 셸이 파일을 읽으므로 동작 2 의 겹침 검사를 거치지 않고, 보고서에는 args: inline 으로만 나옵니다. applied: 줄이 질문의 기간·검사와 맞는지로 확인합니다.
+- get_wads_reports 의 형식 오류 문구는 오프셋이 있는 시각을 KST 로 바꾼다고 안내하지만, 이 도구는 +09:00 이 아닌 오프셋을 거절합니다. 거절 문구에 다시 보낼 값이 나옵니다.
+- recent_weeks 를 주었는데 앞에서 고른 LOT 이 0개이면 조건 줄이 "기간 제한 없음"으로 나옵니다. 이때는 조회를 하지 않습니다.
+
+바뀐 파일(git show --name-status --no-renames 23fb4c51e9 로 확인. 14개: 수정 12, 신규 2):
+- 플러그인 수정 8 <HERMES 루트>/yield_addons/plugins/yield/: __init__.py, run_tool.py, tools/domain_process.py, tools/load_wafer_maps.py, tools/map_aggregate.py, tools/map_page_result.py, tools/types.py, tools/wads_reports.py
+- 테스트 tests/: test_run_tool.py(수정), test_map_conditions.py(신규), test_time_arguments.py(신규)
+- 문서 수정 3 <HERMES 루트>/yield_addons/: README.md, PORTING.md, docs/INTERNAL_BACKEND_PORTING_GUIDE.md. 사내에 이 문서가 있으면 옮기고, 없으면 "해당 없음"으로 적습니다.
+
+원본 차이(git show --no-renames 23fb4c51e9 --format= -- yield_addons 의 출력 그대로. "차이 시작"과 "차이 끝" 줄은 차이가 아님):
+----- 차이 시작 -----
+diff --git a/yield_addons/PORTING.md b/yield_addons/PORTING.md
+index 996e6b8c27..da152ff593 100644
+--- a/yield_addons/PORTING.md
++++ b/yield_addons/PORTING.md
+@@ -353,14 +353,19 @@ PY yield_addons/router.py --port 9141 --backend-ports 9142-9149
+ 
+ ### 오래 걸리는 맵 작업 (백그라운드)
+ 
+-`load_wafer_maps`가 오래 걸릴 요청이거나 시간 제한으로 실패하면, 모델은 같은 JSON 인자를 세션 작업 폴더에 파일로
+-저장하고 원본 Hermes의 `terminal(background=true, notify=true)`로 다음을 실행합니다. 이 안내는 `yield.background`
++`load_wafer_maps`가 오래 걸릴 요청이거나 시간 제한으로 실패하면, 모델은 원본 Hermes의
++`terminal(background=true, notify=true)`로 다음을 실행합니다. 인자는 파일이 아니라 명령 안에 들어갑니다. 이 안내는 `yield.background`
+ 시스템 프롬프트 구역에 python 경로와 스크립트 경로가 bash용으로 `shlex` 따옴표 처리되어 들어갑니다(공백, `$` 안전).
+ 
+ ```sh
+-<dashboard python> <플러그인 폴더>/run_tool.py load_wafer_maps --args-file yield_args_maps.json
++<dashboard python> <플러그인 폴더>/run_tool.py load_wafer_maps --args '<한 줄 JSON 인자>'
+ ```
+ 
++- JSON 안의 작은따옴표는 `'"'"'`로 씁니다. heredoc은 쓰지 않습니다. Hermes가 `python ... <<EOF`를 승인 대상
++  ("script execution via heredoc")으로 잡아서, 승인이 없으면 작업이 시작되지 않습니다.
++- `;`, `&`, `|`, 줄바꿈이 없는 명령이 4,096자를 넘으면 Hermes가 승인 없이 바로 차단합니다
++  (`tools/approval_detection.py`). lot이 수백 개인 작업은 이 방법으로 시작되지 않습니다.
++
+ - 프로세스가 끝나면 원본 Hermes가 같은 채팅 세션에 완료 알림을 넣고 새 턴을 시작합니다. 모델은 보고서의 맵
+   markdown 줄을 답변에 붙입니다.
+ - 결과는 채팅 호출과 같이 `<작업 폴더>/yield_results/<result_id>/`에 생기고, 짧은 보고서가
+@@ -368,10 +373,14 @@ PY yield_addons/router.py --port 9141 --backend-ports 9142-9149
+ - 손으로 돌릴 때: `--args-file 파일 | --args-json -(표준입력) | --args 'JSON'`, `--workdir`(기본: 현재 폴더),
+   `--session-id`(기본: `HERMES_SESSION_ID`), `--oracle-call-timeout-ms`(기본 30분, 채팅 호출은 60초 그대로).
+   Oracle 설정은 채팅과 같은 경로(환경변수, `YIELD_ORACLE_ENV_FILE`)로 읽습니다.
++- `--args-file`에 상대 이름을 주면 실행기의 현재 폴더와 `<HERMES_HOME>/cache/scratch`에서 찾습니다. 두 곳에 내용이
++  다른 같은 이름의 파일이 있으면 실행하지 않고 종료 코드 2로 끝납니다. 그때는 절대 경로를 줍니다. 실행기는 파일을
++  읽기만 합니다.
++- 보고서의 마지막 줄들은 `args:`(인자 출처), `applied:`(적용한 기간·검사·제품·선택), `result_dir:`입니다.
+ - 스크립트로 실행하면 stdout/stderr를 UTF-8(`errors=replace`)로 바꿉니다. Windows 콘솔 기본(cp949 등)이어도
+   Hermes가 UTF-8로 읽는 파이프에 한글이 깨지지 않습니다.
+ - 채팅 호출이 Oracle 시간 제한(`DPY-4024`/`DPI-1067`)에 걸리면 첫 페이지면 오류 문구에, 뒤 페이지면 `partial`
+-  결과의 `background_hint`에 이 명령 안내가 붙습니다.
++  결과의 `background_hint`에 그 호출의 인자를 채운 이 명령이 붙습니다.
+ - `display.background_process_notifications: off`이면 상태 줄만 뜨고 새 턴이 시작되지 않습니다.
+ - 채팅 탭을 닫으면: 원본 웹 채팅 탭(PTY, keep-alive)은 탭을 닫아도 30분 동안 PTY가 살아 있어 알림 poller도
+   돕니다(`hermes_cli/web_server_chat.py:50-51`). 그 뒤 PTY가 닫히거나, `/api/ws` 세션이 끊긴 채 쉬어 정리되면
+diff --git a/yield_addons/README.md b/yield_addons/README.md
+index 2cfe0976a9..d4949c8f92 100644
+--- a/yield_addons/README.md
++++ b/yield_addons/README.md
+@@ -92,29 +92,36 @@ python yield_addons/router.py ...        # 3. start (start_dashboard.sh runs the
+ ## Long map jobs in the background (`plugins/yield/run_tool.py`)
+ 
+ A slow `load_wafer_maps` call does not have to block the chat. The `yield.background` system-prompt section
+-tells the model to write the same JSON arguments to a file in the session working directory and start
++tells the model to start this command, which carries the tool arguments itself (no file another chat could share),
+ 
+ ```sh
+-<dashboard python> <plugin dir>/run_tool.py load_wafer_maps --args-file yield_args_maps.json
++<dashboard python> <plugin dir>/run_tool.py load_wafer_maps --args '<one-line JSON arguments>'
+ ```
+ 
+ with the original `terminal(background=true, notify=true)`. When the process exits, original Hermes posts
+ the completion notice into the same chat session and starts a new turn; the model then pastes the map
+ markdown from the report. The section carries the absolute python (`sys.executable`) and script paths,
+-`shlex`-quoted for bash (the terminal tool's shell, Git Bash on Windows), so spaces and `$` survive.
++`shlex`-quoted for bash (the terminal tool's shell, Git Bash on Windows), so spaces and `$` survive. A single
++quote inside the JSON is written `'"'"'`. Do not use a heredoc here: Hermes holds `python ... <<EOF` for approval
++("script execution via heredoc"), and the job never starts if nobody approves it. Hermes also blocks, with no
++approval possible, a command over 4,096 characters that has no `;`, `&`, `|` or newline
++(`tools/approval_detection.py`), so a job with several hundred lots does not start this way.
+ 
+ - Flags: `--args-file PATH | --args-json - (stdin) | --args JSON`, `--workdir` (default: cwd, which is the
+   session working directory inside the terminal tool), `--session-id` (default: `HERMES_SESSION_ID`, the
+   same id the chat tool call gets, so `lot_result_id` from the chat resolves),
+   `--oracle-call-timeout-ms` (default 30 min; the chat call keeps 60 s).
++- A relative `--args-file` name is looked up in the runner's cwd and in `<HERMES_HOME>/cache/scratch` (where the
++  Hermes prompt sends temporary files). Two different files with that name are refused (exit 2, nothing runs); pass
++  the absolute path. The runner only reads the file.
+ - It runs `YieldPlugin.invoke`, so results land in `<workdir>/yield_results/<result_id>/` like a chat call.
+-  It prints a short report (status, summary, map markdown lines, tables, `result_dir` last), also saved as
+-  `background_report.txt` there, because the notice carries only the last 2,000 characters of output.
+-  Failures print one line and exit non-zero. Run as a script, stdout/stderr are UTF-8 (`errors=replace`)
++  It prints a short report (status, summary, map markdown lines, tables, then `args:` source, `applied:`
++  conditions and `result_dir` last), also saved as `background_report.txt` there, because the notice carries
++  only the last 2,000 characters of output. Failures print the error and `args:`, and exit non-zero. Run as a script, stdout/stderr are UTF-8 (`errors=replace`)
+   whatever the console code page, because Hermes decodes the pipe as UTF-8.
+-- A chat call that hits the Oracle call timeout (`DPY-4024`/`DPI-1067`) returns an error that names this
+-  command; when a later page times out, the `partial` result keeps the pages read so far and carries
+-  the same text in `background_hint`. `MAP_CALL_TIMEOUT = 90` is not enforced by Hermes; the real bounds are the Oracle call timeout
++- A chat call that hits the Oracle call timeout (`DPY-4024`/`DPI-1067`) returns an error with this
++  command, filled in with the arguments of that call; when a later page times out, the `partial` result keeps
++  the pages read so far and carries the same text in `background_hint`. `MAP_CALL_TIMEOUT = 90` is not enforced by Hermes; the real bounds are the Oracle call timeout
+   per round trip and Hermes' generic tool deadline (`timeouts.tools.sequential_call`, default 420 s).
+ - `display.background_process_notifications: off` keeps the status row but starts no turn, so the model
+   does not answer by itself. Closing the chat tab: see PORTING.md §7; if the notice never arrives, read
+diff --git a/yield_addons/docs/INTERNAL_BACKEND_PORTING_GUIDE.md b/yield_addons/docs/INTERNAL_BACKEND_PORTING_GUIDE.md
+index 7b3a63afff..fb536c6a6b 100644
+--- a/yield_addons/docs/INTERNAL_BACKEND_PORTING_GUIDE.md
++++ b/yield_addons/docs/INTERNAL_BACKEND_PORTING_GUIDE.md
+@@ -1350,7 +1350,7 @@ PY yield_addons/check_multiuser.py http "$R" TEST0002 "/api/plugins/yield/result
+ **할 일.**
+ 
+ 1. 백그라운드 흐름을 이해합니다.
+-   - 시스템 프롬프트 구역 `yield.background`가 모델에게 알려 줍니다. 오래 걸릴 맵 요청이면 인자를 `yield_args_maps.json`에 쓰고 `terminal(background=true, notify=true)`로 `run_tool.py`를 실행하라고 합니다(`__init__.py:53-65`).
++   - 시스템 프롬프트 구역 `yield.background`가 모델에게 알려 줍니다. 오래 걸릴 맵 요청이면 `terminal(background=true, notify=true)`로 `run_tool.py load_wafer_maps --args '<JSON 인자>'` 한 줄을 실행하라고 합니다(`__init__.py`의 `background_note`). heredoc은 Hermes 승인 대상이라 쓰지 않습니다. 4,096자를 넘는 한 줄 명령은 Hermes가 차단합니다. `--args-file`에 상대 이름을 주면 현재 폴더와 `<HERMES_HOME>/cache/scratch`에서 찾고, 내용이 다른 같은 이름의 파일이 둘이면 거절합니다.
+    - 명령 줄에는 dashboard Python의 절대 경로(`sys.executable`)가 들어갑니다(`__init__.py:42-44`). 샌드박스 안에서도 그 경로가 보여야 합니다. S10에서 `hermes_python`의 prefix를 읽기 목록에 넣었는지 확인합니다.
+    - 채팅 호출이 Oracle 시간 제한(`DPY-4024`, `DPI-1067`)에 걸리면 오류나 `background_hint`에 같은 안내가 붙습니다(`__init__.py:180-189`).
+    - 백그라운드 실행기의 Oracle 호출 시간 제한은 30분, 채팅 호출은 60초입니다(`run_tool.py:24`, `tools/load_wafer_maps.py:369`).
+diff --git a/yield_addons/plugins/yield/__init__.py b/yield_addons/plugins/yield/__init__.py
+index 77dad2cb38..82d23db799 100644
+--- a/yield_addons/plugins/yield/__init__.py
++++ b/yield_addons/plugins/yield/__init__.py
+@@ -34,21 +34,21 @@ FILES_NOTE = (
+ )
+ RUNNER = _HERE / "run_tool.py"
+ ORACLE_TIMEOUT_MARKERS = ("DPY-4024", "DPI-1067")  # python-oracledb thin / thick call timeout
+-ARGS_FILE_EXAMPLE = "yield_args_maps.json"
+ INTERRUPT_POLL_SECONDS = 0.2
+ STOP_WAIT_SECONDS = 5  # an interrupted tool waits this long for its Oracle threads to close
+ CANCELLED_MESSAGE = ("사용자 중단으로 Oracle 조회가 취소됨. 같은 호출을 다시 하지 말고 사용자의 다음 지시를 기다린다.")
+ 
+ 
+-def runner_command(tool: str, args_file: str = ARGS_FILE_EXAMPLE) -> str:
+-    """One bash command line (the terminal tool runs bash, Git Bash on Windows); shlex-quoted for spaces and $."""
+-    return shlex.join([sys.executable, str(RUNNER), tool, "--args-file", args_file])
++def runner_command(tool: str, args_json: str = "<JSON 인자>") -> str:
++    """One bash command line (the terminal tool runs bash, Git Bash on Windows) that carries its own arguments: a
++    file name could match a file another conversation left, and Hermes holds an interpreter heredoc for approval."""
++    return shlex.join([sys.executable, str(RUNNER), tool, "--args", args_json])
+ 
+ 
+-def background_hint(tool: str) -> str:
+-    return ("시간 제한으로 중단됐다. 포그라운드로 다시 호출하지 말고 같은 인자를 세션 작업 폴더의 "
+-            f"{ARGS_FILE_EXAMPLE}에 write_file 한 뒤 terminal(background=true, notify=true)의 command로 "
+-            f"다음 한 줄을 실행하라: {runner_command(tool)}")
++def background_hint(tool: str, args: dict) -> str:
++    return ("시간 제한으로 중단됐다. 포그라운드로 다시 호출하지 말고 terminal(background=true, notify=true)의 "
++            "command로 다음 한 줄을 그대로 실행하라. 이 호출의 인자가 모두 들어 있다:\n"
++            + runner_command(tool, json.dumps(args, ensure_ascii=False)))
+ 
+ 
+ def background_note() -> str:
+@@ -56,12 +56,13 @@ def background_note() -> str:
+         "## 오래 걸리는 Yield 도구 호출 (백그라운드)\n"
+         "load_wafer_maps 요청이 오래 걸릴 것 같거나(많은 lot·wafer, all_time·긴 기간, 큰 누적·matrix 맵) "
+         "앞선 호출이 시간 제한으로 실패했다면 포그라운드로 다시 호출하지 않는다.\n"
+-        f"1. 같은 JSON 인자를 세션 작업 폴더의 {ARGS_FILE_EXAMPLE}(다른 이름이면 마지막 인자만 바꾼다)로 write_file 한다.\n"
+-        "2. terminal(background=true, notify=true)의 command로 다음 한 줄을 그대로 쓴다:\n"
++        "1. terminal(background=true, notify=true)의 command로 다음 한 줄을 쓴다. "
++        "<JSON 인자>만 도구 호출과 같은 인자의 한 줄 JSON으로 바꾼다. 바깥 작은따옴표는 그대로 두고, "
++        "JSON 안의 작은따옴표(')는 '\"'\"'로 쓴다:\n"
+         f"{runner_command('load_wafer_maps')}\n"
+-        "3. 사용자에게 백그라운드로 시작했다고 알리고 다른 메시지에 계속 답한다. "
++        "2. 사용자에게 백그라운드로 시작했다고 알리고 다른 메시지에 계속 답한다. "
+         "sleep 대기, 반복 확인, 재실행은 하지 않는다.\n"
+-        "4. 완료 알림이 오면 보고서의 artifacts markdown 줄(맵 PNG)을 그대로 답변에 넣고 표 핵심 수치를 설명한다. "
++        "3. 완료 알림이 오면 보고서의 artifacts markdown 줄(맵 PNG)을 그대로 답변에 넣고 표 핵심 수치를 설명한다. "
+         "알림이 잘렸으면 result_dir의 background_report.txt를 read_file로 읽는다."
+     )
+ 
+@@ -148,7 +149,7 @@ class YieldPlugin:
+         finally:
+             TOOL.reset(tool)
+         if name == "load_wafer_maps" and self.workdir is None:
+-            self._add_background_hint(name, payload)
++            self._add_background_hint(name, payload, args)
+         return json.dumps(payload, ensure_ascii=False, default=str)
+ 
+     async def _run(self, name, args, ctx, interrupt_tid):
+@@ -183,15 +184,15 @@ class YieldPlugin:
+         return work.result()
+ 
+     @staticmethod
+-    def _add_background_hint(name: str, payload: dict) -> None:
++    def _add_background_hint(name: str, payload: dict, args: dict) -> None:
+         """A foreground Oracle call timeout fails the first page, or ends a later page as a partial result."""
+         if payload["status"] == "error":
+             if any(marker in payload["error"] for marker in ORACLE_TIMEOUT_MARKERS):
+-                payload["error"] += "\n" + background_hint(name)
++                payload["error"] += "\n" + background_hint(name, args)
+             return
+         scan_error = payload.get("scope", {}).get("wafer_maps", {}).get("scan_error") or ""
+         if any(marker in scan_error for marker in ORACLE_TIMEOUT_MARKERS):
+-            payload["background_hint"] = background_hint(name)
++            payload["background_hint"] = background_hint(name, args)
+ 
+ 
+ async def _stop(calls, work):
+diff --git a/yield_addons/plugins/yield/run_tool.py b/yield_addons/plugins/yield/run_tool.py
+index 52b0e7e749..87043e9ea1 100644
+--- a/yield_addons/plugins/yield/run_tool.py
++++ b/yield_addons/plugins/yield/run_tool.py
+@@ -7,6 +7,9 @@ Same code path as the chat tool (YieldPlugin.invoke): results land where the cha
+ the dashboard Files root when HERMES_DASHBOARD_FILES_ROOT is set, else <workdir>/yield_results/<result_id>/)
+ and result_id references from the chat resolve with the chat's session id. Prints a short report (the
+ completion notice carries only the tail of the output) and saves it as background_report.txt in the result dir.
++
++A relative --args-file is looked up in the current directory and in the Hermes scratch directory. Every
++conversation of one employee shares both, so two different files with that name are refused.
+ """
+ from __future__ import annotations
+ 
+@@ -53,22 +56,47 @@ def parse_args(argv=None):
+     return parser.parse_args(argv)
+ 
+ 
+-def tool_arguments(options) -> dict:
++def read_args_file(given: Path) -> tuple[Path, str]:
++    """(absolute path, text) of the one file ``given`` names; ValueError when a relative name is missing or ambiguous."""
++    given = given.expanduser()
++    if given.is_absolute():
++        return given, given.read_text(encoding="utf-8")
++    bases = [Path.cwd()]
++    if home := os.environ.get("HERMES_HOME", "").strip():
++        # hermes_constants.get_scratch_dir(), which this process cannot import: the Hermes prompt sends
++        # temporary files there.
++        bases.append(Path(home).expanduser() / "cache" / "scratch")
++    candidates = [(base / given).resolve() for base in bases]
++    found = {path: path.read_bytes() for path in candidates if path.is_file()}
++    if not found:
++        raise ValueError(f"args file '{given}' not found. Checked: {', '.join(map(str, candidates))}.")
++    if len(set(found.values())) > 1:
++        raise ValueError(
++            f"args file '{given}' is ambiguous, nothing was run. Two different files have this name: "
++            f"{' and '.join(map(str, found))}. Pass the absolute path of the file you wrote (write_file returns "
++            "resolved_path), or send the arguments inline with --args '<JSON>'.")
++    path, content = next(iter(found.items()))
++    return path, content.decode("utf-8")
++
++
++def tool_arguments(options) -> tuple[dict, str]:
++    """The tool arguments and where they came from, for the report's ``args:`` line."""
+     if options.args_file is not None:
+-        text = options.args_file.read_text(encoding="utf-8")
++        path, text = read_args_file(options.args_file)
++        source = f"file {path}"
+     elif options.args_json:
+-        text = sys.stdin.read()
++        text, source = sys.stdin.read(), "stdin"
+     else:
+-        text = options.args_text
++        text, source = options.args_text, "inline"
+     value = json.loads(text)
+     if not isinstance(value, dict):
+         raise ValueError("tool arguments must be a JSON object")
+-    return value
++    return value, source
+ 
+ 
+-def report(payload: dict) -> str:
++def report(payload: dict, source: str) -> str:
+     if payload["status"] == "error":
+-        return f"status: error\nerror: {payload['error_type']}: {payload['error']}"
++        return f"status: error\nerror: {payload['error_type']}: {payload['error']}\nargs: {source}"
+     lines = [f"status: {payload['status']}", f"tool: {payload['tool_name']}", f"result_id: {payload['result_id']}",
+              f"summary: {payload['summary'][:400]}"]
+     if payload["artifact_refs"]:
+@@ -81,7 +109,11 @@ def report(payload: dict) -> str:
+                   for t in tables[:MAX_TABLES]]
+         if len(tables) > MAX_TABLES:
+             lines.append(f"- ... {len(tables) - MAX_TABLES} more tables in meta.json")
+-    # Last line on purpose: a truncated notice keeps the tail, and this is where the full report is.
++    # Last lines on purpose: a truncated notice keeps the tail, so it always shows which arguments ran, the
++    # conditions they applied and where the full report is.
++    lines.append(f"args: {source}")
++    if applied := payload["scope"].get("applied_conditions"):
++        lines.append(f"applied: {applied}")
+     lines.append(f"result_dir: {payload['result_dir']}")
+     return "\n".join(lines)
+ 
+@@ -89,7 +121,7 @@ def report(payload: dict) -> str:
+ def main(argv=None) -> int:
+     options = parse_args(argv)
+     try:
+-        arguments = tool_arguments(options)
++        arguments, source = tool_arguments(options)
+     except (OSError, ValueError) as exc:
+         print(f"status: error\nerror: invalid tool arguments: {exc}")
+         return 2
+@@ -97,7 +129,7 @@ def main(argv=None) -> int:
+     importlib.import_module(f"{PACKAGE}.tools.load_wafer_maps").ORACLE_CALL_TIMEOUT_MS = options.oracle_call_timeout_ms
+     runner = plugin.YieldPlugin(workdir=options.workdir.resolve())
+     payload = json.loads(asyncio.run(runner.invoke(options.tool, arguments, session_id=options.session_id)))
+-    text = report(payload)
++    text = report(payload, source)
+     if payload["status"] != "error":
+         (Path(payload["result_dir"]) / "background_report.txt").write_text(text + "\n", encoding="utf-8")
+     print(text)
+@@ -105,7 +137,7 @@ def main(argv=None) -> int:
+ 
+ 
+ def utf8_streams(*streams) -> None:
+-    """Hermes decodes the process pipe as UTF-8; a cp949/cp1252 console default would garble or fail on Korean."""
++    """Hermes and bash use UTF-8 on the process pipes; a cp949/cp1252 console default would garble or fail on Korean."""
+     for stream in streams:
+         stream.reconfigure(encoding="utf-8", errors="replace")
+ 
+@@ -115,5 +147,5 @@ if __name__ == "__main__":
+     # must not shadow installed packages.
+     if sys.path and Path(sys.path[0] or ".").resolve() == HERE:
+         del sys.path[0]
+-    utf8_streams(sys.stdout, sys.stderr)
++    utf8_streams(sys.stdout, sys.stderr, *([sys.stdin] if sys.stdin else []))
+     sys.exit(main())
+diff --git a/yield_addons/plugins/yield/tools/domain_process.py b/yield_addons/plugins/yield/tools/domain_process.py
+index 6f245524ef..d89b764444 100644
+--- a/yield_addons/plugins/yield/tools/domain_process.py
++++ b/yield_addons/plugins/yield/tools/domain_process.py
+@@ -8,13 +8,32 @@ import asyncio
+ import os
+ from contextlib import redirect_stdout
+ 
++from pydantic import ValidationError
++
++MAX_ERROR_CHARS = 1000
++RESEND_RULE = ("\nCorrect only the named arguments and resend every other argument unchanged. "
++               "Do not drop an argument to get past this error.")
++
++
++def _validation_message(exc):
++    """One '<argument>: <reason>' per error, without pydantic's URL and type tags."""
++    parts = []
++    for error in exc.errors(include_url=False, include_context=False):
++        name = ".".join(map(str, error["loc"]))
++        text = error["msg"].removeprefix("Value error, ")
++        value = error["input"]
++        if isinstance(value, (str, int, float)) and repr(value) not in text:
++            text += f" (got {value!r})"
++        parts.append(f"{name}: {text}" if name else text)
++    return "Invalid arguments, nothing was run. " + " ; ".join(parts)
++
+ 
+ def safe_error_message(exc):
+-    message = str(exc)
++    message, closing = (_validation_message(exc), RESEND_RULE) if isinstance(exc, ValidationError) else (str(exc), "")
+     for key, value in os.environ.items():
+         if value and any(part in key.upper() for part in ('PASSWORD', 'SECRET', 'TOKEN', 'API_KEY', 'DSN', 'MONGO_URI')):
+             message = message.replace(value, '[redacted]')
+-    return message[:1000]
++    return message[:MAX_ERROR_CHARS - len(closing)] + closing
+ 
+ 
+ def _quiet(function, args, kwargs):
+diff --git a/yield_addons/plugins/yield/tools/load_wafer_maps.py b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+index 6356869a35..8475fec7fc 100644
+--- a/yield_addons/plugins/yield/tools/load_wafer_maps.py
++++ b/yield_addons/plugins/yield/tools/load_wafer_maps.py
+@@ -20,7 +20,8 @@ from .domain_process import run_blocking
+ from .types import PLANT_TIME_RULE, Contract, PlantTime, ResultTable, check_period_order
+ from .map_aggregate import CummapAggregation
+ from .process_names import ProcessName, canonical_process_sql, bind_slots, spelling_binds
+-from .map_page_result import finalize_map_pages, map_period, map_selection, map_summary, run_map_query
++from .map_page_result import (finalize_map_pages, map_conditions, map_period, map_selection, map_summary,
++                              run_map_query)
+ from .registry import ToolResult, ToolSpec
+ 
+ 
+@@ -713,7 +714,7 @@ def _map_page_result(args, source_id, normalized, found, *, added_groups=None):
+         ), *evidence_tables],
+         artifacts=artifacts,
+         summary=map_summary(args, facts),
+-        scope={"wafer_maps": facts, "filters": filters,
++        scope={"applied_conditions": map_conditions(args), "wafer_maps": facts, "filters": filters,
+                "map_measurements": map_measurements({None: normalized.die_rows}), "bin_value_counts": bins,
+                "bin_fail_colors": fail_colors},
+         status=status,
+@@ -766,11 +767,12 @@ async def load_wafer_maps(args, ctx):
+         if not lots:
+             facts = {"period": map_period(args), "selection": map_selection(args),
+                      "skipped_reason": "선정 LOT 0개라 DF_BIN_JSON 조회를 생략함"}
++            conditions = map_conditions(args)
+             return ToolResult(
+                 status="empty", source_result_ids=[args.lot_result_id],
+-                summary=(f"기간: {facts['period']}. 검사: {args.oper or '지정 안 함'}. 선택: {facts['selection']}. "
+-                         f"{facts['skipped_reason']}."),
+-                scope={"wafer_maps": facts, "filters": args.model_dump(mode="json"), "selected_lot_count": 0})
++                summary=f"{conditions} {facts['skipped_reason']}.",
++                scope={"applied_conditions": conditions, "wafer_maps": facts, "filters": args.model_dump(mode="json"),
++                       "selected_lot_count": 0})
+         result = await _run_maps(args.model_copy(update={"lot_ids": lots}), source_id)
+         result.source_result_ids = [args.lot_result_id]
+         result.scope["selected_lot_count"] = len(lots)
+diff --git a/yield_addons/plugins/yield/tools/map_aggregate.py b/yield_addons/plugins/yield/tools/map_aggregate.py
+index d91702714c..914c9f100d 100644
+--- a/yield_addons/plugins/yield/tools/map_aggregate.py
++++ b/yield_addons/plugins/yield/tools/map_aggregate.py
+@@ -174,7 +174,7 @@ def _summarize(rows, spec, patterns, source_result_id, *, lot_ids=(), wf_ids=(),
+ def aggregate_wafer_maps(args, source_result_id='oracle:DF_BIN_JSON', *, spool_dir=None):
+     from .load_wafer_maps import _connection, _configure_cursor, _filters, _load_symbol_patterns
+     from .map_aggregate_plot import cummap_artifact
+-    from .map_page_result import map_period, partial_reasons
++    from .map_page_result import map_conditions, map_period, partial_reasons
+ 
+     with _connection() as connection, connection.cursor() as cursor:
+         _configure_cursor(cursor)
+@@ -193,11 +193,12 @@ def aggregate_wafer_maps(args, source_result_id='oracle:DF_BIN_JSON', *, spool_d
+         result = _summarize((dict(zip(columns, values)) for values in cursor), args.aggregate, patterns,
+                             source_result_id, lot_ids=args.lot_ids, wf_ids=args.wf_ids, matrix=matrix,
+                             spool_dir=spool_dir)
+-    period = map_period(args)
+-    result.scope['map_aggregate'] = {'period': period, **result.scope['map_aggregate']}
++    conditions = map_conditions(args)
++    result.scope['applied_conditions'] = conditions
++    result.scope['map_aggregate'] = {'period': map_period(args), **result.scope['map_aggregate']}
+     result.scope['filters'] = args.model_dump(mode='json', exclude={'max_measurements', 'max_dies', 'measurement_offset'})
+     reasons = partial_reasons(result.scope['map_aggregate'])
+-    result.summary = (f'기간: {period}. 검사: {args.oper or "지정 안 함"}. ' + result.summary
++    result.summary = (f'{conditions} {result.summary}'
+                       + (' 부분 결과 이유: ' + '; '.join(reasons) + '.' if reasons else ''))
+     tables = {t.table_id: t.rows for t in result.tables}
+     if 'columns' not in matrix and tables['wafer_map_cells']:
+diff --git a/yield_addons/plugins/yield/tools/map_page_result.py b/yield_addons/plugins/yield/tools/map_page_result.py
+index 4e1426104a..66a8d08507 100644
+--- a/yield_addons/plugins/yield/tools/map_page_result.py
++++ b/yield_addons/plugins/yield/tools/map_page_result.py
+@@ -38,6 +38,12 @@ def map_selection(args):
+     return "모집단(lot_cd·검사·기간)"
+ 
+ 
++def map_conditions(args):
++    """The filters a map call applied, in one line: every map summary starts with it."""
++    return (f"기간: {map_period(args)}. 검사: {args.oper or '지정 안 함'}. "
++            f"제품: {args.lot_cd or '지정 안 함'}. 선택: {map_selection(args)}.")
++
++
+ def partial_reasons(facts):
+     reasons = []
+     if facts.get("scan_error"):
+@@ -54,7 +60,7 @@ def partial_reasons(facts):
+ 
+ 
+ def map_summary(args, facts, *, complete_scan=False, pages=1):
+-    parts = [f"기간: {facts['period']}. 검사: {args.oper or '지정 안 함'}. 선택: {facts['selection']}."]
++    parts = [map_conditions(args)]
+     if args.lot_result_id:
+         matched = facts["matched_lot_count"]
+         parts.append(f"확정 연결 키 lot_summary.lot_id = DF_BIN_JSON.LOT_ID. 전체 대상 {len(args.lot_ids)} LOT 중 "
+diff --git a/yield_addons/plugins/yield/tools/types.py b/yield_addons/plugins/yield/tools/types.py
+index a6917ef343..137d94dc91 100644
+--- a/yield_addons/plugins/yield/tools/types.py
++++ b/yield_addons/plugins/yield/tools/types.py
+@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
+ from typing import Annotated, Any
+ from zoneinfo import ZoneInfo
+ 
+-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
++from pydantic import AfterValidator, BaseModel, ConfigDict, Field, WrapValidator
+ 
+ 
+ EMPTY_RESULT_SUMMARY = "결과 0건"
+@@ -13,6 +13,7 @@ WAFER_MAP_CONTRACT_VERSION = 'wafer-map-evidence/v1'
+ PLANT_TIMEZONE = "Asia/Seoul"
+ PLANT_TIME_RULE = ("A time without an offset is plant local time (KST, Asia/Seoul); "
+                    "a time with an offset is converted to KST.")
++TIME_FORMAT_RULE = "Send ISO 8601 'YYYY-MM-DDTHH:MM:SS', e.g. '2026-12-06T07:00:00'. " + PLANT_TIME_RULE
+ 
+ 
+ def plant_local(value: datetime) -> datetime:
+@@ -22,7 +23,29 @@ def plant_local(value: datetime) -> datetime:
+     return value.astimezone(ZoneInfo(PLANT_TIMEZONE)).replace(tzinfo=None)
+ 
+ 
+-PlantTime = Annotated[datetime, AfterValidator(plant_local)]
++def _is_number(value) -> bool:
++    if isinstance(value, str):
++        try:
++            float(value)
++        except ValueError:
++            return False
++        return True
++    return isinstance(value, (int, float))
++
++
++def iso_time(value, handler):
++    """Refuse what is not an ISO time with the accepted format. pydantic reads a number such as 20261206 as a
++    unix timestamp, which silently queries 1970."""
++    if not _is_number(value):
++        try:
++            return handler(value)
++        except ValueError:
++            pass
++    raise ValueError(f"{value!r} is not a valid time. {TIME_FORMAT_RULE}")
++
++
++IsoTime = Annotated[datetime, WrapValidator(iso_time)]
++PlantTime = Annotated[IsoTime, AfterValidator(plant_local)]
+ 
+ 
+ def check_period_order(start: datetime | None, end: datetime | None) -> None:
+diff --git a/yield_addons/plugins/yield/tools/wads_reports.py b/yield_addons/plugins/yield/tools/wads_reports.py
+index a01bae2dbf..6543872376 100644
+--- a/yield_addons/plugins/yield/tools/wads_reports.py
++++ b/yield_addons/plugins/yield/tools/wads_reports.py
+@@ -14,7 +14,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
+ 
+ from .query_db import _connection, _serialize
+ from .registry import ToolResult, ToolSpec
+-from .types import Contract, ResultTable, check_period_order, plant_local
++from .types import Contract, IsoTime, ResultTable, check_period_order, plant_local
+ from .wads_html import has_content, report_text, sanitize_report_html
+ 
+ MAX_REPORTS = 10
+@@ -46,7 +46,7 @@ def _kst_wall_time(value: datetime) -> datetime:
+     return plant_local(value)
+ 
+ 
+-KstTime = Annotated[datetime, AfterValidator(_kst_wall_time)]
++KstTime = Annotated[IsoTime, AfterValidator(_kst_wall_time)]
+ 
+ 
+ class WadsReportsInput(Contract):
+diff --git a/yield_addons/tests/test_map_conditions.py b/yield_addons/tests/test_map_conditions.py
+new file mode 100644
+index 0000000000..4272c96f59
+--- /dev/null
++++ b/yield_addons/tests/test_map_conditions.py
+@@ -0,0 +1,44 @@
++"""Every load_wafer_maps path states the period, test, product and selection it applied, in one line."""
++import pytest
++
++from test_cummap_matrix import maps_db
++from test_yield_plugin import call, registered
++
++PERIOD = dict(start_time="2026-11-01T00:00:00", end_time="2026-11-03T00:00:00")
++PERIOD_TEXT = "기간: DF_BIN_JSON.END_TM [2026-11-01T00:00:00, 2026-11-03T00:00:00) KST. "
++ROWS = {"source": "legend", "field": "EQP_ID", "operation": "etch step"}
++PATHS = {
++    "raw by lot_ids": (dict(lot_ids=["LOTA"]), "lot_ids 1 LOT"),
++    "raw by wafer_groups": (dict(wafer_groups=[{"label": "g", "lot_id": "LOTA", "wf_ids": [1, 2]}]),
++                            "요청 LOT/wafer 2개"),
++    "aggregate by one axis": (dict(lot_ids=["LOTA"], aggregate={"matrix": {"rows": ROWS}}), "lot_ids 1 LOT"),
++    "two-axis matrix": (dict(lot_ids=["LOTA"], aggregate={"matrix": {
++        "rows": ROWS, "columns": {**ROWS, "field": "EQP_CH"}}}), "lot_ids 1 LOT"),
++}
++
++
++@pytest.mark.parametrize("path", PATHS)
++def test_summary_starts_with_the_applied_conditions(registered, maps_db, path):
++    selector, selection = PATHS[path]
++    out = call(registered, "load_wafer_maps", oper="PT1H TEST", lot_cd="4SS", **PERIOD, **selector)
++    assert out["status"] == "success", out
++    conditions = out["scope"]["applied_conditions"]
++    assert conditions.startswith(PERIOD_TEXT + "검사: PT1H TEST. 제품: 4SS. 선택: " + selection)
++    assert out["summary"].startswith(conditions)
++
++    out = call(registered, "load_wafer_maps", oper="PT1H TEST", **selector)
++    assert out["status"] == "success", out
++    conditions = out["scope"]["applied_conditions"]
++    assert "기간 제한 없음" in conditions and "제품: 지정 안 함" in conditions
++    assert out["summary"].startswith(conditions)
++
++
++def test_an_empty_lot_selection_states_the_conditions_too(registered, workdir):
++    history = call(registered, "query_lot_history", categories=["qtime_over"], **PERIOD)  # no such event
++    out = call(registered, "load_wafer_maps", lot_result_id=history["result_id"], oper="PT1H TEST", lot_cd="4SS",
++               **PERIOD)
++
++    assert out["status"] == "empty", out
++    conditions = out["scope"]["applied_conditions"]
++    assert conditions == PERIOD_TEXT + "검사: PT1H TEST. 제품: 4SS. 선택: LOT 이력 결과의 0 LOT (LOT 단위)."
++    assert out["summary"].startswith(conditions)
+diff --git a/yield_addons/tests/test_run_tool.py b/yield_addons/tests/test_run_tool.py
+index 874ca4e97a..1be0cf118d 100644
+--- a/yield_addons/tests/test_run_tool.py
++++ b/yield_addons/tests/test_run_tool.py
+@@ -10,8 +10,8 @@ from pathlib import Path
+ 
+ import pytest
+ 
+-from conftest import FakeOracle, load_plugin, plugin_module
+-from test_yield_plugin import call, registered
++from conftest import FakeOracle, plugin_module
++from test_yield_plugin import RecordingContext, call, registered
+ 
+ MAP_ARGS = {"lot_ids": ["LOTA"], "oper": "PT1H TEST", "render_maps": True}
+ 
+@@ -45,6 +45,11 @@ def run(runner, capsys, *argv):
+     return code, capsys.readouterr().out
+ 
+ 
++def command_in(text):
++    """The one-line command a model copies out of the note or the hint."""
++    return next(line for line in text.splitlines() if " --args " in line)
++
++
+ def test_defaults_come_from_session_env_and_cwd(runner, registered, workdir, monkeypatch, capsys):
+     history = call(registered, "query_lot_history", lot_ids=["LOTA", "LOTB"], categories=["fdc_alarm"])
+     monkeypatch.chdir(workdir)
+@@ -93,7 +98,7 @@ def test_failures_exit_nonzero_with_one_safe_message(runner, registered, workdir
+     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({"lot_result_id": history["result_id"]}),
+                     "--workdir", str(workdir), "--session-id", "another-session")
+     assert code == 1
+-    assert out == "status: error\nerror: PermissionError: result belongs to another session\n"
++    assert out == "status: error\nerror: PermissionError: result belongs to another session\nargs: inline\n"
+ 
+     code, out = run(runner, capsys, "load_wafer_maps", "--args", "{not json", "--workdir", str(workdir))
+     assert code == 2 and out.startswith("status: error\nerror: invalid tool arguments:") and "Traceback" not in out
+@@ -117,41 +122,49 @@ class TimingOut(FakeOracle):
+ 
+ 
+ def test_foreground_timeout_points_to_the_background_runner(runner, registered, workdir, monkeypatch, capsys):
+-    plugin = load_plugin()
+     monkeypatch.setattr(plugin_module("oracle"), "get_oracle_connection",
+                         lambda: sqlite3.connect(":memory:", factory=TimingOut))
+ 
+     error = call(registered, "load_wafer_maps", **MAP_ARGS)["error"]
+     assert error.startswith("DPY-4024")
+-    assert "background=true, notify=true" in error and plugin.runner_command("load_wafer_maps") in error
++    assert "background=true, notify=true" in error and json.loads(shlex.split(command_in(error))[-1]) == MAP_ARGS
+ 
+     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS), "--workdir", str(workdir))
+     assert code == 1 and "DPY-4024" in out and "background=true" not in out
+ 
+ 
+-def test_background_section_names_this_python_and_runner(registered):
+-    section = registered.sections["yield.background"]
+-    runner_path = Path(plugin_module("run_tool").__file__).resolve()
+-    command = next(line for line in section.splitlines() if "--args-file" in line)
+-    assert shlex.split(command) == [sys.executable, str(runner_path), "load_wafer_maps",
+-                                    "--args-file", "yield_args_maps.json"]
+-    assert "background=true, notify=true" in section
+-    assert len(section) < 1000
+-
++def test_background_command_carries_its_arguments(fake_db, workdir, tmp_path, monkeypatch):
++    """Both texts give one line that Hermes runs without an approval prompt (nobody answers it in the background)
++    and that bash hands to the runner with the exact JSON, whatever characters it holds."""
++    from tools.approval_detection import detect_dangerous_command, detect_hardline_command
+ 
+-def test_runner_command_survives_spaces_and_shell_metacharacters(monkeypatch):
+-    plugin = load_plugin()
+-    python, script = "/opt/my python/$HOME/bin/python3", "/srv/yield `tools`/run_tool.py"
+-    monkeypatch.setattr(sys, "executable", python)
+-    monkeypatch.setattr(plugin, "RUNNER", Path(script))
+-    want = [python, script, "load_wafer_maps", "--args-file", "yield_args_maps.json"]
+-
+-    command = plugin.runner_command("load_wafer_maps")
+-    assert shlex.split(command) == want
+-    assert command in plugin.background_note().splitlines()
+-    # What bash (the terminal tool's shell) actually hands the program as argv.
+-    echoed = subprocess.run(["bash", "-c", "printf '%s\\0' " + command], capture_output=True, check=True).stdout
+-    assert echoed.decode().split("\0")[:-1] == want
++    folder = tmp_path / "my python $HOME `x`"
++    folder.mkdir()
++    program = folder / "python3"  # prints its argv
++    program.write_text("#!/bin/sh\nprintf '%s\\0' \"$0\" \"$@\"\n", encoding="utf-8")
++    program.chmod(0o755)
++    monkeypatch.setattr(sys, "executable", str(program))
++    ctx = RecordingContext()
++    fake_db.register(ctx)
++    monkeypatch.setattr(plugin_module("oracle"), "get_oracle_connection",
++                        lambda: sqlite3.connect(":memory:", factory=TimingOut))
++    args = {**MAP_ARGS, "map_label": '4SA\'s "A" $HOME `id` 저번주', "start_time": "2026-12-06T07:00:00"}
++    section, hint = ctx.sections["yield.background"], call(ctx, "load_wafer_maps", **args)["error"]
++    args_json = json.dumps(args, ensure_ascii=False)
++    # The model fills in only the JSON, with the apostrophe escape the note gives.
++    escape = "'\"'\"'"
++    assert escape in section
++    from_section = command_in(section).replace("<JSON 인자>", args_json.replace("'", escape))
++
++    want = [str(program), str(Path(plugin_module("run_tool").__file__).resolve()), "load_wafer_maps", "--args",
++            args_json]
++    for command in (from_section, command_in(hint)):
++        received = subprocess.run(["bash", "-c", command], capture_output=True, check=True).stdout.decode("utf-8")
++        assert received.split("\0")[:-1] == want
++        assert detect_dangerous_command(command) == (False, None, None)
++        assert detect_hardline_command(command) == (False, None)
++    assert "--args-file" not in section + hint
++    assert "background=true, notify=true" in section and len(section) < 1000
+ 
+ 
+ def test_later_page_timeout_in_the_foreground_adds_the_background_hint(runner, registered, workdir, monkeypatch,
+@@ -171,7 +184,7 @@ def test_later_page_timeout_in_the_foreground_adds_the_background_hint(runner, r
+     result = call(registered, "load_wafer_maps", **MAP_ARGS)
+     assert result["status"] == "partial"
+     assert result["scope"]["wafer_maps"]["scan_error"].startswith("DPY-4024")
+-    assert load_plugin().runner_command("load_wafer_maps") in result["background_hint"]
++    assert json.loads(shlex.split(command_in(result["background_hint"]))[-1]) == MAP_ARGS
+ 
+     code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS), "--workdir", str(workdir))
+     assert code == 0 and "status: partial" in out and "background=true" not in out
+@@ -185,3 +198,118 @@ def test_script_prints_utf8_whatever_the_console_encoding(tmp_path):
+                            "--args-file", str(missing)], capture_output=True, env=env, cwd=tmp_path, check=False)
+     assert done.returncode == 2, done.stderr
+     assert str(missing) in done.stdout.decode("utf-8")
++
++
++def test_script_reads_utf8_arguments_whatever_the_console_encoding(tmp_path):
++    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
++    env["PYTHONIOENCODING"] = "cp1252"
++    # "없는_인자" is refused by name before any query, so the output shows how stdin was decoded.
++    done = subprocess.run([sys.executable, plugin_module("run_tool").__file__, "load_wafer_maps", "--args-json", "-"],
++                          input='{"없는_인자": 1}'.encode(), capture_output=True, env=env, cwd=tmp_path, check=False)
++    assert done.returncode == 1, done.stderr
++    assert "없는_인자" in done.stdout.decode("utf-8")
++
++
++# --- --args-file: every conversation of one employee shares the workspace and the Hermes scratch directory ---
++
++NAME = "yield_args_maps.json"
++ARGS_A = {"lot_ids": ["LOTA"], "oper": "PT1H TEST", "render_maps": True, "map_label": "JOB-A",
++          "start_time": "2026-11-01T00:00:00", "end_time": "2026-11-02T00:00:00"}
++ARGS_B = {"lot_ids": ["LOTB"], "oper": "PT1H TEST", "render_maps": True, "map_label": "JOB-B",
++          "start_time": "2026-11-02T00:00:00", "end_time": "2026-11-03T00:00:00"}
++
++
++@pytest.fixture
++def folders(runner, registered, workdir, tmp_path, monkeypatch):
++    """The runner's cwd and the scratch directory of its HERMES_HOME."""
++    scratch = tmp_path / "home" / "cache" / "scratch"
++    scratch.mkdir(parents=True)
++    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
++    monkeypatch.chdir(workdir)
++    return {"cwd": workdir.resolve(), "scratch": scratch.resolve()}
++
++
++def write_args(folder, args):
++    path = folder / NAME
++    path.write_text(json.dumps(args), encoding="utf-8")
++    return path
++
++
++def test_bare_name_never_runs_the_leftover_of_another_conversation(runner, folders, connections, capsys):
++    leftover, mine = write_args(folders["cwd"], ARGS_A), write_args(folders["scratch"], ARGS_B)
++    before = leftover.read_bytes(), mine.read_bytes()
++
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++    assert code == 2, out
++    assert str(leftover) in out and str(mine) in out
++    assert not (folders["cwd"] / "yield_results").exists() and connections == []
++    assert (leftover.read_bytes(), mine.read_bytes()) == before
++
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", str(mine))
++    assert code == 0, out
++    assert "JOB-B" in out and "JOB-A" not in out and f"args: file {mine}" in out.splitlines()
++    applied = next(line for line in out.splitlines() if line.startswith("applied: "))
++    assert "[2026-11-02T00:00:00, 2026-11-03T00:00:00)" in applied
++
++
++@pytest.mark.parametrize("place", ["cwd", "scratch"])
++def test_relative_args_file_with_one_match_runs_it(runner, folders, capsys, place):
++    path = write_args(folders[place], ARGS_B)
++    for _ in range(2):  # the file stays, so the same command can run again
++        code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++        assert code == 0, out
++        assert "JOB-B" in out and f"args: file {path}" in out.splitlines() and path.is_file()
++
++
++def test_same_named_files_with_equal_content_run(runner, folders, capsys):
++    write_args(folders["cwd"], ARGS_B)
++    write_args(folders["scratch"], ARGS_B)
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++    assert code == 0, out
++    assert "JOB-B" in out and len(list((folders["cwd"] / "yield_results").iterdir())) == 1
++
++
++def test_missing_relative_args_file_names_every_path_checked(runner, folders, monkeypatch, capsys):
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++    assert code == 2 and str(folders["cwd"] / NAME) in out and str(folders["scratch"] / NAME) in out
++
++    monkeypatch.delenv("HERMES_HOME")
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++    assert code == 2 and str(folders["cwd"] / NAME) in out and "scratch" not in out
++    write_args(folders["cwd"], ARGS_B)
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++    assert code == 0 and "JOB-B" in out
++
++
++def test_absolute_args_file_ignores_same_named_files(runner, folders, tmp_path, capsys):
++    write_args(folders["cwd"], ARGS_A)
++    third = tmp_path / "third"
++    third.mkdir()
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", str(write_args(third, ARGS_B)))
++    assert code == 0 and "JOB-B" in out and "JOB-A" not in out
++
++
++def test_scratch_dir_matches_hermes(runner, folders, capsys):
++    from hermes_constants import get_scratch_dir
++
++    path = write_args(get_scratch_dir(prune=False), ARGS_B)
++    code, out = run(runner, capsys, "load_wafer_maps", "--args-file", NAME)
++    assert code == 0 and f"args: file {path.resolve()}" in out.splitlines()
++
++
++def test_report_tail_states_applied_conditions(runner, folders, capsys):
++    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({**ARGS_B, "lot_cd": "4SS"}))
++    assert code == 0 and len(out) < 2000, out
++    args, applied, result_dir = out.splitlines()[-3:]
++    assert args == "args: inline" and result_dir.startswith("result_dir: ")
++    assert applied.startswith("applied: 기간: DF_BIN_JSON.END_TM [2026-11-02T00:00:00, 2026-11-03T00:00:00) KST. "
++                              "검사: PT1H TEST. 제품: 4SS. 선택: lot_ids 1 LOT")
++
++    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps(MAP_ARGS))
++    assert code == 0 and out.splitlines()[-2].startswith("applied: 기간: 기간 제한 없음")
++
++
++def test_invalid_time_in_background_run_is_refused_with_the_fix(runner, folders, connections, capsys):
++    code, out = run(runner, capsys, "load_wafer_maps", "--args", json.dumps({**ARGS_B, "start_time": "2026/12/06"}))
++    assert code == 1 and "start_time" in out and "YYYY-MM-DDTHH:MM:SS" in out
++    assert not (folders["cwd"] / "yield_results").exists() and connections == []
+diff --git a/yield_addons/tests/test_time_arguments.py b/yield_addons/tests/test_time_arguments.py
+new file mode 100644
+index 0000000000..205f21c856
+--- /dev/null
++++ b/yield_addons/tests/test_time_arguments.py
+@@ -0,0 +1,47 @@
++"""Every start_time/end_time argument: an unreadable value is refused with the accepted format, before any query."""
++import pytest
++
++from test_run_tool import connections
++from test_yield_plugin import call, registered
++
++END = "2026-12-07T00:00:00"
++CALLS = {
++    "load_wafer_maps": dict(lot_ids=["LOTA"], oper="PT1H TEST"),
++    "query_lot_history": dict(lot_ids=["LOTA"], categories=["fdc_alarm"]),
++    "get_wads_reports": dict(lot_cd="4SS"),
++}
++
++
++# pydantic alone reads the last three as unix timestamps, i.e. a period in 1970.
++@pytest.mark.parametrize("value", ["2026/12/06", "12월 6일", 20261206, "20261206", 20261206.0])
++@pytest.mark.parametrize("tool", CALLS)
++def test_invalid_time_is_refused_with_the_accepted_format(registered, workdir, connections, tool, value):
++    out = call(registered, tool, **CALLS[tool], start_time=value, end_time=END)
++
++    assert out["status"] == "error" and out["error_type"] == "ValidationError"
++    error = out["error"]
++    assert "start_time: " in error and repr(value) in error and "YYYY-MM-DDTHH:MM:SS" in error
++    assert "end_time: " not in error and "errors.pydantic.dev" not in error
++    assert "resend every other argument unchanged" in error
++    assert connections == []
++
++
++@pytest.mark.parametrize("value, kst", [
++    ("2026-12-06", "2026-12-06T00:00:00"),
++    ("2026-12-06T07:00:00", "2026-12-06T07:00:00"),
++    ("2026-12-06 07:00:00", "2026-12-06T07:00:00"),
++    ("2026-12-06T07:00:00+09:00", "2026-12-06T07:00:00"),
++    ("2026-12-05T22:00:00Z", "2026-12-06T07:00:00"),
++])
++def test_accepted_forms_are_read_as_kst(registered, workdir, value, kst):
++    out = call(registered, "load_wafer_maps", **CALLS["load_wafer_maps"], start_time=value, end_time=END)
++
++    assert out["status"] == "empty", out
++    assert out["scope"]["filters"]["start_time"] == kst
++
++
++def test_the_resend_rule_survives_a_long_list_of_errors(registered, workdir):
++    out = call(registered, "load_wafer_maps", **{f"unknown_{i}": "x" * 100 for i in range(30)})
++
++    assert "unknown_0: " in out["error"] and len(out["error"]) <= 1000
++    assert out["error"].endswith("Do not drop an argument to get past this error.")
+----- 차이 끝 -----
+
+할 일:
+1. 읽기만: 수정 12개가 원본 부모(d871624135, WK-S27 을 마친 내용)와 같은지 비교해 파일별로 "같음/다름(어디)"을 적으십시오. <클론 폴더>에 커밋이 없으면 위 차이의 '-' 줄과 앞뒤 줄이 사내 파일에 그대로 있는지로 비교합니다. 신규 2개와 같은 이름의 파일이 사내에 이미 있으면 덮어쓰지 말고 질문(WKQ)으로 올리고 멈추십시오.
+   이어서 다음을 적으십시오.
+   - 사내 엔진의 hermes_constants.py 에 get_scratch_dir 이 있고 <HERMES_HOME>/cache/scratch 를 돌려주는지. 다르면 실행기의 경로를 짐작해 바꾸지 말고 질문(WKQ)으로 올리십시오.
+   - 사번 dashboard 를 띄우는 곳(router.py 또는 게이트웨이)이 HERMES_HOME 을 넣는지. 없으면 실행기는 현재 폴더만 찾습니다.
+   - 사내에서 더한 지침, 스킬, 코드에 yield_args_maps.json 이 남아 있는지(<HERMES 루트>/yield_addons 에서 Select-String -SimpleMatch). 있으면 파일:줄을 적습니다.
+2. 적용: 부모와 같은 파일은 <클론 폴더>의 23fb4c51e9 버전 내용으로 바꾸고, 신규 2개는 그대로 복사하십시오. <클론 폴더>에 커밋이 없으면 위 차이를 옮깁니다. 부모와 다른 파일은 차이만 손으로 옮기고 사내 수정은 살리십시오. 사내에서 더한 도구에 시각 인자가 있으면 고치지 말고 이름과 파일:줄을 질문(WKQ)으로 올리십시오. 위 목록 밖 파일은 고치지 않습니다.
+3. 남은 참조 확인(Select-String -SimpleMatch):
+   - plugins/yield/__init__.py 에 "ARGS_FILE_EXAMPLE", "yield_args_maps.json", "--args-file" 이 없고 "--args" 가 있어야 합니다.
+   - run_tool.py 에 "read_args_file" 과 "applied: ", tools/types.py 에 "IsoTime", tools/map_page_result.py 에 "def map_conditions" 가 있어야 합니다.
+   - plugins 아래 .py 에 "YIELD_ARGS" 가 없어야 합니다(버린 heredoc 방식).
+4. 테스트(<HERMES 루트>에서):
+   & $PY -m pytest yield_addons/tests/test_run_tool.py yield_addons/tests/test_map_conditions.py yield_addons/tests/test_time_arguments.py -q -p no:cacheprovider -rs   (원본 기준 44 passed)
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 414 passed, 2 skipped. 사내에서는 WK-S27 뒤 대비 새 실패 0)
+   test_background_command_carries_its_arguments 는 bash 를 씁니다. Windows 에 Git Bash 가 없어 실패하면 테스트를 고치지 말고 오류 분류를 적은 뒤 질문(WKQ)으로 올리십시오. 원본은 Windows 에서 돌려 보지 않았습니다.
+5. 동작 확인(라우터와 시험 사번 dashboard 를 새로 띄운 뒤 새 대화에서):
+   - 대화 두 개를 열어 한쪽에 "저번주 <제품> PT1H 맵 보여줘", 다른 쪽에 "12월 27일 fabout 자재 맵 보여줘" 를 거의 동시에 묻습니다. 데이터가 없으면 날짜와 제품을 바꿉니다.
+   - 백그라운드로 돌았으면 terminal 호출의 command 가 --args '<JSON>' 한 줄인지, 승인 카드 없이 시작했는지. --args "$(cat 파일)" 이면 위 한계대로 적고 파일이 이번 대화의 것인지 봅니다.
+   - 완료 알림 끝의 applied: 줄과 화면에 나온 맵의 기간·검사가 각 질문과 맞는지. 두 대화의 맵이 섞이지 않는지.
+   - 백그라운드로 돌지 않았으면 "대상 아님"으로 적고 더 많은 LOT 으로 다시 묻습니다.
+   원본 확인 결과(2026-12-31): 두 질문을 동시에 했습니다. "저번주 4SA PT1H" 는 --args 한 줄로 시작해 요청 376장 중 351장의 맵을 그렸고, 나머지 25장은 정확히 일치하는 맵이 없었습니다. fabout 질문은 --args "$(cat <scratch 의 절대 경로>)" 로 PT1H, PT1C 를 이어 돌렸고 PT1H 는 요청 96장 중 84장을 그렸습니다. 두 작업 모두 종료 코드 0 이었고 기간이 섞이지 않았습니다.
+   로컬에서 못 하면 "미실시"로 적고, 배포(WK-S8) 뒤 WK-S9 를 할 때 함께 확인합니다.
+6. WEEK_PROGRESS.md 에 결과(1번 같음/다름과 확인 항목, 고친 파일, 3번 참조, 테스트 passed/failed/skipped 수, 5번 확인 결과, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+재시작:
+- 라우터와 사번 dashboard 를 모두 다시 시작해야 반영됩니다. 백그라운드 안내는 시스템 프롬프트에 있어 새 대화부터 바뀝니다. 재시작 전에 시작한 대화는 옛 안내대로 파일을 쓸 수 있습니다. 그래도 상대 이름이 겹치면 새 실행기가 거절합니다. 끄는 방법과 옛 프로세스 확인은 WK-S24 의 "재시작"과 같습니다. 운영 재시작은 배포(WK-S8)에서 합니다.
+하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, heredoc 방식으로 바꾸기, Hermes 승인·명령 길이 검사 고치거나 피하기, 사번 폴더의 인자 파일 지우기, 자정 기준 도구에 07시 기준 넣기(WK-S25 참고), 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
+````
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S25 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist, WK-S24·WK-S25 의 plugins/yield/instructions/domain-notes.md)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S28 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist, WK-S24·WK-S25 의 plugins/yield/instructions/domain-notes.md, WK-S26 의 config.yaml.template·router.py·plugin_api.py·behavior.md 와 새 파일 plugins/yield/learning_guard.py, 다시 빌드한 dist, WK-S27 의 domain-notes.md·plugins/yield/__init__.py 와 새 폴더 plugins/yield/skills 의 SKILL.md 세 개, WK-S28 의 plugins/yield/run_tool.py·__init__.py·tools 파일)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -1407,7 +4290,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S26, WK-S27, WK-S28, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
