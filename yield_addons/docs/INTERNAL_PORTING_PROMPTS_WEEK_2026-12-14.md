@@ -40,10 +40,12 @@
 
 2026-12-31 추가: 맵 도구 인자 혼선 방지(WK-S28). 백그라운드 맵 작업이 다른 대화가 남긴 인자 파일로 실행되던 문제를 막습니다. 인자를 --args 한 줄 JSON 으로 명령에 넣고, 이름이 같은 다른 파일이 둘이면 거절합니다. 잘못된 시각 형식을 거절하고, 맵 결과마다 적용한 조건을 적습니다. dist 변경은 없습니다. 라우터와 사번 dashboard 를 다시 시작해야 반영됩니다. 패치 파일 없이 WK-S28 안에 넣은 원본 커밋 23fb4c51e9 차이로 옮깁니다. WK-S27 다음, 배포(WK-S8) 전에 합니다.
 
+2027-01-02 추가: 설정 화면 정리(WK-S29). 설정 창의 배치, 여백, 색만 바꿉니다. 말투와 관련 설정을 묶음으로 모으고, 학습 승인 카드의 버튼을 한 줄에 두고, 개인 지침 입력칸을 3줄로 줄이고, 모바일 배치를 고칩니다. 동작, 문구, 저장하는 값, API 는 그대로입니다. 화면만 바뀌고 백엔드 변경은 없습니다. 패치 파일 없이 WK-S29 안에 넣은 원본 커밋 fc44a7f83f 차이로 옮기고 dist 는 사내에서 다시 빌드합니다. WK-S28 다음, 배포(WK-S8) 전에 합니다.
+
 ## 쓰는 순서
 
 - WK-1을 처음 한 번 붙입니다. 그다음 아래 순서로 하나씩 붙입니다. 이 문서에 적힌 순서와 같습니다.
-  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S24 → WK-S25 → WK-S26 → WK-S27 → WK-S28 → WK-S8 → WK-S9
+  WK-S1 → WK-S2 → … → WK-S7 → WK-S10 → WK-S11 → WK-S12 → WK-S13 → WK-S14 → WK-S15 → WK-S16 → WK-S17 → WK-S18 → WK-S19 → WK-S20 → WK-S21 → WK-S22 → WK-S23 → WK-S24 → WK-S25 → WK-S26 → WK-S27 → WK-S28 → WK-S29 → WK-S8 → WK-S9
 - 세션이 끊겼으면 WK-1 대신 WK-0을 붙이고 다음 단계 프롬프트를 이어서 붙입니다.
 - 사내 모델이 멈추고 질문하면 `docs/porting/WEEK_QUESTIONS.md`의 "답" 칸을 채운 뒤 "답을 적었습니다. 이어서 하십시오."라고 말합니다.
 - 이 문서와 부록 P는 사내 모델이 읽을 수 있는 곳(예: `<설명서 경로>`)에 둡니다. 사내 모델은 WK-S1에서 부록 P의 패치 블록을 명령 하나로 파일에 뽑아 씁니다.
@@ -105,6 +107,7 @@
 | `797d198ea0` | 자동 학습(`background_review`)을 다시 켜고 모든 스킬 쓰기를 승인 대기로 둠, "설정 > 학습 승인" 탭과 배지, `/learning/pending` API(목록·승인·거절), 스킬 폴더 직접 쓰기 차단(`learning_guard.py`), 기존 사번 홈 이전(router.py), behavior.md 한 줄, 새 테스트 세 파일, `test_auto_learning_off.py` 삭제, `dist` | yield 플러그인 + 화면 | 넣음 | WK-S26 (패치 없이 단계 안에 넣은 차이로 옮김, `dist` 는 사내에서 다시 빌드) |
 | `d871624135` | domain-notes.md를 매 턴 핵심(2,518자)으로 줄이고 테이블 상세를 플러그인 스킬 3개(`plugins/yield/skills/`)로 옮김, 스킬 등록(`_register_skills`), check_discovery.py 보고 항목, 사실 보존 테스트 | yield 플러그인(지침) | 넣음 | WK-S27 (같은 방법, 스킬 폴더 3개 복사). `dist` 변경 없음 |
 | `23fb4c51e9` | 백그라운드 맵 명령을 `--args '<JSON>'` 한 줄로, 상대 이름 `--args-file`의 두 폴더 조회와 겹침 거절, 보고서 `args:`·`applied:` 줄, 시각 형식 오류 안내, 맵 요약의 조건 한 줄, 새 테스트 두 파일, README·PORTING·백엔드 설명서 | yield 플러그인 | 넣음 | WK-S28 (같은 방법). `dist` 변경 없음 |
+| `fc44a7f83f` | 설정 창의 배치·여백·색 정리(`Settings.css`, `Settings.tsx`, `settings-controls.tsx`): 분류 아이콘, 설정 묶음, 말투 목록, 학습 승인 카드, 개인 지침 입력칸 3줄, 모바일 배치. 테스트 선택자 1개, `dist`. 동작 변경 없음 | 화면 | 넣음 | WK-S29 (패치 없이 단계 안에 넣은 차이로 옮김, `dist` 는 사내에서 다시 빌드) |
 | (저장소 밖) | `DF_WADS_REPORT` 더미 HTML 적재 스크립트 | 개발용 더미 데이터 | 뺌 | 사내 테이블에는 실제 데이터가 있음. WK-S10에서 테이블 구조만 확인 |
 
 두 분류가 달랐던 곳: Codex는 `5210ad66dd`·`b2479aef21`을 이식 대상으로, `3a9519541b`의 `serve` 전환·`shared_runtime.py`·설치 extra를 반영 대상으로 봤습니다. 이 문서는 앞의 둘을 기존 FW 단계에 맡기고, `3a9519541b`는 엔진 삭제와 묶여 있고 백엔드 설명서 변경표가 이미 다뤄서 뺐습니다. `dd74c3fc81`은 그 커밋 위에서 만든 것이라, P7은 설치 반복문만 `3a9519541b` 이전 파일에 맞춰 다시 뽑았습니다.
@@ -128,7 +131,7 @@
 규칙:
 1. 모든 변경은 사내 저장소 안 파일에 합니다. 원본 저장소를 직접 clone하거나 내려받지 않습니다. 주인이 받아 둔 <클론 폴더>는 읽기만 합니다. 외부 인터넷 접근이 필요하면 멈추고 묻습니다.
 2. 백엔드 전체를 갱신하거나 교체하지 않습니다. 단계가 지정한 파일만 바꿉니다. <사내 저장소>/src/ 는 고치지 않습니다(예외: WK-S13 3번의 게이트웨이 샌드박스 기본값 한 곳).
-3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S26, WK-S27, WK-S28, WK-S8, WK-S9 입니다.
+3. 한 번에 한 단계만 합니다. 내가 다음 단계 프롬프트를 줄 때까지 다음 단계로 가지 않습니다. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S26, WK-S27, WK-S28, WK-S29, WK-S8, WK-S9 입니다.
 4. 패치는 WK-S1 에서 명령으로 뽑은 docs/porting/week/P1.patch ~ P14.patch 를 씁니다. 손으로 복사하거나 PowerShell 의 > , Out-File, Set-Content 로 저장하지 않습니다(BOM, CRLF, 줄 끝 공백 때문에 패치가 깨집니다). 적용은 <사내 저장소> 맨 위에서 git apply --check --directory=<HERMES 루트의 저장소 기준 상대 경로, 슬래시로> <패치 파일> 로 먼저 확인하고, 통과하면 --check 를 빼고 같은 옵션으로 적용합니다. 보통 --directory=third_party/hermes 입니다.
 5. --check 가 실패하면 먼저 같은 옵션의 git apply --reverse --check 로 이미 들어간 패치인지 봅니다. 통과하면 "이미 들어감"으로 적고 적용하지 않습니다. 둘 다 실패하면 --ignore-whitespace 를 붙여 다시 확인하고, 그것으로 통과했으면 적용에도 같은 옵션을 씁니다. 그래도 실패하면 실패한 파일과 hunk 를 기록하고, 단계의 "바뀐 점"과 패치 내용을 보고 함수 이름으로 위치를 찾아 손으로 옮깁니다. 사내 파일에 원본에 없는 사내 수정이 있으면 지우지 말고 두 쪽을 합칩니다. 합치는 방법을 모르겠으면 질문으로 쓰고 멈춥니다.
 6. 단계마다 확인 명령을 실제로 실행하고 결과를 docs/porting/WEEK_PROGRESS.md 에 적습니다(단계, 적용 방법: git apply/손으로, 바꾼 파일, 테스트 passed/failed/skipped 수, 화면 확인 결과).
@@ -146,7 +149,7 @@
 
 ---
 
-## 단계 프롬프트 (WK-S1~WK-S28)
+## 단계 프롬프트 (WK-S1~WK-S29)
 
 ### WK-S1. 기준선과 이미 들어간 것 확인
 
@@ -4249,11 +4252,615 @@ index 0000000000..205f21c856
 하지 말 것: 백엔드 전체 갱신·교체, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, heredoc 방식으로 바꾸기, Hermes 승인·명령 길이 검사 고치거나 피하기, 사번 폴더의 인자 파일 지우기, 자정 기준 도구에 07시 기준 넣기(WK-S25 참고), 테스트 지우기·skip 조건 바꾸기, 비밀값 출력.
 ````
 
+### WK-S29. 설정 화면 레이아웃과 여백 정리 (원본 fc44a7f83f, 2027-01-02 추가)
+
+```text
+WK-S29 를 하십시오. 설정 창의 배치, 여백, 색만 다시 그리는 화면 변경입니다. 원본 커밋은 fc44a7f83f(부모 bd17dbc300) 하나이고, 백엔드 변경은 없습니다. WK-S28 까지 끝나 있어야 합니다.
+대상은 <사내 저장소>(내 레포)입니다. <클론 폴더>는 내가 새로 받아 둔 원본 저장소(브랜치 yield/original-plus-tools)이고 읽기 전용 참고용입니다. <클론 폴더>를 고치거나 새로 clone 하지 마십시오. dist 를 뺀 차이 전체가 아래에 있으므로 <클론 폴더>에 이 커밋이 없어도 진행할 수 있습니다.
+화면 폴더(harness_console)는 WK-S26 과 같은 예외로, 이 단계에 한해 아래 목록의 src 파일 4개와 dist 만 바꿉니다. WK-S23 과 WK-S26 의 화면 쪽을 하지 않았으면(웹 화면 폴더 없음, 다른 dist 사용) 이 단계 전체를 "해당 없음"으로 적고 멈추십시오.
+
+바뀌지 않는 것:
+- 동작, 버튼과 항목의 이름, 안내 문구, 저장하는 값, API 요청은 그대로입니다. 설정 창의 크기(최대 780x560)와 분류 7개의 이름·순서도 같습니다.
+- 새 패키지는 없습니다. 아이콘은 이미 쓰고 있는 lucide-react 에서 가져옵니다(원본 lock 0.468.0). package.json 과 package-lock.json 은 바뀌지 않습니다.
+
+바뀐 모양(원본 기준):
+- 색: 밝은 흑백입니다. 파란색은 쓰지 않습니다. 고른 항목은 회색 바탕이나 검은 표시로 나타냅니다. 오류 문구의 붉은색(#a3343f)은 전과 같습니다. 색 값은 .settings-dialog 의 CSS 변수(--ink, --line, --soft, --active 등)로 모았습니다.
+- 머리글과 바닥글: 높이를 52px 로 줄였습니다. 왼쪽 분류 칸은 창 위에서 아래까지 옅은 회색이고, "닫기"는 오른쪽 칸 아래에 있습니다.
+- 분류 메뉴: 이름 앞에 Lucide 아이콘이 붙습니다. 고른 분류는 연한 회색 바탕입니다. "학습 승인"의 대기 건수 배지는 전과 같이 검은 바탕에 흰 글자입니다.
+- 말투: 항목마다 따로 있던 테두리를 없애고 목록 하나로 묶었습니다. 이름과 설명이 한 줄에 나란히 나오고, 고른 줄은 회색 바탕입니다. Choices 에 look="lines" 를 더해 그립니다.
+- 묶음: 관련 설정을 테두리 하나 안에 줄로 모읍니다(SettingsGroup). 생각 과정 보기, 기본 모델(고를 모델이 하나일 때), 기억, 자동 학습 제안, 대화가 대상입니다.
+- 작업 위임: 1~5 버튼이 설명 아래에서 오른쪽으로 옮겨 갔습니다.
+- 개인 지침: 입력칸의 처음 높이가 6줄에서 3줄로 줄었습니다. 아래로 끌어 늘리는 것은 그대로 됩니다. 글자 수와 "저장"은 입력칸 테두리 안에 있습니다.
+- 학습 승인 카드: 제안마다 카드 하나입니다. 스킬 이름이 한 줄을 차지하고, 맨 아래 한 줄에 왼쪽부터 "내용 보기", "거절", "승인"이 있습니다. 한 번 더 묻는 문구와 "취소"도 이 줄에 나옵니다. 칸이 좁으면 줄이 바뀝니다. 내용을 펼치면 아래 줄의 위쪽에 나옵니다.
+- 모바일(폭 620px 이하): 분류가 가로 한 줄이 되고 아이콘은 숨깁니다. 고른 분류가 화면 밖에 있으면 보이는 곳까지 줄이 저절로 움직입니다(showTab). "웨이퍼 맵 보기" 카드는 그림이 왼쪽, 글이 오른쪽인 가로 카드입니다. 작업 위임 버튼은 설명 아래에서 폭을 채웁니다.
+
+고치지 말 것(이미 알고 있는 데이터 상태. 이 단계의 결함이 아님):
+- 작업 위임 값이 10 인 사번 홈이 있습니다. 고를 수 있는 값은 1~5 라서 아무것도 선택되지 않고 "현재 값 10. 1~5 중에서 고르면 바뀌어요."가 나옵니다. 값을 바꾸거나 선택지를 늘리지 마십시오.
+- 승인 대기 제안 가운데 patch 가 지금 스킬 파일과 맞지 않아 적용에 실패하는 것이 있습니다. 제안을 고치거나 지우지 말고, 화면을 확인하려고 승인·거절하지도 마십시오.
+
+테스트 변경 1개(Settings.test.tsx 178번째 줄):
+- 전: findByText(/현재 값 10/). 후: 글 전체가 /현재 값 10/ 에 맞는 P 요소를 찾습니다.
+- 이유: 숫자를 굵게 하려고 10 을 <b> 로 감쌌습니다. findByText 의 기본 방식은 요소에 바로 든 글자만 보므로, <b> 안의 10 이 빠져 <p> 를 찾지 못합니다. 화면에 보이는 문장과 검사하는 내용은 같습니다. 다른 기대값은 고치지 않았습니다.
+
+바뀐 파일(git show --name-status --no-renames fc44a7f83f 로 확인. dist 를 빼고 4개, 모두 수정):
+- <HERMES 루트>/yield_addons/yagent_frontend/harness_console/src/web/: Settings.css, Settings.test.tsx, Settings.tsx, settings-controls.tsx
+- 화면 dist: harness_console/dist (다시 빌드한 결과. assets 의 해시 파일 72개가 새 이름으로 바뀌고 index.html 이 수정됨)
+
+원본 차이(git show --no-renames fc44a7f83f --format= -- yield_addons ':(exclude)yield_addons/yagent_frontend/harness_console/dist' 의 출력 그대로. "차이 시작"과 "차이 끝" 줄은 차이가 아님. dist 는 뺌):
+----- 차이 시작 -----
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/Settings.css b/yield_addons/yagent_frontend/harness_console/src/web/Settings.css
+index 19e5025d52..45ab3aa21a 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/Settings.css
++++ b/yield_addons/yagent_frontend/harness_console/src/web/Settings.css
+@@ -1,99 +1,143 @@
+ .settings-overlay { position:fixed; inset:0; z-index:120; background:#18181b52; -webkit-app-region:no-drag; }
+ .settings-dialog {
+- position:fixed; inset:0; z-index:121; margin:auto; display:flex; flex-direction:column; overflow:hidden;
++ --ink:#18181b; --ink-2:#56565c; --ink-3:#6b6b72; --line:#e4e4e7; --line-strong:#c9c9ce; --rail:#f7f7f8; --soft:#f4f4f5; --active:#e9e9eb; --rail-width:184px;
++ position:fixed; inset:0; z-index:121; margin:auto; display:grid; grid-template:52px minmax(0,1fr) 52px / var(--rail-width) minmax(0,1fr); overflow:hidden;
+  width:min(780px,calc(100% - 32px)); height:min(560px,calc(100% - 32px));
+- border:1px solid #e6e6e6; border-radius:16px; background:#fff; color:#18181b; box-shadow:0 24px 64px #18181b2e;
+- font-family:var(--hermes-system-font); font-size:var(--yagent-font-ui); line-height:1.5; letter-spacing:-.01em; word-break:keep-all; -webkit-app-region:no-drag;
++ border-radius:16px; background:linear-gradient(90deg,var(--rail) var(--rail-width),#fff 0); color:var(--ink); box-shadow:0 0 0 1px #18181b14,0 24px 64px #18181b2e;
++ font-family:var(--hermes-system-font); font-size:var(--yagent-font-ui); line-height:20px; letter-spacing:-.01em; word-break:keep-all; -webkit-app-region:no-drag;
+ }
+ .settings-dialog:focus { outline:none; }
+-.settings-dialog :is(button,select,textarea):focus-visible, .settings-choices label:has(input:focus-visible) { outline:2px solid #18181b; outline-offset:2px; }
+-.settings-dialog > header { display:flex; flex:none; align-items:center; justify-content:space-between; padding:18px 20px 18px 28px; border-bottom:1px solid #e6e6e6; }
+-.settings-dialog > header h2 { margin:0; font-size:18px; font-weight:650; }
+-.settings-close { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; color:#3f3f46; }
+-.settings-close:hover { background:#f4f4f5; }
+-.settings-dialog > footer { display:flex; flex:none; justify-content:flex-end; padding:14px 28px; border-top:1px solid #e6e6e6; }
+-.settings-body { display:flex; flex:1; min-height:0; }
+-.settings-body > nav { display:flex; flex:none; flex-direction:column; gap:2px; width:168px; padding:16px 12px; overflow:auto; border-right:1px solid #e6e6e6; }
+-.settings-body > nav button { display:flex; flex:none; align-items:center; gap:8px; padding:7px 12px; border-radius:8px; text-align:left; color:#52525b; }
+-.settings-body > nav button:hover { background:#f4f4f5; }
+-.settings-body > nav button[aria-current] { background:#ececee; color:#18181b; font-weight:620; }
+-.settings-pane { flex:1; min-width:0; padding:8px 28px 24px; overflow:auto; }
++.settings-dialog :is(button,select,textarea,pre):focus-visible, .settings-choices label:has(input:focus-visible) { outline:2px solid var(--ink); outline-offset:2px; }
++.settings-dialog > header { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; padding:0 16px 0 20px; }
++.settings-dialog > header h2 { margin:0; font-size:16px; font-weight:600; }
++.settings-close { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; color:var(--ink-2); }
++.settings-close:hover { background:var(--soft); color:var(--ink); }
++.settings-dialog > footer { grid-column:2; display:flex; align-items:center; justify-content:flex-end; padding:0 24px; border-top:1px solid var(--line); }
++.settings-body { display:contents; }
++.settings-body > nav { display:flex; flex-direction:column; gap:2px; padding:4px 8px; overflow:auto; scrollbar-width:none; }
++.settings-body > nav button { display:flex; flex:none; align-items:center; gap:8px; height:34px; padding:0 8px 0 12px; border-radius:8px; color:var(--ink-2); font-weight:500; text-align:left; white-space:nowrap; }
++.settings-body > nav svg { flex:none; color:var(--ink-3); }
++.settings-body > nav button:hover { background:#efeff1; }
++.settings-body > nav button[aria-current] { background:var(--active); }
++.settings-body > nav button[aria-current], .settings-body > nav button[aria-current] svg { color:var(--ink); }
++.settings-pane { min-width:0; padding:4px 24px 16px; overflow:auto; scrollbar-width:thin; scrollbar-color:#d4d4d8 transparent; }
+ 
+-.settings-item { padding:18px 0; }
+-.settings-item + .settings-item { border-top:1px solid #ededee; }
+ .settings-item-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+-.settings-item-head h3 { margin:0; font-size:var(--yagent-font-ui); font-weight:650; }
+-.settings-timing { padding:1px 8px; border:1px solid #d4d4d8; border-radius:999px; color:#71717a; font-size:11px; white-space:nowrap; }
+-.settings-timing[data-timing="now"] { border-color:#ececee; background:#ececee; color:#3f3f46; }
+-.settings-hint { margin:4px 0 0; color:#71717a; font-size:var(--yagent-font-caption); }
+-.settings-error { margin:8px 0 0; color:#a3343f; font-size:var(--yagent-font-caption); }
++.settings-item-head h3 { margin:0; font-size:var(--yagent-font-ui); font-weight:600; }
++.settings-timing, .settings-chip { padding:0 6px; border-radius:4px; font-size:11px; font-weight:500; line-height:18px; white-space:nowrap; }
++.settings-timing { background:var(--soft); color:var(--ink-3); }
++.settings-timing[data-timing="now"], .settings-chip { background:var(--active); color:var(--ink); }
++.settings-hint { margin:4px 0 0; color:var(--ink-2); font-size:13px; line-height:18px; text-wrap:pretty; }
++.settings-hint b { color:var(--ink); font-weight:600; }
++.settings-error { margin:4px 0 0; color:#a3343f; font-size:13px; line-height:18px; }
+ .settings-error button { text-decoration:underline; }
+-.settings-warning { margin:12px 0 0; padding:9px 12px; border:1px solid #18181b; border-radius:8px; font-size:var(--yagent-font-caption); }
+-.settings-readonly { margin:12px 0 0; padding:10px 14px; border:1px solid #e6e6e6; border-radius:10px; overflow-wrap:anywhere; }
+-.settings-readonly strong { font-weight:620; }
+-.settings-readonly span { color:#71717a; font-size:var(--yagent-font-caption); }
++.settings-warning { margin:8px 0 0; padding:9px 12px; border:1px solid var(--ink); border-radius:8px; font-size:13px; line-height:18px; }
++.settings-model { margin:8px 0 0; color:var(--ink-2); font-size:13px; overflow-wrap:anywhere; }
++.settings-model strong { color:var(--ink); font-size:16px; font-weight:600; }
++.settings-pane > * + * { margin-top:24px; }
+ 
+-.settings-toggle { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+-.settings-switch { position:relative; flex:none; width:38px; height:22px; border-radius:999px; background:#d4d4d8; transition:background 150ms ease; }
+-.settings-switch::after { content:""; position:absolute; inset:3px auto auto 3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform 150ms ease; }
+-.settings-switch[aria-checked="true"] { background:#18181b; }
++.settings-group { border:1px solid var(--line); border-radius:12px; background:#fff; }
++.settings-group > * + * { border-top:1px solid var(--line); }
++.settings-group > .settings-item { padding:12px 16px; }
++.settings-group > p { margin:0; padding:12px 16px; }
++.settings-split { display:flex; align-items:center; justify-content:space-between; gap:24px; }
++.settings-switch { position:relative; flex:none; width:36px; height:20px; border-radius:999px; background:var(--line-strong); transition:background 150ms ease; }
++.settings-switch::after { content:""; position:absolute; inset:2px auto auto 2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform 150ms ease; }
++.settings-switch[aria-checked="true"] { background:var(--ink); }
+ .settings-switch[aria-checked="true"]::after { transform:translateX(16px); }
+ 
+-.settings-choices { display:grid; gap:8px; margin-top:12px; }
++.settings-choices { margin-top:8px; }
+ .settings-choices label { position:relative; cursor:pointer; }
+ .settings-choices input { position:absolute; width:1px; height:1px; margin:0; opacity:0; }
+-.settings-choice-text strong { display:block; font-weight:600; overflow-wrap:anywhere; }
+-.settings-choice-text small { display:block; color:#71717a; font-size:var(--yagent-font-caption); }
+-.settings-choice-mark { display:grid; flex:none; place-items:center; width:18px; height:18px; border:1px solid #d4d4d8; border-radius:50%; color:transparent; }
+-:checked ~ .settings-choice-mark { border-color:#18181b; background:#18181b; color:#fff; }
+-.settings-rows label, .settings-cards label { border:1px solid #e6e6e6; border-radius:10px; background:#fff; }
+-:is(.settings-rows, .settings-cards) label:hover { border-color:#a1a1aa; }
+-:is(.settings-rows, .settings-cards) label:has(:checked) { border-color:#18181b; box-shadow:inset 0 0 0 1px #18181b; }
+-.settings-rows label { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 14px; }
+-.settings-cards { grid-template-columns:1fr 1fr; gap:14px; }
+-.settings-cards label { display:grid; grid-template-columns:1fr auto; gap:12px 8px; padding:12px 12px 14px; }
+-.settings-cards svg:not(.settings-choice-mark svg) { grid-column:1/-1; display:block; width:100%; height:auto; }
+-.settings-segments { display:inline-flex; gap:2px; padding:3px; border:1px solid #e6e6e6; border-radius:10px; background:#f4f4f5; }
+-.settings-segments label { min-width:44px; padding:4px 12px; border-radius:7px; text-align:center; }
+-.settings-segments label:has(:checked) { background:#18181b; color:#fff; }
++.settings-choice-text { display:grid; gap:2px; }
++.settings-choice-text strong { font-weight:500; overflow-wrap:anywhere; }
++.settings-choices label:has(:checked) strong { font-weight:600; }
++.settings-choice-text small { color:var(--ink-2); font-size:13px; line-height:18px; }
++.settings-choice-mark { display:grid; flex:none; place-items:center; width:18px; height:18px; border:1px solid var(--line-strong); border-radius:50%; color:transparent; }
++:checked ~ .settings-choice-mark { border-color:var(--ink); background:var(--ink); color:#fff; }
++:is(.settings-rows, .settings-lines) { border:1px solid var(--line); border-radius:12px; }
++:is(.settings-rows, .settings-lines) label { display:grid; grid-template-columns:1fr 18px; align-items:center; gap:12px; min-height:40px; padding:0 16px; }
++:is(.settings-rows, .settings-lines) label + label { border-top:1px solid var(--line); }
++:is(.settings-rows, .settings-lines) label:first-child { border-radius:11px 11px 0 0; }
++:is(.settings-rows, .settings-lines) label:last-child { border-radius:0 0 11px 11px; }
++:is(.settings-rows, .settings-lines) label:hover { background:#fafafa; }
++:is(.settings-rows, .settings-lines) label:has(:checked) { background:var(--soft); }
++:is(.settings-rows, .settings-lines) label:has(input:focus-visible) { outline-offset:-2px; }
++.settings-rows label { padding-block:12px; }
++.settings-lines .settings-choice-text { grid-template-columns:136px 1fr; align-items:baseline; gap:0; }
++.settings-cards { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
++.settings-cards label { display:grid; grid-template-columns:1fr 18px; align-items:start; align-content:start; gap:12px 8px; padding:0 12px 12px; overflow:hidden; border:1px solid var(--line); border-radius:12px; }
++.settings-cards label:hover { border-color:var(--line-strong); }
++.settings-cards label:has(:checked) { border-color:var(--ink); }
++.settings-cards small { font-size:var(--yagent-font-caption); }
++.settings-choice-art { grid-column:1/-1; margin:0 -12px; border-bottom:1px solid var(--line); background:var(--soft); }
++.settings-choice-art svg { display:block; width:100%; height:auto; }
++.settings-segments { display:flex; flex:none; gap:2px; margin:0; padding:2px; border-radius:8px; background:var(--soft); }
++.settings-segments label { display:grid; place-items:center; width:36px; height:28px; border-radius:6px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
++.settings-segments label:hover { background:var(--active); }
++.settings-segments label:has(:checked) { background:var(--ink); color:#fff; }
+ 
+-.settings-dialog :is(textarea, select) { width:100%; padding:9px 12px; border:1px solid #d4d4d8; border-radius:10px; background:#fff; color:inherit; font:inherit; }
+-.settings-dialog textarea { display:block; margin-top:12px; resize:vertical; }
+-.settings-dialog :disabled { opacity:.5; cursor:default; }
++.settings-dialog :is(textarea, select) { width:100%; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; background:#fff; color:inherit; font:inherit; }
++.settings-dialog textarea { display:block; margin-top:8px; resize:vertical; }
++.settings-dialog :is(textarea, select):disabled { opacity:.5; cursor:default; }
+ .settings-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-top:8px; font-size:var(--yagent-font-caption); }
+ .settings-actions > span { margin:0 auto 0 0; }
+-.settings-primary, .settings-secondary { padding:6px 16px; border:1px solid #d4d4d8; border-radius:8px; background:#fff; font-size:13px; font-weight:520; }
+-.settings-secondary:hover:not(:disabled) { background:#f4f4f5; }
+-.settings-primary { border-color:#18181b; background:#18181b; color:#fff; }
+-.settings-primary:hover:not(:disabled) { background:#3f3f46; }
+-.settings-fallbacks { display:grid; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
++.settings-field { margin-top:8px; border:1px solid var(--line-strong); border-radius:12px; }
++.settings-field:focus-within { border-color:var(--ink); }
++.settings-dialog .settings-field textarea { min-height:64px; margin:0; padding:12px 16px 4px; border:0; border-radius:12px; outline:0; background:none; }
++.settings-field textarea::placeholder { color:var(--ink-3); opacity:1; }
++.settings-field .settings-actions { margin:0; padding:0 8px 8px 16px; font-variant-numeric:tabular-nums; }
++.settings-field .settings-hint { font-size:var(--yagent-font-caption); }
++.settings-primary, .settings-secondary { height:32px; padding:0 12px; border-radius:8px; font-size:13px; font-weight:500; white-space:nowrap; }
++.settings-secondary { background:#fff; box-shadow:inset 0 0 0 1px var(--line-strong); }
++.settings-secondary:hover { background:var(--soft); }
++.settings-primary { background:var(--ink); color:#fff; }
++.settings-primary:hover { background:#3f3f46; }
++:is(.settings-primary, .settings-secondary):disabled { background:var(--active); box-shadow:none; color:var(--ink-3); cursor:default; }
++.settings-fallbacks { display:grid; gap:8px; margin:8px 0 0; padding:0; list-style:none; }
+ .settings-fallbacks li { display:grid; grid-template-columns:44px 1fr; align-items:center; }
+-.settings-fallbacks li > span { color:#71717a; font-size:var(--yagent-font-caption); }
+-.settings-fallbacks .settings-readonly { margin:0; }
+-.settings-memories h4 { margin:14px 0 6px; color:#71717a; font-size:var(--yagent-font-caption); font-weight:600; }
+-.settings-memories ul { margin:0; padding:0; border:1px solid #e6e6e6; border-radius:10px; list-style:none; }
+-.settings-memories li + li { border-top:1px solid #ededee; }
+-.settings-memory { display:block; width:100%; padding:9px 14px; border-radius:10px; overflow:hidden; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
+-.settings-memory:hover { background:#fafafa; }
+-.settings-memory-editor { padding:0 14px 12px; }
++.settings-fallbacks li > span, .settings-readonly span { color:var(--ink-2); font-size:13px; }
++.settings-readonly { margin:0; padding:9px 12px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
++.settings-readonly strong { font-weight:600; }
++.settings-memories h4 { margin:12px 0 4px; color:var(--ink-2); font-size:var(--yagent-font-caption); font-weight:500; }
++.settings-memories ul { margin:0 -8px; padding:0; list-style:none; }
++.settings-memory { display:block; width:100%; padding:6px 8px; border-radius:8px; overflow:hidden; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
++.settings-memory:hover, .settings-memory[aria-expanded="true"] { background:var(--soft); }
++.settings-memory-editor { padding:8px 8px 12px; }
+ .settings-memory-editor textarea { margin-top:0; }
+-.settings-memories li > .settings-hint, .settings-memories li > .settings-error { margin:0; padding:0 14px 10px; }
+-.settings-count { min-width:18px; margin-left:auto; padding:0 6px; border-radius:999px; background:#18181b; color:#fff; font-size:11px; font-weight:600; line-height:18px; text-align:center; }
+-.settings-pending { margin:12px 0 0; padding:0; border:1px solid #e6e6e6; border-radius:10px; list-style:none; }
+-.settings-pending li { padding:12px 14px; }
+-.settings-pending li + li { border-top:1px solid #ededee; }
+-.settings-pending-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+-.settings-pending-head strong { font-weight:620; overflow-wrap:anywhere; }
+-.settings-pending-head time { margin-left:auto; color:#71717a; font-size:var(--yagent-font-caption); }
+-.settings-chip { padding:1px 8px; border:1px solid #d4d4d8; border-radius:999px; color:#3f3f46; font-size:11px; white-space:nowrap; }
++.settings-memories li > .settings-hint, .settings-memories li > .settings-error { margin:0; padding:4px 8px 8px; }
++.settings-count { min-width:18px; margin-left:auto; padding:0 6px; border-radius:999px; background:#18181b; color:#fff; font-size:11px; font-weight:600; line-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
++.settings-pending { display:grid; gap:8px; margin:8px 0 0; padding:0; list-style:none; }
++.settings-pending li { min-width:0; border:1px solid var(--line); border-radius:12px; }
++.settings-pending-body { padding:12px 16px; }
++.settings-pending-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; color:var(--ink-2); font-size:13px; }
++.settings-pending-head time { margin-left:auto; font-size:var(--yagent-font-caption); font-variant-numeric:tabular-nums; }
++.settings-pending-name { display:block; margin-top:8px; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+ .settings-pending .settings-hint { overflow-wrap:anywhere; }
+-.settings-pending-toggle { margin-top:4px; color:#3f3f46; font-size:var(--yagent-font-caption); text-decoration:underline; }
+-.settings-pending-preview { max-height:220px; margin:8px 0 0; padding:10px 12px; overflow:auto; border:1px solid #e6e6e6; border-radius:8px; background:#fafafa; font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
++.settings-pending-preview { max-height:220px; margin:12px 0 0; padding:12px; overflow:auto; border-radius:8px; background:var(--soft); font:12px/18px ui-monospace,Menlo,var(--hermes-system-font); white-space:pre-wrap; overflow-wrap:anywhere; }
++.settings-pending-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 16px; border-top:1px solid var(--line); }
++.settings-pending-foot .settings-actions { flex:1 1 auto; margin:0; }
++.settings-pending-toggle { display:inline-flex; align-items:center; gap:4px; height:32px; margin-left:-8px; padding:0 8px; border-radius:8px; color:var(--ink-2); font-size:13px; font-weight:500; white-space:nowrap; }
++.settings-pending-toggle:hover { background:var(--soft); color:var(--ink); }
++.settings-pending-toggle svg { transition:transform 150ms ease; }
++.settings-pending-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+ @media (max-width:620px) {
+- .settings-body { flex-direction:column; }
+- .settings-body > nav { flex-direction:row; width:auto; padding:8px 12px; border-right:0; border-bottom:1px solid #e6e6e6; }
+- .settings-body > nav button { padding:6px 10px; white-space:nowrap; }
+- .settings-pane { padding:4px 16px 16px; }
+- .settings-cards { grid-template-columns:1fr; }
++ .settings-dialog { grid-template:52px 48px minmax(0,1fr) 52px / minmax(0,1fr); background:#fff; }
++ .settings-dialog > header { padding:0 12px 0 16px; }
++ .settings-dialog > footer { grid-column:1; padding:0 16px; }
++ .settings-body > nav { flex-direction:row; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); scroll-padding:0 40px; }
++ .settings-body > nav button { padding:0 10px; }
++ .settings-body > nav svg { display:none; }
++ .settings-body .settings-count { margin:0; }
++ .settings-pane { padding:16px; }
++ .settings-split { gap:16px; }
++ .settings-split:has(.settings-segments) { flex-direction:column; align-items:stretch; gap:12px; }
++ .settings-segments label { flex:1; }
++ .settings-lines label { padding-block:4px; }
++ .settings-lines .settings-choice-text { grid-template-columns:1fr; }
++ .settings-cards { grid-template-columns:1fr; gap:8px; }
++ .settings-cards label { grid-template-columns:112px 1fr 18px; align-items:center; align-content:stretch; gap:12px; padding:0 12px 0 0; }
++ .settings-cards .settings-choice-text { padding-block:8px; }
++ .settings-choice-art { grid-column:auto; display:grid; align-items:center; align-self:stretch; margin:0; border-right:1px solid var(--line); border-bottom:0; }
+ }
+-@media (prefers-reduced-motion:reduce) { .settings-switch, .settings-switch::after { transition:none; } }
++@media (prefers-reduced-motion:reduce) { .settings-switch, .settings-switch::after, .settings-pending-toggle svg { transition:none; } }
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx b/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx
+index dd902e8b1d..b970c0c55a 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/Settings.test.tsx
+@@ -175,7 +175,7 @@ it('shows approvals that are off as neither choice, and more helpers than offere
+   expect(await screen.findByText(/승인이 꺼져 있어요/)).toBeTruthy()
+   expect(screen.getAllByRole<HTMLInputElement>('radio').map(choice => choice.checked)).toEqual([false, false])
+   fireEvent.click(button('대화'))
+-  expect(await screen.findByText(/현재 값 10/)).toBeTruthy()
++  expect(await screen.findByText((_, element) => element?.tagName === 'P' && /현재 값 10/.test(element.textContent))).toBeTruthy()
+   expect(screen.getAllByRole<HTMLInputElement>('radio').some(choice => choice.checked)).toBe(false)
+   expect(writes).toEqual([])
+ })
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx b/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx
+index ff6697788b..f1809c1860 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/Settings.tsx
+@@ -1,6 +1,6 @@
+ import { useState, type ReactNode, type RefObject } from 'react'
+ import { useStore } from '@nanostores/react'
+-import { Settings, X } from 'lucide-react'
++import { Bookmark, Box, ChevronDown, GraduationCap, MessageSquareText, MessagesSquare, Monitor, Settings, ShieldCheck, X } from 'lucide-react'
+ import { Dialog } from 'radix-ui'
+ import type { HermesGateway } from '@/api/client'
+ import { localShowReasoning } from '@/store/reasoning-disclosure'
+@@ -9,7 +9,7 @@ import {
+   canEditSoul, reasoningChange, useLearningDecision, useLearningPending, useMemories, useMemoryChange, useMemoryText,
+   useModels, useModelSave, usePersonalSave, useSettingSave, useSettingsConfig, useSoul, type SettingsConfig,
+ } from './settings-api'
+-import { Choices, DrawerPreview, InlinePreview, LoadState, SettingsItem, ToggleItem } from './settings-controls'
++import { Choices, DrawerPreview, InlinePreview, LoadState, SettingsGroup, SettingsItem, ToggleItem } from './settings-controls'
+ import {
+   approvalMode, clampDelegation, DELEGATION_CHOICES, isOn, learningActionLabel, learningOriginLabel, learningSubsystems,
+   learningTargetLabel, modelKey, PERSONAL_LIMIT, personalityChoices, readPersonal,
+@@ -36,7 +36,7 @@ function ViewPane(props: PaneProps) {
+     <SettingsItem title="웨이퍼 맵 보기" timing="now">
+       <Choices label="웨이퍼 맵 보기" look="cards" value={useStore($galleryMode)} options={mapViews} onChange={setGalleryMode}/>
+     </SettingsItem>
+-    <WithConfig fetcher={props.fetcher}>{config => <ReasoningToggle {...props} config={config}/>}</WithConfig>
++    <WithConfig fetcher={props.fetcher}>{config => <SettingsGroup><ReasoningToggle {...props} config={config}/></SettingsGroup>}</WithConfig>
+   </>
+ }
+ 
+@@ -66,9 +66,9 @@ function ModelPane({ fetcher }: PaneProps) {
+   if (!query.data) return <LoadState query={query}/>
+   const { current, choices } = query.data
+   if (choices.length > 1) return <ModelPicker fetcher={fetcher} models={query.data}/>
+-  return <SettingsItem title="기본 모델" timing="next-chat">
+-    <p className="settings-readonly">현재 모델 · <strong>{current.label ?? (current.model || '확인할 수 없음')}</strong> <span>{current.provider}</span></p>
+-  </SettingsItem>
++  return <SettingsGroup><SettingsItem title="기본 모델" timing="next-chat">
++    <p className="settings-model">현재 모델 · <strong>{current.label ?? (current.model || '확인할 수 없음')}</strong> <span>{current.provider}</span></p>
++  </SettingsItem></SettingsGroup>
+ }
+ 
+ const modelChoice = (ref: ModelRef) => ({ value: modelKey(ref), title: ref.label ?? ref.model, description: ref.provider })
+@@ -115,7 +115,7 @@ function Personality({ fetcher, stored }: { fetcher: typeof fetch; stored: unkno
+   const save = useSettingSave(fetcher)
+   const { current, options } = personalityChoices(stored)
+   return <SettingsItem title="말투" timing="next-chat" error={save.error}>
+-    <Choices label="말투" look="rows" value={current} options={options}
++    <Choices label="말투" look="lines" value={current} options={options}
+       onChange={personality => save.mutate({ patch: { display: { personality } } })}/>
+   </SettingsItem>
+ }
+@@ -128,20 +128,22 @@ function PersonalInstructions({ fetcher, draft, setDraft }: Pick<PaneProps, 'fet
+   const editable = !!soul.data && canEditSoul(soul.data)
+   return <SettingsItem title="개인 지침" timing="next-chat" error={save.error} description="모든 대화에서 지켰으면 하는 내용을 적어 주세요. 회사 지침과 다르면 회사 지침을 따라요.">
+     {soul.data ? <>
+-      <textarea aria-label="개인 지침" rows={6} maxLength={PERSONAL_LIMIT} disabled={!editable || save.isPending} value={text}
+-        placeholder="예: 결과는 표로 먼저 보여 주고, 설명은 짧게 해 줘" onChange={event => setDraft(event.target.value)}/>
+-      {!editable && <p className="settings-hint">기본 지침 파일이 없어 지금은 편집할 수 없어요</p>}
+-      <div className="settings-actions">
+-        <span className="settings-hint">{text.length.toLocaleString()} / {PERSONAL_LIMIT.toLocaleString()}자</span>
+-        <button type="button" className="settings-primary" disabled={!editable || save.isPending || text.trim() === saved}
+-          onClick={() => save.mutate(text, { onSuccess: () => setDraft(null) })}>{save.isPending ? '저장 중…' : '저장'}</button>
++      <div className="settings-field">
++        <textarea aria-label="개인 지침" rows={3} maxLength={PERSONAL_LIMIT} disabled={!editable || save.isPending} value={text}
++          placeholder="예: 결과는 표로 먼저 보여 주고, 설명은 짧게 해 줘" onChange={event => setDraft(event.target.value)}/>
++        <div className="settings-actions">
++          <span className="settings-hint">{text.length.toLocaleString()} / {PERSONAL_LIMIT.toLocaleString()}자</span>
++          <button type="button" className="settings-primary" disabled={!editable || save.isPending || text.trim() === saved}
++            onClick={() => save.mutate(text, { onSuccess: () => setDraft(null) })}>{save.isPending ? '저장 중…' : '저장'}</button>
++        </div>
+       </div>
++      {!editable && <p className="settings-hint">기본 지침 파일이 없어 지금은 편집할 수 없어요</p>}
+     </> : <LoadState query={soul}/>}
+   </SettingsItem>
+ }
+ 
+ function MemoryPane({ fetcher }: PaneProps) {
+-  return <>
++  return <SettingsGroup>
+     <WithConfig fetcher={fetcher}>{({ memory }) => <>
+       <ConfigToggle fetcher={fetcher} title="기억 사용" description="대화에서 저장한 업무 기억을 다음 대화에도 써요."
+         value={memory?.memory_enabled} patch={on => ({ memory: { memory_enabled: on } })}/>
+@@ -149,7 +151,7 @@ function MemoryPane({ fetcher }: PaneProps) {
+         value={memory?.user_profile_enabled} patch={on => ({ memory: { user_profile_enabled: on } })}/>
+     </>}</WithConfig>
+     <Memories fetcher={fetcher}/>
+-  </>
++  </SettingsGroup>
+ }
+ 
+ const memoryGroups: { source: MemoryCard['source']; title: string }[] = [{ source: 'memory', title: '업무 기억' }, { source: 'profile', title: '내 정보' }]
+@@ -197,10 +199,11 @@ function MemoryEditor({ fetcher, id, busy, onSubmit }: { fetcher: typeof fetch;
+ function LearningPane({ fetcher }: PaneProps) {
+   const pending = useLearningPending(fetcher)
+   return <>
+-    <WithConfig fetcher={fetcher}>{({ auxiliary }) =>
++    <WithConfig fetcher={fetcher}>{({ auxiliary }) => <SettingsGroup>
+       <ConfigToggle fetcher={fetcher} title="자동 학습 제안" value={auxiliary?.background_review?.enabled}
+         patch={on => ({ auxiliary: { background_review: { enabled: on } } })}
+-        description="대화가 끝난 뒤 다음에 쓸 만한 분석 절차를 찾아 스킬로 제안해요. 승인하기 전에는 저장되지 않아요."/>}</WithConfig>
++        description="대화가 끝난 뒤 다음에 쓸 만한 분석 절차를 찾아 스킬로 제안해요. 승인하기 전에는 저장되지 않아요."/>
++    </SettingsGroup>}</WithConfig>
+     {pending.data?.gates.skills === false && <GateOffWarning fetcher={fetcher} onSaved={() => void pending.refetch()}/>}
+     <SettingsItem title="승인 대기" timing="next-chat" description="승인한 내용만 저장되고, 새 대화부터 쓰여요.">
+       {!pending.data ? <LoadState query={pending}/>
+@@ -245,34 +248,38 @@ function PendingItem({ fetcher, item }: { fetcher: typeof fetch; item: LearningI
+       onClick={() => confirming ? decide('reject') : setConfirming('reject')}>{busy === 'reject' ? '거절 중…' : '거절'}</button>,
+   }
+   return <li>
+-    <div className="settings-pending-head">
+-      <span className="settings-chip">{learningSubsystems[item.subsystem]}</span>
+-      <span>{learningActionLabel(item.subsystem, item.action)}</span>
+-      <strong>{learningTargetLabel(item)}</strong>
+-      <span className="settings-chip">{learningOriginLabel(item.origin)}</span>
+-      <time dateTime={created.toISOString()}>{pendingTime.format(created)}</time>
++    <div className="settings-pending-body">
++      <div className="settings-pending-head">
++        <span className="settings-chip">{learningSubsystems[item.subsystem]}</span>
++        <span>{learningActionLabel(item.subsystem, item.action)}</span>
++        <span className="settings-chip">{learningOriginLabel(item.origin)}</span>
++        <time dateTime={created.toISOString()}>{pendingTime.format(created)}</time>
++      </div>
++      <strong className="settings-pending-name">{learningTargetLabel(item)}</strong>
++      <p className="settings-hint">{item.summary}</p>
++      {showing && <>
++        <pre className="settings-pending-preview" tabIndex={0} aria-label="제안 내용">{item.preview}</pre>
++        {item.preview_truncated && <p className="settings-hint">내용이 길어 앞부분만 보여 줘요.</p>}
++      </>}
++      {isError && <p role="alert" className="settings-error">{decisionErrors[variables.decision]}</p>}
++    </div>
++    <div className="settings-pending-foot">
++      <button type="button" className="settings-pending-toggle" aria-expanded={showing} onClick={() => setShowing(!showing)}>{showing ? '내용 접기' : '내용 보기'}<ChevronDown size={14} strokeWidth={1.5} aria-hidden="true"/></button>
++      {confirming ? <div className="settings-actions" role="group" aria-label={confirming === 'approve' ? '승인 확인' : '거절 확인'}>
++        <span>{confirmTexts[confirming]}</span>
++        <button type="button" className="settings-secondary" onClick={() => setConfirming(null)}>취소</button>
++        {buttons[confirming]}
++      </div> : <div className="settings-actions">{buttons.reject}{buttons.approve}</div>}
+     </div>
+-    <p className="settings-hint">{item.summary}</p>
+-    <button type="button" className="settings-pending-toggle" aria-expanded={showing} onClick={() => setShowing(!showing)}>{showing ? '내용 접기' : '내용 보기'}</button>
+-    {showing && <>
+-      <pre className="settings-pending-preview" tabIndex={0} aria-label="제안 내용">{item.preview}</pre>
+-      {item.preview_truncated && <p className="settings-hint">내용이 길어 앞부분만 보여 줘요.</p>}
+-    </>}
+-    {isError && <p role="alert" className="settings-error">{decisionErrors[variables.decision]}</p>}
+-    {confirming ? <div className="settings-actions" role="group" aria-label={confirming === 'approve' ? '승인 확인' : '거절 확인'}>
+-      <span>{confirmTexts[confirming]}</span>
+-      <button type="button" className="settings-secondary" onClick={() => setConfirming(null)}>취소</button>
+-      {buttons[confirming]}
+-    </div> : <div className="settings-actions">{buttons.reject}{buttons.approve}</div>}
+   </li>
+ }
+ 
+ function ChatPane({ fetcher }: PaneProps) {
+-  return <WithConfig fetcher={fetcher}>{({ compression, delegation }) => <>
++  return <WithConfig fetcher={fetcher}>{({ compression, delegation }) => <SettingsGroup>
+     <ConfigToggle fetcher={fetcher} title="긴 대화 요약" value={compression?.enabled} patch={on => ({ compression: { enabled: on } })}
+       description="대화가 길어지면 앞부분을 요약해서 이어 가요. 끄면 긴 대화에서 오류가 날 수 있어요."/>
+     <Delegation fetcher={fetcher} stored={Number(delegation?.max_concurrent_children)}/>
+-  </>}</WithConfig>
++  </SettingsGroup>}</WithConfig>
+ }
+ 
+ const delegationChoices = DELEGATION_CHOICES.map(value => ({ value, title: String(value) }))
+@@ -280,10 +287,10 @@ const delegationChoices = DELEGATION_CHOICES.map(value => ({ value, title: Strin
+ function Delegation({ fetcher, stored }: { fetcher: typeof fetch; stored: number }) {
+   const save = useSettingSave(fetcher)
+   const listed = DELEGATION_CHOICES.includes(stored)
+-  return <SettingsItem title="작업 위임" timing="next-chat" error={save.error} description="큰 작업을 나눠서 동시에 맡길 수 있는 보조 에이전트 수예요.">
+-    <Choices label="작업 위임" look="segments" value={listed ? stored : null} options={delegationChoices}
+-      onChange={count => save.mutate({ patch: { delegation: { max_concurrent_children: clampDelegation(count) } } })}/>
+-    {!listed && Number.isFinite(stored) && <p className="settings-hint">현재 값 {stored}. 1~5 중에서 고르면 바뀌어요.</p>}
++  return <SettingsItem title="작업 위임" timing="next-chat" error={save.error} description="큰 작업을 나눠서 동시에 맡길 수 있는 보조 에이전트 수예요."
++    control={<Choices label="작업 위임" look="segments" value={listed ? stored : null} options={delegationChoices}
++      onChange={count => save.mutate({ patch: { delegation: { max_concurrent_children: clampDelegation(count) } } })}/>}>
++    {!listed && Number.isFinite(stored) && <p className="settings-hint">현재 값 <b>{stored}</b>. 1~5 중에서 고르면 바뀌어요.</p>}
+   </SettingsItem>
+ }
+ 
+@@ -307,19 +314,22 @@ function Approvals({ fetcher, stored }: { fetcher: typeof fetch; stored: unknown
+ }
+ 
+ const categories = [
+-  { id: 'view', title: '화면', Pane: ViewPane },
+-  { id: 'model', title: '모델', Pane: ModelPane },
+-  { id: 'tone', title: '말투와 지침', Pane: TonePane },
+-  { id: 'memory', title: '기억', Pane: MemoryPane },
+-  { id: 'learning', title: '학습 승인', Pane: LearningPane },
+-  { id: 'chat', title: '대화', Pane: ChatPane },
+-  { id: 'safety', title: '안전', Pane: SafetyPane },
++  { id: 'view', title: '화면', Icon: Monitor, Pane: ViewPane },
++  { id: 'model', title: '모델', Icon: Box, Pane: ModelPane },
++  { id: 'tone', title: '말투와 지침', Icon: MessageSquareText, Pane: TonePane },
++  { id: 'memory', title: '기억', Icon: Bookmark, Pane: MemoryPane },
++  { id: 'learning', title: '학습 승인', Icon: GraduationCap, Pane: LearningPane },
++  { id: 'chat', title: '대화', Icon: MessagesSquare, Pane: ChatPane },
++  { id: 'safety', title: '안전', Icon: ShieldCheck, Pane: SafetyPane },
+ ] as const
+ type Category = typeof categories[number]['id']
+ 
+ const PendingCount = ({ count }: { count: number }) =>
+   count > 0 && <span className="settings-count" role="img" aria-label={`승인 대기 ${count}건`}>{count}</span>
+ 
++/** On a narrow screen the categories are one scrolling row. */
++const showTab = (tab: HTMLButtonElement | null) => tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
++
+ /** The sidebar's 설정 button and its dialog. The chat stays mounted behind it. */
+ export function SettingsMenu({ container, ...source }: Pick<PaneProps, 'fetcher' | 'gateway' | 'sessionId'> & { container: RefObject<HTMLElement | null> }) {
+   const [category, setCategory] = useState<Category>('view')
+@@ -331,10 +341,10 @@ export function SettingsMenu({ container, ...source }: Pick<PaneProps, 'fetcher'
+     <Dialog.Portal container={container.current}>
+       <Dialog.Overlay className="settings-overlay"/>
+       <Dialog.Content className="settings-dialog" aria-describedby={undefined}>
+-        <header><Dialog.Title>설정</Dialog.Title><Dialog.Close className="settings-close" aria-label="설정 닫기"><X size={18} strokeWidth={1.8}/></Dialog.Close></header>
++        <header><Dialog.Title>설정</Dialog.Title><Dialog.Close className="settings-close" aria-label="설정 닫기"><X size={18} strokeWidth={1.5}/></Dialog.Close></header>
+         <div className="settings-body">
+-          <nav aria-label="설정 분류">{categories.map(({ id, title }) =>
+-            <button type="button" key={id} aria-current={id === category || undefined} onClick={() => setCategory(id)}>{title}{id === 'learning' && <PendingCount count={pendingCount}/>}</button>)}</nav>
++          <nav aria-label="설정 분류">{categories.map(({ id, title, Icon }) =>
++            <button type="button" key={id} ref={id === category ? showTab : undefined} aria-current={id === category || undefined} onClick={() => setCategory(id)}><Icon size={18} strokeWidth={1.5} aria-hidden="true"/>{title}{id === 'learning' && <PendingCount count={pendingCount}/>}</button>)}</nav>
+           <div className="settings-pane" key={category} role="region" aria-label={title}><Pane {...source} draft={draft} setDraft={setDraft}/></div>
+         </div>
+         <footer><Dialog.Close className="settings-secondary">닫기</Dialog.Close></footer>
+diff --git a/yield_addons/yagent_frontend/harness_console/src/web/settings-controls.tsx b/yield_addons/yagent_frontend/harness_console/src/web/settings-controls.tsx
+index 52c1c10a5e..b27c4a50a0 100644
+--- a/yield_addons/yagent_frontend/harness_console/src/web/settings-controls.tsx
++++ b/yield_addons/yagent_frontend/harness_console/src/web/settings-controls.tsx
+@@ -6,7 +6,10 @@ const timings: Record<ApplyTiming, string> = { now: '즉시 적용', 'next-chat'
+ 
+ interface ItemProps { title: string; timing: ApplyTiming; description?: string; error?: unknown; children?: ReactNode }
+ 
+-function ItemHead({ title, timing, titleId, error }: ItemProps & { titleId?: string }) {
++/** Related settings drawn as rows of one box. */
++export const SettingsGroup = ({ children }: { children: ReactNode }) => <div className="settings-group">{children}</div>
++
++function ItemHead({ title, timing, titleId, error }: Omit<ItemProps, 'children'> & { titleId?: string }) {
+   return <>
+     <div className="settings-item-head"><h3 id={titleId}>{title}</h3><span className="settings-timing" data-timing={timing}>{timings[timing]}</span></div>
+     {Boolean(error) && <SaveError/>}
+@@ -15,37 +18,35 @@ function ItemHead({ title, timing, titleId, error }: ItemProps & { titleId?: str
+ 
+ const SaveError = () => <p role="alert" className="settings-error">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+ 
+-/** One setting. `error` is its failed save. */
+-export function SettingsItem({ children, ...item }: ItemProps) {
+-  return <section className="settings-item">
++/** One setting. `error` is its failed save, `control` sits beside the text instead of under it. */
++export function SettingsItem({ children, control, ...item }: ItemProps & { titleId?: string; control?: ReactNode }) {
++  const text = <>
+     <ItemHead {...item}/>
+     {item.description && <p className="settings-hint">{item.description}</p>}
+     {children}
+-  </section>
++  </>
++  return control
++    ? <section className="settings-item settings-split"><div>{text}</div>{control}</section>
++    : <section className="settings-item">{text}</section>
+ }
+ 
+ export function ToggleItem({ checked, onChange, ...item }: Omit<ItemProps, 'children'> & { checked: boolean; onChange: (next: boolean) => void }) {
+   const id = useId()
+-  return <section className="settings-item settings-toggle">
+-    <div>
+-      <ItemHead {...item} titleId={id}/>
+-      {item.description && <p className="settings-hint">{item.description}</p>}
+-    </div>
+-    <button type="button" role="switch" className="settings-switch" aria-labelledby={id} aria-checked={checked} onClick={() => onChange(!checked)}/>
+-  </section>
++  return <SettingsItem {...item} titleId={id} control={
++    <button type="button" role="switch" className="settings-switch" aria-labelledby={id} aria-checked={checked} onClick={() => onChange(!checked)}/>}/>
+ }
+ 
+ export interface Choice<T> { value: T; title: string; description?: string; art?: ReactNode }
+ 
+-/** Radio buttons drawn as preview cards, rows or one segmented bar. `value` null selects none. */
++/** Radio buttons drawn as preview cards, rows (`lines` puts title and description side by side) or one segmented bar. `value` null selects none. */
+ export function Choices<T extends string | number>({ label, look, value, options, onChange }: {
+-  label: string; look: 'cards' | 'rows' | 'segments'; value: T | null; options: readonly Choice<T>[]; onChange: (value: T) => void
++  label: string; look: 'cards' | 'rows' | 'lines' | 'segments'; value: T | null; options: readonly Choice<T>[]; onChange: (value: T) => void
+ }) {
+   const name = useId()
+   return <div role="radiogroup" aria-label={label} className={`settings-choices settings-${look}`}>
+     {options.map(option => <label key={option.value}>
+       <input type="radio" name={name} checked={option.value === value} onChange={() => onChange(option.value)}/>
+-      {option.art}
++      {option.art && <span className="settings-choice-art">{option.art}</span>}
+       <span className="settings-choice-text"><strong>{option.title}</strong>{option.description && <small>{option.description}</small>}</span>
+       {look !== 'segments' && <span className="settings-choice-mark" aria-hidden="true"><Check size={12} strokeWidth={3}/></span>}
+     </label>)}
+----- 차이 끝 -----
+
+할 일:
+1. 읽기만: 수정 4개가 원본 부모(bd17dbc300. 이 네 파일은 WK-S26 을 마친 내용과 같음)와 같은지 비교해 파일별로 "같음/다름(어디)"을 적으십시오. <클론 폴더>에 커밋이 없으면 위 차이의 '-' 줄과 앞뒤 줄이 사내 파일에 그대로 있는지로 비교합니다.
+   이어서 다음을 적으십시오.
+   - 사내 node_modules 의 lucide-react 에 Bookmark, Box, ChevronDown, GraduationCap, MessageSquareText, MessagesSquare, Monitor, ShieldCheck 가 있는지. 없으면 패키지를 올리지 말고 질문(WKQ)으로 올리십시오. node_modules 가 없으면 "미확인"으로 적습니다.
+   - 사내에서 더한 설정 분류나 항목이 있는지. 있으면 이름과 파일:줄을 적습니다.
+2. 적용: 부모와 같은 파일은 <클론 폴더>의 fc44a7f83f 버전 내용으로 바꾸십시오. <클론 폴더>에 커밋이 없으면 위 차이를 옮깁니다. 부모와 다른 파일은 차이만 손으로 옮기고 사내 수정은 살리십시오. 사내에서 더한 분류에는 Icon 이 필요합니다. 아이콘을 짐작해 고르지 말고 질문(WKQ)으로 올리십시오. UTF-8(BOM 없음)로 저장하고, 위 목록 밖 파일은 고치지 않습니다.
+3. 남은 참조 확인(Select-String -SimpleMatch -CaseSensitive, src/web 에서):
+   - Settings.tsx 에 "SettingsGroup", look="lines", "rows={3}", "showTab", "settings-pending-foot" 이 있고 "rows={6}" 이 없어야 합니다.
+   - settings-controls.tsx 에 "export const SettingsGroup" 과 "settings-choice-art" 가 있어야 합니다.
+   - Settings.css 와 settings-controls.tsx 에 "settings-toggle" 이 없어야 합니다("settings-pending-toggle" 은 다른 이름이고 남아 있어야 함).
+4. 화면 테스트와 빌드(harness_console 에서). WK-S23 6번과 같은 방법입니다.
+   - npm 미러가 있으면: npm.cmd run test:protocol (원본 기준 6121 passed, 98 skipped. 사내에서는 WK-S28 뒤 대비 새 실패 0), 통과하면 npm.cmd run build (이 단계에 한해 허락).
+   - 미러가 없으면: 반입본은 원본 커밋 fc44a7f83f 시점의 harness_console/dist 이고, 백업 폴더는 docs/porting/week/dist-backup-s29 입니다. 화면 소스에 사내 수정이 있으면 바꾸지 말고 질문(WKQ)으로 올리고 멈추십시오. vitest 는 "미실시(npm 미러 없음)"로 적습니다.
+   - dist 확인: 새 dist/index.html 이 가리키는 /assets/ 파일이 모두 있고, assets 안 JS 와 CSS 에 각각 "settings-group" 과 "settings-pending-foot" 이 있어야 합니다. 원본에서는 이 내용이 index 가 아니라 이름이 mermaid- 로 시작하는 파일에 들어 있으니 assets 전체에서 찾으십시오. dist 는 폴더 전체를 한 번에 바꿉니다.
+5. 백엔드 테스트(<HERMES 루트>에서. 백엔드 파일은 바뀌지 않았으므로 그대로인지만 봅니다):
+   & $PY -m pytest yield_addons/tests -q -p no:cacheprovider -rs   (원본 macOS 기준 414 passed, 2 skipped. 사내에서는 WK-S28 뒤 대비 새 실패 0)
+6. 화면 확인(가능하면 로컬 라우터로. 브라우저를 새로 고친 뒤 합니다). 시험 사번(TEST0001, TEST0002)만 씁니다. 브라우저 개발자 도구에서 화면 크기를 1440x900 으로 맞춰 한 번, 390x844 로 맞춰 한 번 봅니다. 크기마다 분류 7개(화면, 모델, 말투와 지침, 기억, 학습 승인, 대화, 안전)를 모두 열어 캡처하고, 캡처 파일 이름에 크기와 분류를 넣습니다.
+   두 크기에서 모두:
+   - 가로 스크롤이 생기지 않고(모바일의 분류 줄은 예외), 글자가 잘리거나 겹치지 않고, 파란색이 없는지. Tab 키로 옮길 때 초점 테두리가 검은색으로 보이는지.
+   - 화면: 보기 카드 두 개와 "생각 과정 보기" 스위치가 보이는지.
+   - 모델: 고를 모델이 하나면 테두리 안에 현재 모델 한 줄, 여럿이면 기본 모델 목록과 예비 모델이 나오는지.
+   - 말투와 지침: 말투가 목록 하나이고 고른 줄이 회색인지. 개인 지침 입력칸이 3줄 높이로 시작하고, 오른쪽 아래를 끌면 늘어나고, 글자 수와 "저장"이 테두리 안에 있는지. 저장하지 않고 닫습니다.
+   - 기억: 스위치 두 개와 기억 목록이 테두리 하나 안에 있는지. 기억 하나를 눌러 편집 칸이 목록 안에 열리는지. 고치지 않고 닫습니다.
+   - 학습 승인: 대기가 있으면 배지가 검은색이고, 카드 맨 아래 한 줄에 "내용 보기", "거절", "승인"이 있는지. "내용 보기"를 눌러 내용이 펼쳐지고 접히는지. "거절"은 눌러서 확인 문구까지만 보고 "취소"를 누릅니다. "승인"은 누르지 마십시오. 스킬 삭제가 아닌 제안은 확인 없이 바로 저장합니다. 대기가 없으면 "대상 없음"으로 적습니다.
+   - 대화: "긴 대화 요약"과 "작업 위임"이 테두리 하나 안에 있는지. 저장된 값이 1~5 밖이면 선택 없이 "현재 값 N" 문장이 나오는 것이 정상입니다.
+   - 안전: 승인 방식 목록이 테두리 하나이고 고른 줄이 회색인지.
+   1440x900 에서만: 분류가 왼쪽에 아이콘과 함께 세로로 나오고, 작업 위임 버튼이 설명 오른쪽에 있는지.
+   390x844 에서만: 분류가 가로 한 줄이고 아이콘이 없는지. 오른쪽 끝에 반쯤 가린 분류를 누르면 그 분류가 다 보이게 줄이 움직이는지. "학습 승인" 대기가 있어 설정 창이 그 분류로 열릴 때도 보이는지. 보기 카드의 그림이 왼쪽, 글이 오른쪽인지.
+   스위치와 선택을 눌러 보았으면 시험 사번의 값을 원래대로 돌려놓으십시오.
+   로컬에서 못 하면 "미실시"로 적고, 배포(WK-S8) 뒤 WK-S9 를 할 때 함께 확인합니다.
+7. WEEK_PROGRESS.md 에 결과(1번 같음/다름과 확인 항목, 고친 파일, 3번 참조, 테스트 passed/failed/skipped 수, dist 를 만든 방법, 6번의 크기·분류별 결과와 캡처 파일 이름, 올린 WKQ 번호)를 기록하고 보고한 뒤 멈추십시오. 커밋·배포는 하지 않습니다(배포는 WK-S8, 주인 승인 뒤).
+
+재시작:
+- 이 단계 때문에 라우터나 사번 dashboard 를 다시 시작할 필요는 없습니다. dist 를 바꾼 뒤 브라우저를 새로 고치면 반영됩니다. WK-S26~WK-S28 을 아직 반영하지 않았으면 그 단계의 재시작은 따로 필요합니다. 운영 반영은 배포(WK-S8)에서 합니다.
+하지 말 것: 백엔드 파일 수정, third_party/hermes 통째 복사, <클론 폴더> 수정, 목록 밖 파일 수정, 동작·문구·값·API 바꾸기, 패키지 추가나 버전 올리기, 작업 위임 값 10 이나 실패하는 제안 고치기, 실제 직원의 대기 항목을 승인·거절하기, 위 선택자 1개 밖의 테스트 고치기·지우기·skip 조건 바꾸기, 비밀값 출력.
+```
+
 ### WK-S8. 배포 반영 (주인 승인 뒤)
 
 ```text
-WK-S8 을 하십시오. WK-S28 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
-1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist, WK-S24·WK-S25 의 plugins/yield/instructions/domain-notes.md, WK-S26 의 config.yaml.template·router.py·plugin_api.py·behavior.md 와 새 파일 plugins/yield/learning_guard.py, 다시 빌드한 dist, WK-S27 의 domain-notes.md·plugins/yield/__init__.py 와 새 폴더 plugins/yield/skills 의 SKILL.md 세 개, WK-S28 의 plugins/yield/run_tool.py·__init__.py·tools 파일)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
+WK-S8 을 하십시오. WK-S29 까지 끝나 있어야 합니다. 이 단계는 바뀐 파일이 실제 이미지에 들어가게 하는 것뿐입니다.
+1. 먼저 읽기만 하십시오. 사내 저장소의 백엔드·프론트 Dockerfile, 빌드 컨텍스트, 이미지 태그, Deployment, 볼륨 연결 방식을 보고, 이번에 바뀐 것(yield_addons 안 파일, harness_console/dist, 공용 런타임, WK-S12 의 엔진 파일 agent/onboarding.py·hermes_cli/config_defaults.py, WK-S13 의 샌드박스 기본값, WK-S14 의 누적 맵 도구 파일과 다시 빌드한 dist, WK-S15 의 web_console 폴더 삭제와 router.py·yagent_ui.py 변경, WK-S16 의 yield 플러그인 파일과 새 파일 process_names.py·latest_measurement.py, WK-S17 의 config.yaml.template·router.py, WK-S18 의 results.py·report_bin_maps.py 와 다시 빌드한 dist, WK-S19 의 다시 빌드한 dist, WK-S20 의 router.py·config.yaml.template·start_dashboard.sh·yield 플러그인 파일과 새 파일 code_images.py·mpl/yield_mpl_backend.py, WK-S21 의 wafer_items.py·plugin_api.py 와 새 파일 wafer_item_maps.py, 다시 빌드한 dist, WK-S22 의 다시 빌드한 dist, WK-S23 의 yagent_ui.py·config.yaml.template·yield 플러그인 파일과 새 파일 model_choices.yaml·plugins/yield/wafer_tiles.py, 다시 빌드한 dist, WK-S24·WK-S25 의 plugins/yield/instructions/domain-notes.md, WK-S26 의 config.yaml.template·router.py·plugin_api.py·behavior.md 와 새 파일 plugins/yield/learning_guard.py, 다시 빌드한 dist, WK-S27 의 domain-notes.md·plugins/yield/__init__.py 와 새 폴더 plugins/yield/skills 의 SKILL.md 세 개, WK-S28 의 plugins/yield/run_tool.py·__init__.py·tools 파일, WK-S29 의 다시 빌드한 dist)이 이미지나 마운트 경로에 어떻게 들어가는지 적으십시오. WK-S13 3번에서 매니페스트에 YIELD_SANDBOX(또는 게이트웨이의 같은 설정)가 auto·bwrap·seatbelt 로 박혀 있다고 적었으면, 그 값을 빼거나 none 으로 바꾸는 변경을 2번 승인 요청에 함께 넣으십시오.
 2. 백엔드·프론트 각각 지금 돌고 있는 이미지 태그와 되돌리는 방법(이전 태그로 롤백), 파드가 하나라 재시작하는 동안 서비스가 멈춘다는 점을 적고, 나에게 승인을 요청하고 멈추십시오.
 3. 내가 승인하면 기존 배포 절차(백엔드 S17, 프론트 FW-W4·FW-W6)대로 이미지를 다시 만들고 배포하십시오.
 4. 배포 뒤 두 파드에서 돌고 있는 이미지 태그가 새 태그인지 확인해 적으십시오. 백엔드 파드에서는 python -c "import hashlib,pathlib; p=pathlib.Path('<파드 안 HERMES 루트>/yield_addons/plugins/yield/fonts/NanumGothic-Regular.ttf'); print(p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()); from matplotlib import font_manager as f; f.fontManager.addfont(p); print('addfont ok')" 로 WK-S5 4번의 크기·SHA-256 과 같고 addfont ok 가 나오는지 확인하십시오(파일 없음, 다른 해시, 읽기 권한, 등록 실패를 구분해 적음). 같은 파드에서 <파드 안 HERMES 루트> 를 현재 폴더로 두고 python -c "import pathlib; r=pathlib.Path('.'); print('wads', (r/'yield_addons/plugins/yield/tools/wads_reports.py').is_file(), 'get_wads_reports' in (r/'yield_addons/plugins/yield/plugin.yaml').read_text(encoding='utf-8')); print('first_contact', 'first_contact' in (r/'agent/onboarding.py').read_text(encoding='utf-8'))" 가 wads True True, first_contact True 를 출력하는지도 확인하십시오. 이어서 같은 파드의 python 으로 WK-S12 5번 명령을 다시 돌려 "None False True" 인지, 그리고 실제로 사번 홈을 만드는 경로(router.py 또는 WK-S12 3번에서 질문한 곳)가 쓰는 설정 템플릿에 first_contact: "off" 가 있는지를 참/거짓으로만 적고(설정 전체나 환경변수 값은 출력하지 않음) 보고하십시오. WK-S12 3번의 질문에 답이 없으면 배포 승인을 요청하지 않습니다. 마지막으로 백엔드 파드(게이트웨이가 띄우면 그 로그)의 이번 시작 로그에 "NO SANDBOX:" 경고가 있고 "employee sandbox:" 줄과 "LOCAL TEST MODE" 가 없는지, 시험 사번 하나로 dashboard 를 띄운 뒤 "without a sandbox" 줄이 남는지를 참/거짓으로 적으십시오(로그의 실제 사번은 가림). 파드에 bwrap 이 없으면 bwrap 테스트의 skip 은 WK-S13 4번대로 기록합니다.
@@ -4290,7 +4897,7 @@ WK-S9 를 하십시오. 사내 주소는 https://<사내 Y-Agent 주소> 입니�
 1. <설명서 경로>/INTERNAL_PORTING_PROMPTS_WEEK_2026-12-14.md 의 "커밋 분류"와 WK-1 규칙을 다시 읽으십시오.
 2. <사내 저장소>/docs/porting/ 의 WEEK_PROGRESS.md, WEEK_QUESTIONS.md 를 읽으십시오.
 3. <사내 저장소>에서 git status --short 를 실행해, 기록에 없는 변경이 있으면 목록을 적으십시오.
-4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S26, WK-S27, WK-S28, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
+4. 마지막으로 끝난 WK-S 단계, 진행 중이던 단계, 답이 없는 질문(WKQ 번호)을 세 줄로 보고하고 멈추십시오. 단계 순서는 WK-S1~WK-S7, WK-S10, WK-S11, WK-S12, WK-S13, WK-S14, WK-S15, WK-S16, WK-S17, WK-S18, WK-S19, WK-S20, WK-S21, WK-S22, WK-S23, WK-S24, WK-S25, WK-S26, WK-S27, WK-S28, WK-S29, WK-S8, WK-S9 입니다. 패치는 P1~P14 입니다.
 
 작업 위치:
 - 사내 저장소: <사내 저장소>
