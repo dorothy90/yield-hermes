@@ -6,7 +6,10 @@ const timings: Record<ApplyTiming, string> = { now: '즉시 적용', 'next-chat'
 
 interface ItemProps { title: string; timing: ApplyTiming; description?: string; error?: unknown; children?: ReactNode }
 
-function ItemHead({ title, timing, titleId, error }: ItemProps & { titleId?: string }) {
+/** Related settings drawn as rows of one box. */
+export const SettingsGroup = ({ children }: { children: ReactNode }) => <div className="settings-group">{children}</div>
+
+function ItemHead({ title, timing, titleId, error }: Omit<ItemProps, 'children'> & { titleId?: string }) {
   return <>
     <div className="settings-item-head"><h3 id={titleId}>{title}</h3><span className="settings-timing" data-timing={timing}>{timings[timing]}</span></div>
     {Boolean(error) && <SaveError/>}
@@ -15,37 +18,35 @@ function ItemHead({ title, timing, titleId, error }: ItemProps & { titleId?: str
 
 const SaveError = () => <p role="alert" className="settings-error">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</p>
 
-/** One setting. `error` is its failed save. */
-export function SettingsItem({ children, ...item }: ItemProps) {
-  return <section className="settings-item">
+/** One setting. `error` is its failed save, `control` sits beside the text instead of under it. */
+export function SettingsItem({ children, control, ...item }: ItemProps & { titleId?: string; control?: ReactNode }) {
+  const text = <>
     <ItemHead {...item}/>
     {item.description && <p className="settings-hint">{item.description}</p>}
     {children}
-  </section>
+  </>
+  return control
+    ? <section className="settings-item settings-split"><div>{text}</div>{control}</section>
+    : <section className="settings-item">{text}</section>
 }
 
 export function ToggleItem({ checked, onChange, ...item }: Omit<ItemProps, 'children'> & { checked: boolean; onChange: (next: boolean) => void }) {
   const id = useId()
-  return <section className="settings-item settings-toggle">
-    <div>
-      <ItemHead {...item} titleId={id}/>
-      {item.description && <p className="settings-hint">{item.description}</p>}
-    </div>
-    <button type="button" role="switch" className="settings-switch" aria-labelledby={id} aria-checked={checked} onClick={() => onChange(!checked)}/>
-  </section>
+  return <SettingsItem {...item} titleId={id} control={
+    <button type="button" role="switch" className="settings-switch" aria-labelledby={id} aria-checked={checked} onClick={() => onChange(!checked)}/>}/>
 }
 
 export interface Choice<T> { value: T; title: string; description?: string; art?: ReactNode }
 
-/** Radio buttons drawn as preview cards, rows or one segmented bar. `value` null selects none. */
+/** Radio buttons drawn as preview cards, rows (`lines` puts title and description side by side) or one segmented bar. `value` null selects none. */
 export function Choices<T extends string | number>({ label, look, value, options, onChange }: {
-  label: string; look: 'cards' | 'rows' | 'segments'; value: T | null; options: readonly Choice<T>[]; onChange: (value: T) => void
+  label: string; look: 'cards' | 'rows' | 'lines' | 'segments'; value: T | null; options: readonly Choice<T>[]; onChange: (value: T) => void
 }) {
   const name = useId()
   return <div role="radiogroup" aria-label={label} className={`settings-choices settings-${look}`}>
     {options.map(option => <label key={option.value}>
       <input type="radio" name={name} checked={option.value === value} onChange={() => onChange(option.value)}/>
-      {option.art}
+      {option.art && <span className="settings-choice-art">{option.art}</span>}
       <span className="settings-choice-text"><strong>{option.title}</strong>{option.description && <small>{option.description}</small>}</span>
       {look !== 'segments' && <span className="settings-choice-mark" aria-hidden="true"><Check size={12} strokeWidth={3}/></span>}
     </label>)}

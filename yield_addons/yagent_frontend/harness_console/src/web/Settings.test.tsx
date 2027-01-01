@@ -175,7 +175,7 @@ it('shows approvals that are off as neither choice, and more helpers than offere
   expect(await screen.findByText(/승인이 꺼져 있어요/)).toBeTruthy()
   expect(screen.getAllByRole<HTMLInputElement>('radio').map(choice => choice.checked)).toEqual([false, false])
   fireEvent.click(button('대화'))
-  expect(await screen.findByText(/현재 값 10/)).toBeTruthy()
+  expect(await screen.findByText((_, element) => element?.tagName === 'P' && /현재 값 10/.test(element.textContent))).toBeTruthy()
   expect(screen.getAllByRole<HTMLInputElement>('radio').some(choice => choice.checked)).toBe(false)
   expect(writes).toEqual([])
 })
